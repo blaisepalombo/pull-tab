@@ -5,4 +5,4 @@
 
 **Why:** Thousands of global drinks would leave a new user at a discouraging 0.3%. Regional sets keep the goal reachable and make imported cans a real "hunt."
 
-**Follows from this:** `users.region`, `drinks.regions[]`. Launch regions are decided after the D-13 test import.
+**Follows from this:** `users.region`, `drinks.regions[]`. **The US launches first** (decided 2026-11-23). Other regions are added once their catalogs are imported and checked.

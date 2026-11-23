@@ -1,5 +1,5 @@
 {
-  "name": "collection-app",
+  "name": "pull-tab",
   "private": true,
   "workspaces": [
     "apps/*",

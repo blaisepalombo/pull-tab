@@ -1,6 +1,6 @@
 /**
  * Shared data types (BRIEF → Data model). These describe JSON as it crosses the API:
- * ids are strings, dates are ISO 8601 strings. The API maps Mongo documents to these.
+ * ids are UUID strings, dates are ISO 8601 strings. The API maps D1 rows to these (D-19).
  */
 import type { BarcodeFormat, Gtin14 } from './gtin';
 
@@ -131,6 +131,8 @@ export interface PublicUser {
 
 export interface Me extends PublicUser {
   region: RegionCode;
+  /** Opt-in: show my logs in the feed (D-20). Off by default. */
+  shareLogs: boolean;
   createdAt: IsoDateTime;
   hasGoogle: boolean;
   hasApple: boolean;
@@ -225,6 +227,25 @@ export interface LogResult {
 export interface UpdateEntryRequest {
   rating?: number | null;
   notes?: string | null;
+}
+
+// ---------------------------------------------------------------- Feed (D-20)
+
+/** One entry in the feed: one user's log of one drink on one day. Never includes location. */
+export interface FeedEntry {
+  id: Id;
+  user: PublicUser;
+  drinkId: Id;
+  loggedAt: IsoDateTime;
+  rating: number | null;
+  /** Length-limited and filtered before it appears. */
+  note: string | null;
+}
+
+/** POST /feed/:entryId/report */
+export interface ReportRequest {
+  reason: 'spam' | 'offensive' | 'other';
+  comment?: string;
 }
 
 // ---------------------------------------------------------------- Badges

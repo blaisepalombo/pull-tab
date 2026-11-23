@@ -12,7 +12,7 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-06 | Google + Apple sign-in, own JWTs, guest browsing, account deletion | Accepted |
 | D-07 | Open Food Facts licensing: per-image credit, share the catalog back | Accepted |
 | D-08 | "First logged" and "photo credit" are separate credits | Accepted |
-| D-09 | Curated rarity, plus a separate ownership stat | Accepted |
+| D-09 | Rarity from data, triple-checked, then informed by users | Accepted |
 | D-10 | Illustrated card is the default; photos are an upgrade | Accepted |
 | D-11 | Catalog stored on the phone; log offline | Accepted |
 | D-12 | No consumption stats | Accepted |
@@ -20,4 +20,8 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-14 | Visual direction: Archive | Accepted |
 | D-15 | Multi-agent workflow with role-based reviewers | Accepted |
 | D-16 | Collecting vocabulary: you log drinks, never "catch" them | Accepted |
-| D-17 | Packages ship TS source; Node apps use tsx + esbuild bundle | Accepted |
+| D-17 | Packages ship TS source; Node scripts use tsx | Accepted |
+| D-18 | Name: Pull Tab. Plain, simple language everywhere | Accepted |
+| D-19 | Backend on Cloudflare: Workers + Hono, D1 + Drizzle, R2 (isolated from BagSpec) | Accepted |
+| D-20 | Opt-in feed of what people are drinking | Accepted |
+| D-21 | Admin is a small private web page | Accepted |

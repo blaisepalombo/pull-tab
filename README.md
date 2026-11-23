@@ -1,19 +1,23 @@
-# can-archive (working title)
+# Pull Tab
 
-An energy drink tracker with a virtual collection built in. Find a drink, try it, scan its barcode to log it, and fill in a catalogue of every can in your region. Rate drinks, keep notes and see your history along the way.
+A simple, clean energy drink tracker. Scan a drink to log it, rate it and add it to your collection, and work toward collecting every can in the US catalog. An opt-in feed shows what other people are drinking. iOS and Android.
 
 > Unofficial. Not affiliated with any brand.
 
 ## Status
-Milestone 0 (foundation) is done. The shared package is built and tested. The API, catalog import and Expo app are next. See the milestones in [docs/BRIEF.md](docs/BRIEF.md).
+Milestone 0 (foundation) is done, including the shared package. The API, catalog import and Expo app are next. See [docs/BRIEF.md](docs/BRIEF.md) for the milestones.
+
+## Stack
+Expo (React Native) app · Cloudflare Workers API (Hono) · D1 database (Drizzle) · R2 images · TypeScript throughout.
 
 ## Repo layout
 | Path | What |
 |---|---|
-| `packages/shared` | Barcode normalization (GTIN-14), Archive design tokens and the API types shared by every part |
-| `apps/api` | Express + MongoDB API *(next)* |
-| `apps/mobile` | Expo (React Native) app *(next)* |
-| `pipeline/` | Open Food Facts import and image processing *(next)* |
+| `packages/shared` | Barcode normalization (GTIN-14), Archive design tokens and the API types |
+| `apps/api` | Cloudflare Worker API *(next)* |
+| `apps/mobile` | Expo app *(next)* |
+| `apps/admin` | Private admin page *(later)* |
+| `pipeline/` | Open Food Facts import, rarity and image processing *(next)* |
 | `docs/` | Brief, decisions, design principles, workflow |
 | `design/canvas` | Source for the visual direction mockups |
 
@@ -21,7 +25,7 @@ Milestone 0 (foundation) is done. The shared package is built and tested. The AP
 Requires Node 22+.
 ```sh
 npm install
-npm test          # all workspace tests
+npm test
 npm run typecheck
 ```
 

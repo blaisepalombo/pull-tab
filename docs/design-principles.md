@@ -29,6 +29,7 @@ The standard every screen is judged against. The design critic agent cites these
 - More than one accent color, or the accent used as a background fill on big areas
 - Lorem ipsum, real brand names or logos in mockups (use invented drinks)
 - Game vocabulary: catch, caught, capture, trainer, dex (see D-16)
+- Cute feature names ("your wall," "vault," "stash") and hype copy ("Epic find!", exclamation marks). Screens are Collection, Scan, Feed, Profile (D-18)
 - Default component-library styling of any kind
 
 ## Direction: Archive (D-14)
