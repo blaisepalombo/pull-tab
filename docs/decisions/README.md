@@ -20,3 +20,4 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-14 | Visual direction: Archive | Accepted |
 | D-15 | Multi-agent workflow with role-based reviewers | Accepted |
 | D-16 | Collecting vocabulary: you log drinks, never "catch" them | Accepted |
+| D-17 | Packages ship TS source; Node apps use tsx + esbuild bundle | Accepted |

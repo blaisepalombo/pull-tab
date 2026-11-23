@@ -41,10 +41,11 @@ Your collection is a catalogue of specimen cards. It's cool paper, ink and narro
 - **Ruled tables:** a 1px ink rule at the top and bottom, hairlines between rows, labels muted, values in mono.
 - **Headings:** uppercase, condensed (Archivo `wdth` ~68–70%), weight 800, line-height 1, sitting on a 2px ink rule.
 
-### Tokens (paper theme; the ink theme is derived later)
-- **Color:** `paper` #ECEEEA (background) · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `ink` #16201C (text, rules, primary button) · `inkMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #8C958F (dashed outlines) · `stamp` #1F4FD8 (the only accent)
+### Tokens
+The source of truth is `packages/shared/src/tokens/`. The values below are the paper theme; the dark ink theme lives in `color.ts`, and tests enforce AA contrast for both.
+- **Color:** `background` #ECEEEA · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `text` #16201C (text, rules) · `textMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #7D8680 (dashed outlines, 3:1) · `stamp` #1F4FD8 (the only accent) · `primary` / `onPrimary` (button)
 - **Type:** `display`: Archivo 800, wdth 68–70%, uppercase · `ui`: Archivo 400–600, normal width · `mono`: DM Mono 400–500, tabular digits
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
 - **Space:** 4, 8, 12, 16, 20, 24, 32, 48, 64 (20 is the screen gutter)
 - **Radius:** `card` 2 · `control` 4 · `full` for nothing except avatars
-- **Motion:** `quick` 150ms ease-out · `file` 600ms cubic-bezier(.2,.8,.2,1) (card enters) · `stamp` 520ms with a slight overshoot, 700ms after the card + a heavy haptic on impact
+- **Motion:** `quick` 150ms ease-out · `standard` 180ms (screen transitions) · `file` 600ms cubic-bezier(.2,.8,.2,1) (card enters) · `stamp` 520ms with a slight overshoot, 700ms after the card + a heavy haptic on impact

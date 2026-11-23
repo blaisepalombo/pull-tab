@@ -1,0 +1,57 @@
+/**
+ * Archive color tokens (D-14). The paper theme is primary; the dark "ink" theme is derived from it.
+ * (`paper` and `ink` name themes. The text color itself is the `text` token in both.)
+ * Components use these semantic names only, never raw hex values.
+ * The stamp is the one accent: it marks a logged drink and nothing else (principle 1).
+ */
+export interface ColorTokens {
+  /** Screen background. */
+  background: string;
+  /** Specimen card surface. */
+  card: string;
+  /** Backdrop behind a can inside a card. */
+  well: string;
+  /** Primary text, heading rules, primary button fill. */
+  text: string;
+  /** Labels and secondary text. */
+  textMuted: string;
+  /** Hairlines and card borders. */
+  line: string;
+  /** Dashed outlines of cans not yet found. At least 3:1 on background and card (WCAG 1.4.11). */
+  lineStrong: string;
+  /** The single accent: the LOGGED stamp. */
+  stamp: string;
+  /** Primary button fill. */
+  primary: string;
+  /** Text and icons on the primary button. */
+  onPrimary: string;
+}
+
+export const paper: ColorTokens = {
+  background: '#ECEEEA',
+  card: '#F6F7F4',
+  well: '#E3E8E2',
+  text: '#16201C',
+  textMuted: '#5E6863',
+  line: '#C3C9C4',
+  lineStrong: '#7D8680',
+  stamp: '#1F4FD8',
+  primary: '#16201C',
+  onPrimary: '#ECEEEA',
+};
+
+export const ink: ColorTokens = {
+  background: '#111715',
+  card: '#19211E',
+  well: '#1F2925',
+  text: '#E6EAE6',
+  textMuted: '#93A09A',
+  line: '#2E3833',
+  lineStrong: '#66736D',
+  stamp: '#8AA4FF',
+  primary: '#E6EAE6',
+  onPrimary: '#111715',
+};
+
+export const themes = { paper, ink } as const;
+export type ThemeName = keyof typeof themes;

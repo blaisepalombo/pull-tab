@@ -30,7 +30,7 @@ The app has its own visual identity (the Archive direction, D-14) and its own vo
 
 ## Data model (D-02, D-03, D-04)
 - `brands`: `_id`, `name`, `slug`, `country`.
-- `drinks` (one row per brand + flavor; sugar-free counts as its own flavor): `_id`, `catalogNumber` (assigned in order, never reused), `brandId`, `line`, `flavor`, `sugarFree`, `rarity`, `regions[]`, `status` (active/discontinued), `colors {primary, secondary, accent}` (used for card tint and the fallback illustration), `image {url, author, license, sourceUrl, source, quality}`, `firstLoggedBy`, `photoCreditUserId`, `source` (openfoodfacts/manual/user).
+- `drinks` (one row per brand + flavor; sugar-free counts as its own flavor): `_id`, `catalogNumber` (assigned in order, never reused), `brandId`, `line`, `flavor`, `sugarFree`, `rarity`, `regions[]`, `status` (active/discontinued), `colors {primary, secondary, accent}` (used for card tint and the fallback illustration), `image {url, author, license, sourceUrl, source, quality}`, `firstLoggedBy` and `photoCredit` (each `{userId, displayName}`, copied in so credits survive account deletion), `source` (openfoodfacts/manual/user).
 - `variants` (one row per barcode): `gtin` (14 digits, unique), `drinkId`, `sizeMl`, `packCount` (multipacks map to the single-can drink), `country`, `caffeineMg`, `sugarG`.
 - `users`: `_id`, `googleSub?`, `appleSub?`, `displayName`, `avatar`, `region`, `createdAt`, `deletedAt?`.
 - `collection` (unique on userId + drinkId): `firstLoggedAt`, `firstVariantGtin`, `rating`, `notes`, `updatedAt`.
