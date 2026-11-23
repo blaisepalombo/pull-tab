@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+.expo/
+*.log
+.DS_Store
+.claude/settings.local.json
+pipeline/data/

@@ -1,0 +1,22 @@
+# Decision log
+
+One file per decision. Each file records the decision, the reason and what follows from it. Settled decisions are not reopened without new information. To change one, add a new file marked `Supersedes D-xx` and update the old file's status.
+
+| # | Decision | Status |
+|---|---|---|
+| D-01 | Full v1 scope, no cuts | Accepted |
+| D-02 | A drink is brand + flavor; barcodes are variants | Accepted |
+| D-03 | All barcodes normalized to GTIN-14 | Accepted |
+| D-04 | `collection` (unique) and `sightings` (many) are separate | Accepted |
+| D-05 | Completion is scoped to region sets | Accepted |
+| D-06 | Google + Apple sign-in, own JWTs, guest browsing, account deletion | Accepted |
+| D-07 | Open Food Facts licensing: per-image credit, share the catalog back | Accepted |
+| D-08 | "First logged" and "photo credit" are separate credits | Accepted |
+| D-09 | Curated rarity, plus a separate ownership stat | Accepted |
+| D-10 | Illustrated card is the default; photos are an upgrade | Accepted |
+| D-11 | Catalog stored on the phone; log offline | Accepted |
+| D-12 | No consumption stats | Accepted |
+| D-13 | Run a catalog test import before building the pipeline | Accepted |
+| D-14 | Visual direction: Archive | Accepted |
+| D-15 | Multi-agent workflow with role-based reviewers | Accepted |
+| D-16 | Collecting vocabulary: you log drinks, never "catch" them | Accepted |

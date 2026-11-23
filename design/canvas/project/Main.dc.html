@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Direction A · Gallery</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#C8A66A}a:hover{color:#E2C690}
+@keyframes rise{from{opacity:0;transform:translateY(28px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes glow{from{opacity:0}to{opacity:1}}
+.rise{animation:rise 900ms cubic-bezier(.2,.9,.25,1.15) 200ms both}
+.glow{animation:glow 1400ms ease-out both}
+@media (prefers-reduced-motion: reduce){.rise,.glow{animation:none}}
+</style>
+</helmet>
+<div style="width: 1250px; height: 844px; display: flex; gap: 40px; background: #0B0A09; font-family: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif; color: #EEEBE5">
+
+<!-- Screen 1: Catalog -->
+<section style="width: 390px; height: 844px; flex-shrink: 0; background: #141312; border-radius: 32px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+  <header style="padding: 60px 24px 0; display: flex; flex-direction: column; gap: 8px">
+    <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.14em; color: #8F8A82">US SET</span>
+    <h1 style="margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Collection</h1>
+    <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 4px">
+      <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums">142</span>
+      <span style="font-size: 14px; color: #8F8A82">of 531 caught</span>
+    </div>
+    <div style="height: 2px; background: #2C2A27; margin-top: 6px">
+      <div style="width: 26.7%; height: 2px; background: {{accent}}"></div>
+    </div>
+  </header>
+  <nav style="display: flex; gap: 20px; padding: 18px 24px 14px; font-size: 14px">
+    <button style="all: unset; cursor: pointer; color: #EEEBE5; font-weight: 600; border-bottom: 1px solid #EEEBE5; padding-bottom: 4px">All</button>
+    <button style="all: unset; cursor: pointer; color: #8F8A82; padding-bottom: 4px">Missing</button>
+    <button style="all: unset; cursor: pointer; color: #8F8A82; padding-bottom: 4px">Rare</button>
+    <button style="all: unset; cursor: pointer; color: #8F8A82; padding-bottom: 4px; margin-left: auto">Brands</button>
+  </nav>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #2C2A27; border-top: 1px solid #2C2A27">
+    <sc-for list="{{cans}}" as="c" hint-placeholder-count="9">
+      <div style="background: #141312; height: 162px; padding: 10px 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10px; color: #8F8A82; font-variant-numeric: tabular-nums">{{c.no}}</span>
+        <div style="flex: 1; display: flex; align-items: center; justify-content: center">
+          <sc-if value="{{c.caught}}" hint-placeholder-val="{{ true }}">
+            <svg viewBox="0 0 64 128" width="44" height="88" aria-hidden="true"><rect x="10" y="0" width="44" height="9" rx="3" fill="{{c.rim}}"></rect><rect x="4" y="6" width="56" height="118" rx="7" fill="{{c.body}}"></rect><rect x="4" y="46" width="56" height="40" fill="{{c.band}}"></rect><text x="32" y="69.5" text-anchor="middle" font-size="8" font-weight="700" letter-spacing="1" fill="{{c.ink}}" font-family="Schibsted Grotesk, Arial, sans-serif">{{c.mark}}</text><rect x="11" y="12" width="4" height="106" rx="2" fill="#FFFFFF" fill-opacity="0.14"></rect></svg>
+          </sc-if>
+          <sc-if value="{{c.missing}}" hint-placeholder-val="{{ false }}">
+            <svg viewBox="0 0 64 128" width="44" height="88" aria-hidden="true"><rect x="10.5" y="0.5" width="43" height="8" rx="3" fill="none" stroke="#3E3B37"></rect><rect x="4.5" y="6.5" width="55" height="117" rx="7" fill="none" stroke="#3E3B37"></rect></svg>
+          </sc-if>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+          <span style="font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: {{c.brandColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.brand}}</span>
+          <span style="font-size: 12px; color: {{c.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.flavor}}</span>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+  <footer style="position: absolute; left: 0; right: 0; bottom: 0; height: 88px; background: #141312; border-top: 1px solid #2C2A27; display: flex; align-items: center; justify-content: space-around; padding-bottom: 12px; box-sizing: border-box">
+    <button style="all: unset; cursor: pointer; font-size: 11px; color: #EEEBE5; width: 72px; text-align: center">Collection</button>
+    <button aria-label="Scan a can" style="all: unset; cursor: pointer; width: 56px; height: 56px; border-radius: 28px; background: {{accent}}; display: flex; align-items: center; justify-content: center">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#141312" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>
+    </button>
+    <button style="all: unset; cursor: pointer; font-size: 11px; color: #8F8A82; width: 72px; text-align: center">Profile</button>
+  </footer>
+</section>
+
+<!-- Screen 2: Drink detail -->
+<section style="width: 390px; height: 844px; flex-shrink: 0; background: linear-gradient(180deg, rgba(200, 240, 74, 0.16) 0%, rgba(200, 240, 74, 0.04) 38%, #141312 60%); background-color: #141312; border-radius: 32px; overflow: hidden; display: flex; flex-direction: column">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 56px 20px 0">
+    <button style="all: unset; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 14px; color: #EEEBE5; min-height: 44px">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#EEEBE5" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+      Collection
+    </button>
+    <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: #8F8A82">No. 0412</span>
+  </div>
+  <div style="display: flex; justify-content: center; padding: 16px 0 20px">
+    <svg viewBox="0 0 64 128" width="128" height="256" aria-hidden="true"><rect x="10" y="0" width="44" height="9" rx="3" fill="#B9C2BE"></rect><rect x="4" y="6" width="56" height="118" rx="7" fill="#0F3D2E"></rect><rect x="4" y="46" width="56" height="40" fill="#C8F04A"></rect><text x="32" y="69.5" text-anchor="middle" font-size="8" font-weight="700" letter-spacing="1" fill="#0F3D2E" font-family="Schibsted Grotesk, Arial, sans-serif">HALDEN</text><rect x="11" y="12" width="4" height="106" rx="2" fill="#FFFFFF" fill-opacity="0.14"></rect></svg>
+  </div>
+  <div style="padding: 0 24px; display: flex; flex-direction: column; gap: 4px">
+    <span style="font-size: 12px; letter-spacing: 0.14em; color: #8F8A82">HALDEN</span>
+    <h2 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Glacier Lime</h2>
+    <div style="display: flex; gap: 16px; margin-top: 6px; font-size: 13px; color: #BDB8B0">
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; background: {{accent}}"></span>Uncommon</span>
+      <span>Caught 14 Nov 2026</span>
+    </div>
+  </div>
+  <dl style="margin: 20px 24px 0; font-size: 14px">
+    <div style="display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #2C2A27"><dt style="color: #8F8A82">Caffeine</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums">160 mg</dd></div>
+    <div style="display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #2C2A27"><dt style="color: #8F8A82">Sugar</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums">0 g</dd></div>
+    <div style="display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #2C2A27"><dt style="color: #8F8A82">Sizes</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums">355 · 473 ml</dd></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid #2C2A27; border-bottom: 1px solid #2C2A27"><dt style="color: #8F8A82">Your rating</dt><dd style="margin: 0; display: flex; gap: 4px"><span style="width: 18px; height: 4px; background: #EEEBE5"></span><span style="width: 18px; height: 4px; background: #EEEBE5"></span><span style="width: 18px; height: 4px; background: #EEEBE5"></span><span style="width: 18px; height: 4px; background: #EEEBE5"></span><span style="width: 18px; height: 4px; background: #3E3B37"></span></dd></div>
+  </dl>
+  <p style="margin: 16px 24px 0; font-size: 14px; line-height: 1.5; color: #BDB8B0">Tart, not syrupy. Much better ice cold.</p>
+  <p style="margin: auto 24px 32px; font-size: 11px; line-height: 1.5; color: #8F8A82">Illustration by the app · Nutrition data from Open Food Facts contributors (ODbL)</p>
+</section>
+
+<!-- Screen 3: Catch -->
+<section style="width: 390px; height: 844px; flex-shrink: 0; background: #141312; border-radius: 32px; overflow: hidden; position: relative; display: flex; flex-direction: column; align-items: center">
+  <div class="glow" style="position: absolute; left: -60px; right: -60px; top: 80px; height: 520px; background: radial-gradient(closest-side, rgba(123, 60, 255, 0.34), rgba(123, 60, 255, 0) 100%)"></div>
+  <span style="position: relative; margin-top: 72px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.2em; color: {{accent}}">NEW CATCH · No. 0533</span>
+  <div class="rise" style="position: relative; margin-top: 40px">
+    <svg viewBox="0 0 64 128" width="150" height="300" aria-hidden="true"><rect x="10" y="0" width="44" height="9" rx="3" fill="#B9B4C9"></rect><rect x="4" y="6" width="56" height="118" rx="7" fill="#120A2A"></rect><rect x="4" y="46" width="56" height="40" fill="#7B3CFF"></rect><text x="32" y="69.5" text-anchor="middle" font-size="8" font-weight="700" letter-spacing="1" fill="#F2ECFF" font-family="Schibsted Grotesk, Arial, sans-serif">OKTO</text><rect x="11" y="12" width="4" height="106" rx="2" fill="#FFFFFF" fill-opacity="0.14"></rect></svg>
+  </div>
+  <span style="position: relative; margin-top: 36px; font-size: 12px; letter-spacing: 0.14em; color: #8F8A82">OKTO</span>
+  <h2 style="position: relative; margin: 4px 0 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Ultraviolet Grape</h2>
+  <span style="position: relative; margin-top: 8px; font-size: 14px; color: #BDB8B0">Uncommon · New to your collection</span>
+  <div style="position: relative; margin-top: 28px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+    <div style="display: flex; gap: 4px">
+      <span style="width: 28px; height: 4px; background: #EEEBE5"></span><span style="width: 28px; height: 4px; background: #EEEBE5"></span><span style="width: 28px; height: 4px; background: #EEEBE5"></span><span style="width: 28px; height: 4px; background: {{accent}}"></span><span style="width: 28px; height: 4px; background: #3E3B37"></span><span style="width: 28px; height: 4px; background: #3E3B37"></span><span style="width: 28px; height: 4px; background: #3E3B37"></span>
+    </div>
+    <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: #8F8A82">Okto set · 4 of 7</span>
+  </div>
+  <div style="position: absolute; left: 24px; right: 24px; bottom: 36px; display: flex; flex-direction: column; gap: 8px">
+    <button style="all: unset; cursor: pointer; height: 52px; border-radius: 10px; background: {{accent}}; color: #141312; font-size: 16px; font-weight: 600; text-align: center; line-height: 52px">Rate it</button>
+    <button style="all: unset; cursor: pointer; height: 48px; color: #EEEBE5; font-size: 15px; text-align: center; line-height: 48px">Back to collection</button>
+  </div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8A66A","options":["#C8A66A","#D9D4CB","#8FB3FF"]},"$preview":{"width":1250,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var raw = [
+      { no: '0088', brand: 'Kestrel', flavor: 'Zero Ice', mark: 'KESTREL', body: '#E8F1F5', band: '#1B4B6B', ink: '#E8F1F5', rim: '#C9D3D8', caught: true },
+      { no: '0156', brand: 'Quell', flavor: 'Black Cherry', mark: 'QUELL', body: '#1D0710', band: '#C4103D', ink: '#FBE6EC', rim: '#C2B5BA', caught: true },
+      { no: '0207', brand: 'Parallax', flavor: 'Blood Orange', mark: 'PARALLAX', body: '#2B0D06', band: '#FF5A1F', ink: '#2B0D06', rim: '#C9BDB8', caught: true },
+      { no: '0298', brand: 'Vanta', flavor: 'Sour Plum', caught: false },
+      { no: '0391', brand: 'Novaline', flavor: 'Mango Static', mark: 'NOVALINE', body: '#3A1D00', band: '#FFB000', ink: '#3A1D00', rim: '#CFC4B4', caught: true },
+      { no: '0412', brand: 'Halden', flavor: 'Glacier Lime', mark: 'HALDEN', body: '#0F3D2E', band: '#C8F04A', ink: '#0F3D2E', rim: '#B9C2BE', caught: true },
+      { no: '0414', brand: 'Halden', flavor: 'Yuzu Frost', caught: false },
+      { no: '0533', brand: 'Okto', flavor: 'Ultraviolet Grape', mark: 'OKTO', body: '#120A2A', band: '#7B3CFF', ink: '#F2ECFF', rim: '#B9B4C9', caught: true },
+      { no: '0601', brand: 'Tidewell', flavor: 'Sea Salt Melon', caught: false }
+    ];
+    return {
+      accent: this.props.accent ?? '#C8A66A',
+      cans: raw.map(function (c) {
+        return Object.assign({}, c, {
+          missing: !c.caught,
+          brandColor: c.caught ? '#8F8A82' : '#5C5851',
+          nameColor: c.caught ? '#EEEBE5' : '#6F6A63'
+        });
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
