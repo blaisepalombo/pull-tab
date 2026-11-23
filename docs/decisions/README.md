@@ -25,3 +25,4 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-19 | Backend on Cloudflare: Workers + Hono, D1 + Drizzle, R2 (isolated from BagSpec) | Accepted |
 | D-20 | Opt-in feed of what people are drinking | Accepted |
 | D-21 | Admin is a small private web page | Accepted |
+| D-22 | The test import reads the Open Food Facts search API, not a dump | Accepted |

@@ -1,0 +1,154 @@
+/**
+ * Renders the numbers half of docs/catalog-report.md. The generated block sits
+ * between markers so the hand-written analysis around it survives reruns.
+ */
+import { RARITIES } from '@app/shared/types';
+import type { ScopeStats } from './stats';
+
+export const START = '<!-- generated:start (npm run build-catalog -w pipeline) -->';
+export const END = '<!-- generated:end -->';
+
+export const TARGET_DRINKS = 530;
+export const TARGET_BRANDS = 48;
+
+export interface Coverage {
+  fetchedAt: string;
+  categoryCount: number;
+  uniqueFetched: number;
+  truncatedQueries: number;
+  variantCategories: { category: string; count: number }[];
+}
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+const pctCell = (n: number) => `${n}%`;
+
+function table(headers: string[], rows: (string | number)[][]): string {
+  const line = (cells: (string | number)[]) => `| ${cells.join(' | ')} |`;
+  return [line(headers), line(headers.map(() => '---')), ...rows.map(line)].join('\n');
+}
+
+function summary(all: ScopeStats, us: ScopeStats): string {
+  const row = (label: string, get: (s: ScopeStats) => string | number) => [label, get(all), get(us)];
+  return table(
+    ['', all.label, us.label],
+    [
+      row('OFF products read', (s) => fmt(s.offProducts)),
+      row('Drinks (brand + flavor, sugar-free separate)', (s) => fmt(s.drinks)),
+      row('Brands', (s) => fmt(s.brands)),
+      row('Barcodes (GTIN-14 variants)', (s) => fmt(s.barcodes)),
+      row('Multipack barcodes', (s) => fmt(s.multipackBarcodes)),
+      row('Sugar-free drinks', (s) => fmt(s.sugarFreeDrinks)),
+      row('Drinks with caffeine data', (s) => pctCell(s.pct.drinksWithCaffeine)),
+      row('Drinks with sugar data', (s) => pctCell(s.pct.drinksWithSugar)),
+      row('Drinks with any credited front image', (s) => pctCell(s.pct.drinksWithAnyFrontImage)),
+      row('Drinks with a usable front image (≥ 400 px short side)', (s) => pctCell(s.pct.drinksWithUsableImage)),
+      row('Drinks with caffeine data and a usable image', (s) => pctCell(s.pct.drinksLaunchReady)),
+      row('Barcodes with a parsed can size', (s) => pctCell(s.pct.barcodesWithSize)),
+      row('Brands with 3+ drinks', (s) => fmt(s.brandsWithThreePlusDrinks)),
+      row('Brands with a single barcode', (s) => fmt(s.singleBarcodeBrands)),
+      row('Ambiguous 8-digit codes (kept aside)', (s) => fmt(s.ambiguous)),
+      row('Set aside: bad or unusable barcode', (s) =>
+        fmt(Object.entries(s.rejected).filter(([k]) => k !== 'no_brand' && k !== 'no_name').reduce((a, [, v]) => a + v, 0)),
+      ),
+      row('Set aside: no brand', (s) => fmt(s.rejected['no_brand'] ?? 0)),
+      row('Set aside: no product name', (s) => fmt(s.rejected['no_name'] ?? 0)),
+    ],
+  );
+}
+
+function target(us: ScopeStats): string {
+  const drinksOk = us.drinks > TARGET_DRINKS;
+  const brandsOk = us.brands > TARGET_BRANDS;
+  return [
+    table(
+      ['Target', 'Goal', 'US now', 'Result'],
+      [
+        ['Drinks', `> ${TARGET_DRINKS}`, fmt(us.drinks), drinksOk ? 'beaten' : `short by ${TARGET_DRINKS - us.drinks + 1}`],
+        ['Brands', `> ${TARGET_BRANDS}`, fmt(us.brands), brandsOk ? 'beaten' : `short by ${TARGET_BRANDS - us.brands + 1}`],
+      ],
+    ),
+  ].join('\n');
+}
+
+function brands(s: ScopeStats): string {
+  return table(['#', 'Brand', 'Drinks', 'Barcodes'], s.topBrands.map((b, i) => [i + 1, b.name, b.drinks, b.barcodes]));
+}
+
+function list(items: string[], max = 12): string {
+  if (items.length === 0) return '_None found._';
+  const shown = items.slice(0, max).map((i) => `- ${i}`);
+  if (items.length > max) shown.push(`- …and ${items.length - max} more`);
+  return shown.join('\n');
+}
+
+function problems(s: ScopeStats): string {
+  const p = s.problems;
+  return [
+    `**Near-duplicate flavors** within one brand (1-2 letters apart; likely typos split into two drinks): ${p.nearDuplicates.length}`,
+    list(p.nearDuplicates.map((d) => `${d.brandKey}: "${d.a}" vs "${d.b}"`)),
+    '',
+    `**Caffeine disagrees by more than 2x across a drink's barcodes** (probably two drinks grouped as one, or a data error): ${p.caffeineSpread.length}`,
+    list(p.caffeineSpread.map((e) => `${e.brand}: ${e.text}`)),
+    '',
+    `**Name says sugar-free but sugar > 2 g/100 ml:** ${p.sugarFreeConflicts.length}`,
+    list(p.sugarFreeConflicts.map((e) => `${e.brand}: ${e.text}`), 8),
+    '',
+    `**"Original" drinks with 4+ barcodes** (the flavor fell back to "Original" because the name had nothing left after removing the brand; these may hide several flavors): ${p.originalCatchAll.length}`,
+    list(p.originalCatchAll.map((e) => `${e.brand}: ${e.text}`), 8),
+    '',
+    `**Other data problems:** ${fmt(p.caffeineImplausible)} barcodes had an implausible caffeine value (dropped), ${fmt(p.unknownSize)} have no parseable size, ${fmt(p.oddSizes)} have a size under 100 ml or over 1 l (shots, powders or bulk bottles).`,
+  ].join('\n');
+}
+
+function rarity(s: ScopeStats): string {
+  return [
+    table(
+      ['Tier', 'Drinks', 'Share'],
+      RARITIES.map((t) => [t, s.rarity[t], pctCell(Math.round((s.rarity[t] / Math.max(1, s.drinks)) * 1000) / 10)]),
+    ),
+    '',
+    `${fmt(s.rarityNearBoundary)} drinks sit near a tier boundary and go to the second pass first.`,
+  ].join('\n');
+}
+
+export function renderGenerated(all: ScopeStats, us: ScopeStats, coverage: Coverage): string {
+  const variantNote = coverage.variantCategories.map((v) => `\`${v.category}\` ${fmt(v.count)}`).join(', ');
+  return [
+    START,
+    `_Generated ${coverage.fetchedAt.slice(0, 10)} from the Open Food Facts search API (D-22). OFF reports ${fmt(coverage.categoryCount)} products in \`en:energy-drinks\`; ${fmt(coverage.uniqueFetched)} were fetched (${pctCell(Math.round((coverage.uniqueFetched / Math.max(1, coverage.categoryCount)) * 1000) / 10)}). ${coverage.truncatedQueries === 0 ? 'No query hit the 1,000-result limit.' : `${coverage.truncatedQueries} queries still hit the 1,000-result limit.`} Close-variant categories: ${variantNote}._`,
+    '',
+    '### Summary',
+    summary(all, us),
+    '',
+    '### Launch target (US)',
+    target(us),
+    '',
+    '### Top US brands by drink count',
+    brands(us),
+    '',
+    '### Top brands, all regions',
+    brands(all),
+    '',
+    '### Duplicates and grouping problems (US)',
+    problems(us),
+    '',
+    '### First-pass rarity (US) — UNVERIFIED',
+    'Data pass only (D-09). Not reviewed by the second or third pass; do not apply.',
+    '',
+    rarity(us),
+    '',
+    '### Who took the front images (US drinks)',
+    table(['OFF uploader', 'Drinks'], us.imageUploaders.map((u) => [u.name, u.drinks])),
+    END,
+  ].join('\n');
+}
+
+/** Replaces the generated block in an existing report, or wraps it in a minimal one. */
+export function mergeReport(existing: string | null, generated: string): string {
+  if (existing !== null) {
+    const start = existing.indexOf(START);
+    const end = existing.indexOf(END);
+    if (start !== -1 && end > start) return existing.slice(0, start) + generated + existing.slice(end + END.length);
+  }
+  return `# Catalog test import report (D-13)\n\n## Numbers\n\n${generated}\n`;
+}
