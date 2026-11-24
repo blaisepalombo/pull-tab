@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { createServices, ServicesProvider, startServices } from '../src/data/services';
+import { fontAssets } from '../src/theme/fonts';
+import { duration, ThemeProvider, useTheme } from '../src/theme';
+
+void SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [services] = useState(createServices);
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    void startServices(services).then((unsubscribe) => {
+      stop = unsubscribe;
+      setStarted(true);
+    });
+    return () => stop?.();
+  }, [services]);
+
+  const ready = (fontsLoaded || !!fontError) && started;
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ServicesProvider services={services}>
+          <Navigator />
+        </ServicesProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Navigator() {
+  const { name, colors } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={name === 'ink' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          animation: 'fade',
+          animationDuration: duration.standard,
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="drink/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="added/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="brands" options={{ presentation: 'modal' }} />
+      </Stack>
+    </View>
+  );
+}
