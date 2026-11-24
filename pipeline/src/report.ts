@@ -48,8 +48,9 @@ function summary(all: ScopeStats, us: ScopeStats): string {
       row('Brands with a single barcode', (s) => fmt(s.singleBarcodeBrands)),
       row('Ambiguous 8-digit codes (kept aside)', (s) => fmt(s.ambiguous)),
       row('Set aside: bad or unusable barcode', (s) =>
-        fmt(Object.entries(s.rejected).filter(([k]) => k !== 'no_brand' && k !== 'no_name').reduce((a, [, v]) => a + v, 0)),
+        fmt(Object.entries(s.rejected).filter(([k]) => !['no_brand', 'no_name', 'not_energy_drink'].includes(k)).reduce((a, [, v]) => a + v, 0)),
       ),
+      row('Set aside: not an energy drink (sports drinks, waters, shakes, bars)', (s) => fmt(s.rejected['not_energy_drink'] ?? 0)),
       row('Set aside: no brand', (s) => fmt(s.rejected['no_brand'] ?? 0)),
       row('Set aside: no product name', (s) => fmt(s.rejected['no_name'] ?? 0)),
     ],

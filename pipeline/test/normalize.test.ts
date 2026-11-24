@@ -3,6 +3,7 @@ import { brandKey, canonicalBrand } from '../src/normalize/brand';
 import { toRegionCodes } from '../src/normalize/countries';
 import { deriveFlavor, detectSugarFree, flavorKey, hasLimitedSignal } from '../src/normalize/flavor';
 import { normalizeCode } from '../src/normalize/gtin';
+import { isNotEnergyDrink } from '../src/normalize/kind';
 import { perCan, readNutrition } from '../src/normalize/nutrition';
 import { parsePack } from '../src/normalize/pack';
 import { levenshtein, titleCase } from '../src/normalize/text';
@@ -166,5 +167,24 @@ describe('countries and text helpers', () => {
   it('computes edit distance', () => {
     expect(levenshtein('citrus-rush', 'citrus-rsh')).toBe(1);
     expect(levenshtein('abc', 'abc')).toBe(0);
+  });
+});
+
+describe('isNotEnergyDrink', () => {
+  it('sets aside solid foods even with caffeine', () => {
+    expect(isNotEnergyDrink(['en:snacks', 'en:energy-bars'], 'halden', 30)).toBe(true);
+  });
+
+  it('sets aside uncaffeinated waters, juices and known sports-drink brands', () => {
+    expect(isNotEnergyDrink(['en:waters', 'en:flavored-waters'], 'halden', null)).toBe(true);
+    expect(isNotEnergyDrink([], 'gatorade', 0)).toBe(true);
+  });
+
+  it('keeps caffeinated products filed under other drink categories', () => {
+    expect(isNotEnergyDrink(['en:juices-and-nectars'], 'halden', 34)).toBe(false);
+  });
+
+  it('keeps an ordinary energy drink without caffeine data', () => {
+    expect(isNotEnergyDrink(['en:energy-drinks'], 'halden', null)).toBe(false);
   });
 });

@@ -13,4 +13,10 @@ export const CATEGORY = 'en:energy-drinks';
  * Close variants of the category, checked for products OFF didn't also file under
  * `en:energy-drinks`. Most are empty today; each costs one request.
  */
-export const VARIANT_CATEGORIES = ['en:energy-drink', 'en:energy-shots', 'en:sugar-free-energy-drinks', 'en:energy-drinks-without-sugar'];
+export const VARIANT_CATEGORIES = [
+  'en:energy-drink-with-sugar',
+  'en:energy-drink-without-sugar-and-with-artificial-sweeteners',
+  'en:energy-drink',
+  'en:energy-shots',
+  'en:sugar-free-energy-drinks',
+];

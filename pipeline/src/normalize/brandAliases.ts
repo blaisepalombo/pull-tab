@@ -69,9 +69,11 @@ const ALIASES: Record<string, string> = {
   vpx: 'bang',
   vpxbang: 'bang',
   celsiusholdings: 'celsius',
+  celcius: 'celsius',
   celsiusessential: 'celsius',
   reigntotalbodyfuel: 'reign',
   reignbody: 'reign',
+  reignstorm: 'reign',
   cellucor: 'c4',
   cellucorc4: 'c4',
   c4smartenergy: 'c4',
@@ -95,7 +97,6 @@ const ALIASES: Record<string, string> = {
   starbucks: 'doubleshot',
   starbucksdoubleshot: 'doubleshot',
   javamonster: 'monster',
-
   cocacola: 'cocacolaenergy',
   mountaindew: 'mtndew',
 };

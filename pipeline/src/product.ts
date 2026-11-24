@@ -5,12 +5,13 @@ import { canonicalBrand } from './normalize/brand';
 import { countryCount, toRegionCodes } from './normalize/countries';
 import { deriveFlavor, detectSugarFree, flavorKey, hasLimitedSignal } from './normalize/flavor';
 import { normalizeCode } from './normalize/gtin';
+import { isNotEnergyDrink } from './normalize/kind';
 import { readNutrition } from './normalize/nutrition';
 import { parsePack } from './normalize/pack';
 import { OffProduct } from './off/schema';
 import type { ProductRecord } from './types';
 
-export type RejectReason = GtinError | 'unparseable' | 'no_brand' | 'no_name';
+export type RejectReason = GtinError | 'unparseable' | 'no_brand' | 'no_name' | 'not_energy_drink';
 
 export type ProductResult =
   | { kind: 'ok'; record: ProductRecord }
@@ -40,6 +41,9 @@ export function toProductRecord(raw: unknown): ProductResult {
   if (name.length === 0) return { kind: 'rejected', offCode: p.code, reason: 'no_name', countries };
 
   const nutrition = readNutrition(p.nutriments);
+  if (isNotEnergyDrink(p.categories_tags, brand.key, nutrition.caffeineMgPer100Ml)) {
+    return { kind: 'rejected', offCode: p.code, reason: 'not_energy_drink', countries };
+  }
   const sugar = detectSugarFree(name, p.labels_tags, p.categories_tags, nutrition.sugarGPer100Ml);
   const rawBrand = p.brands?.split(',')[0] ?? '';
   const flavor = deriveFlavor(name, [brand.name, rawBrand, ...(p.brands?.split(',') ?? [])]);
