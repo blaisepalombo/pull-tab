@@ -1,0 +1,237 @@
+/**
+ * zod schemas for every request and response. They validate input and generate the OpenAPI
+ * docs. Response schemas mirror the `@app/shared` types; handlers build values typed with the
+ * shared types, so a mismatch fails the typecheck.
+ */
+import { COLLECTION_SORTS, RARITIES, SUPPORTED_REGIONS } from '@app/shared';
+import { z } from '@hono/zod-openapi';
+
+const isoDateTime = z.string().openapi({ format: 'date-time', example: '2026-11-23T18:04:00.000Z' });
+const gtin14 = z.string().regex(/^\d{14}$/).openapi({ example: '02000000000015' });
+const uuid = z.uuid();
+
+// ---------------------------------------------------------------- Errors
+
+export const ApiErrorSchema = z
+  .object({
+    error: z.object({
+      code: z.string().openapi({ example: 'validation_failed' }),
+      message: z.string(),
+      details: z.record(z.string(), z.string()).optional(),
+    }),
+  })
+  .openapi('ApiError');
+
+// ---------------------------------------------------------------- Catalog
+
+export const BrandSchema = z
+  .object({
+    id: uuid,
+    name: z.string(),
+    slug: z.string(),
+    country: z.string().nullable(),
+    updatedAt: isoDateTime,
+  })
+  .openapi('Brand');
+
+const CreditSchema = z.object({ userId: uuid.nullable(), displayName: z.string() }).openapi('Credit');
+
+export const DrinkSchema = z
+  .object({
+    id: uuid,
+    catalogNumber: z.number().int(),
+    brandId: uuid,
+    line: z.string().nullable(),
+    flavor: z.string(),
+    sugarFree: z.boolean(),
+    rarity: z.enum(RARITIES),
+    regions: z.array(z.string()),
+    status: z.enum(['active', 'discontinued']),
+    colors: z.object({ primary: z.string(), secondary: z.string(), accent: z.string() }),
+    image: z
+      .object({
+        url: z.string(),
+        source: z.enum(['openfoodfacts', 'owner', 'user']),
+        author: z.string(),
+        license: z.string(),
+        sourceUrl: z.string().nullable(),
+        quality: z.number(),
+      })
+      .nullable(),
+    firstLoggedBy: CreditSchema.nullable(),
+    photoCredit: CreditSchema.nullable(),
+    source: z.enum(['openfoodfacts', 'manual', 'user']),
+    updatedAt: isoDateTime,
+  })
+  .openapi('Drink');
+
+export const VariantSchema = z
+  .object({
+    gtin: gtin14,
+    drinkId: uuid,
+    sizeMl: z.number().int(),
+    packCount: z.number().int(),
+    country: z.string().nullable(),
+    caffeineMg: z.number().nullable(),
+    sugarG: z.number().nullable(),
+    updatedAt: isoDateTime,
+  })
+  .openapi('Variant');
+
+export const CatalogSyncQuerySchema = z.object({
+  since: z.string().max(200).optional().openapi({ description: 'The `cursor` from the previous response.' }),
+  limit: z.coerce.number().int().min(1).max(1000).default(500),
+});
+
+export const CatalogSyncResponseSchema = z
+  .object({
+    brands: z.array(BrandSchema),
+    drinks: z.array(DrinkSchema),
+    variants: z.array(VariantSchema),
+    removed: z.object({ brandIds: z.array(uuid), drinkIds: z.array(uuid), gtins: z.array(gtin14) }),
+    cursor: z.string(),
+    hasMore: z.boolean(),
+  })
+  .openapi('CatalogSyncResponse');
+
+export const DrinkIdParamSchema = z.object({ id: uuid.openapi({ param: { name: 'id', in: 'path' } }) });
+
+export const DrinkDetailResponseSchema = z
+  .object({ drink: DrinkSchema, brand: BrandSchema, variants: z.array(VariantSchema) })
+  .openapi('DrinkDetailResponse');
+
+export const BarcodeParamSchema = z.object({
+  code: z
+    .string()
+    .min(1)
+    .max(32)
+    .openapi({ param: { name: 'code', in: 'path' }, example: '012345678905' }),
+});
+
+const barcodeFormat = z.enum(['ean13', 'ean8', 'upc_a', 'upc_e', 'gtin14', 'itf14']);
+
+export const BarcodeQuerySchema = z.object({ format: barcodeFormat.optional() });
+
+export const BarcodeLookupResponseSchema = z
+  .object({
+    candidates: z.array(gtin14),
+    matches: z.array(z.object({ variant: VariantSchema, drink: DrinkSchema })),
+  })
+  .openapi('BarcodeLookupResponse');
+
+// ---------------------------------------------------------------- Auth and users
+
+const displayName = z.string().trim().min(1).max(40);
+
+export const MeSchema = z
+  .object({
+    id: uuid,
+    displayName: z.string(),
+    avatarUrl: z.string().nullable(),
+    region: z.string(),
+    shareLogs: z.boolean(),
+    createdAt: isoDateTime,
+    hasGoogle: z.boolean(),
+    hasApple: z.boolean(),
+  })
+  .openapi('Me');
+
+export const SignInRequestSchema = z
+  .object({
+    provider: z.enum(['google', 'apple']),
+    idToken: z.string().min(1).max(8192),
+    displayName: displayName.optional(),
+  })
+  .openapi('SignInRequest');
+
+export const TokenPairSchema = z
+  .object({ accessToken: z.string(), expiresIn: z.number().int(), refreshToken: z.string() })
+  .openapi('TokenPair');
+
+export const SignInResponseSchema = TokenPairSchema.extend({ user: MeSchema, isNewUser: z.boolean() }).openapi(
+  'SignInResponse',
+);
+
+const refreshToken = z.string().min(20).max(200);
+export const RefreshRequestSchema = z.object({ refreshToken }).openapi('RefreshRequest');
+export const SignOutRequestSchema = z.object({ refreshToken }).openapi('SignOutRequest');
+
+export const UpdateMeRequestSchema = z
+  .object({
+    displayName: displayName.optional(),
+    region: z.enum(SUPPORTED_REGIONS).optional(),
+    shareLogs: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Send at least one field.' })
+  .openapi('UpdateMeRequest');
+
+// ---------------------------------------------------------------- Collection
+
+export const CollectionEntrySchema = z
+  .object({
+    drinkId: uuid,
+    firstLoggedAt: isoDateTime,
+    firstVariantGtin: gtin14,
+    rating: z.number().int().nullable(),
+    notes: z.string().nullable(),
+    updatedAt: isoDateTime,
+  })
+  .openapi('CollectionEntry');
+
+const SightingSchema = z
+  .object({ id: uuid, drinkId: uuid, gtin: gtin14, seenAt: isoDateTime, geohash5: z.string().nullable() })
+  .openapi('Sighting');
+
+const UserBadgeSchema = z.object({ badgeId: uuid, earnedAt: isoDateTime }).openapi('UserBadge');
+
+/** A future `seenAt` is allowed only this far ahead, for clock skew. */
+export const SEEN_AT_MAX_SKEW_MS = 5 * 60 * 1000;
+
+export const LogRequestSchema = z
+  .object({
+    clientLogId: uuid,
+    barcode: z.string().min(1).max(32),
+    format: barcodeFormat.optional(),
+    seenAt: z.iso
+      .datetime({ offset: true })
+      .refine((v) => Date.parse(v) <= Date.now() + SEEN_AT_MAX_SKEW_MS, { message: 'seenAt is in the future.' }),
+    geohash5: z
+      .string()
+      .regex(/^[0-9bcdefghjkmnpqrstuvwxyz]{1,5}$/, { message: 'Must be a geohash of at most 5 characters.' })
+      .optional(),
+  })
+  .openapi('LogRequest');
+
+export const LogResultSchema = z
+  .object({
+    entry: CollectionEntrySchema,
+    sighting: SightingSchema,
+    addedToCollection: z.boolean(),
+    newBadges: z.array(UserBadgeSchema),
+  })
+  .openapi('LogResult');
+
+export const NOTES_MAX_LENGTH = 500;
+
+export const UpdateEntryRequestSchema = z
+  .object({
+    rating: z.number().int().min(1).max(5).nullable().optional(),
+    notes: z.string().max(NOTES_MAX_LENGTH).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => v.rating !== undefined || v.notes !== undefined, { message: 'Send rating or notes.' })
+  .openapi('UpdateEntryRequest');
+
+export const DrinkIdPathSchema = z.object({ drinkId: uuid.openapi({ param: { name: 'drinkId', in: 'path' } }) });
+
+export const CollectionQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  sort: z.enum(COLLECTION_SORTS).default('firstLoggedAt'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const CollectionPageSchema = z
+  .object({ items: z.array(CollectionEntrySchema), nextCursor: z.string().nullable() })
+  .openapi('CollectionPage');

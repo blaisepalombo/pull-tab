@@ -25,3 +25,6 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-19 | Backend on Cloudflare: Workers + Hono, D1 + Drizzle, R2 (isolated from BagSpec) | Accepted |
 | D-20 | Opt-in feed of what people are drinking | Accepted |
 | D-21 | Admin is a small private web page | Accepted |
+| D-22 | Catalog sync uses a trigger-maintained change log | Accepted |
+| D-23 | Account deletion is a hard delete (drops `users.deleted_at`) | Accepted |
+| D-24 | Token formats, lifetimes and test auth by injected keys | Accepted |
