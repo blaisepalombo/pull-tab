@@ -25,12 +25,9 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-19 | Backend on Cloudflare: Workers + Hono, D1 + Drizzle, R2 (isolated from BagSpec) | Accepted |
 | D-20 | Opt-in feed of what people are drinking | Accepted |
 | D-21 | Admin is a small private web page | Accepted |
-<<<<<<< HEAD
 | D-22 | Catalog sync uses a trigger-maintained change log | Accepted |
 | D-23 | Account deletion is a hard delete (drops `users.deleted_at`) | Accepted |
 | D-24 | Token formats, lifetimes and test auth by injected keys | Accepted |
-=======
 | D-25 | The type scale is closed; mockup in-between sizes map to existing tokens | Accepted |
 | D-26 | Logging from the drink page is demo-only until scanning lands | Accepted |
 | D-27 | Dark mode is true black with neutral greys | Accepted |
->>>>>>> origin/claude/pensive-jennings-85f9ee
