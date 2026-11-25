@@ -17,33 +17,35 @@ So the target holds only if the tail is real. Most of it looks real: small US br
 - **Caffeine is the big gap.** Only 38% of drinks have a caffeine value. US nutrition panels don't require caffeine, so OFF contributors rarely enter it. The drink page needs caffeine per size (BRIEF feature 3). Plan to read it from label photos, or ask for it in the correction flow, rather than expect it from OFF.
 - **Sizes:** 43% of barcodes have no parseable can size, so per-can caffeine and sugar can't be computed for them yet.
 - **Set aside:** 62 products with no brand, 4 ambiguous 8-digit codes and 4 bad barcodes. The no-brand products are worth a manual pass, because they're probably real drinks.
-- **Mis-filed products removed:** 99 US products in OFF's energy-drink category were sports drinks, flavored waters, protein shakes, variety packs, powders or snacks. The filter keeps anything with real caffeine unless it's a solid food or a multi-drink pack.
+- **Mis-filed products removed:** 99 US products in OFF's energy-drink category were sports drinks, flavored waters, protein shakes, variety packs, powders or snacks. Powders, sticks, tablets, gum, shakes, pre-workout and variety packs are dropped by name, and solid foods by category, whether or not they have caffeine. Otherwise anything with real caffeine is kept.
 - **Coverage is whatever OFF users scanned.** Major brands' current lineups are likely incomplete, and seasonal releases appear only if someone scanned them. Checking each top brand's lineup against a public flavor list (not copying brand images or text) is the next step to find holes.
 
 **Grouping problems found:**
 - **"Original" catch-all:** 49 drinks fell back to "Original" because nothing was left of the name after removing the brand. Six of them have 4+ barcodes. The worst is Red Bull: its 15 sugar-free "Original" barcodes mix Sugarfree and Zero, which are two different drinks with nearly identical names. These need a rule, or a hand split in admin.
 - **Typos split drinks in two:** "Lando Norris" vs "Landon Norris", and "Grape Rush" vs "Grape Slush" (which may really be two flavors).
+- **Line names split drinks in two:** one drink with and without its flavor words, which the 1-2 edit check misses. Red Bull has Red Watermelon vs Red Watermelon Blast, Yellow vs Yellow Tropical, and Green Dragon Fruit vs Summer Dragon Fruit. A later check should flag flavor keys where one word set contains the other.
 - **Caffeine disagreements:** four drinks have barcodes whose caffeine values disagree by more than 2x. These are mostly OFF entry errors, such as 120 mg/100 ml for an original Monster.
 - **Brand spellings:** aliases now cover the splits seen in the US data, such as "Gatoraid", "Bloom Nu", "Red Bull ZERO" filed as a brand, "Celsius Live Fit" and "1stPhorm". New data will bring new ones. The report lists near-duplicates so they can be added to `pipeline/src/normalize/brandAliases.ts`.
 - **Sugar-free signals:** 75% of drinks have sugar data. A barcode with no sugar signal takes the sugar-free status of its brand + flavor siblings, which removed many false regular/sugar-free pairs.
 
 **Photo gap-fill recommendation:**
-- **Coverage:** 76% of US drinks (434) have a credited OFF front image at least 400 px on the short side; 117 have no front image at all.
+- **Coverage:** 75% of US drinks (429) have a credited OFF front image at least 400 px on the short side; 117 have no front image at all.
 - **Quality:** passing the D-10 quality gate (sharp, straight-on, clean cutout) will cut that number a lot. OFF photos are often angled or hand-held, so expect real photos on well under half of drinks at launch.
 - **Recommendation:**
   1. Launch with the illustrated can for every drink (D-10).
-  2. Run the quality gate and background removal on the 434 candidates.
-  3. Spend the owner's photo time on the 80 drinks from brands with 3+ drinks that have no usable image. These are the cans most users will log first.
-  4. Leave the other 57 gaps (small brands) to user photo submissions (D-08 "photo by" credit).
+  2. Run the quality gate and background removal on the 429 candidates.
+  3. Spend the owner's photo time on the 84 drinks from brands with 3+ drinks that have no usable image. These are the cans most users will log first.
+  4. Leave the other 58 gaps (small brands) to user photo submissions (D-08 "photo by" credit).
   5. Never fill gaps from brand or retailer sites.
-- **Credit:** roughly half of the credited images were uploaded by app accounts (Yuka's `kiliweb`, calorie-counter and macro apps) rather than individuals. They're still CC BY-SA, credited to the OFF uploader name per D-07. Note this for the pre-launch legal review.
+- **Credit:** about 40% of the credited images were uploaded by app accounts (Yuka's `kiliweb`, calorie-counter and macro apps) rather than individuals. They're still CC BY-SA, credited to the OFF uploader name per D-07. Note this for the pre-launch legal review.
 
-**Rarity (first pass, unverified):** 26% common, 68% uncommon, 5% limited, 0 regional, 0 discontinued.
+**Rarity (first pass, unverified):** 28% common, 71% uncommon, 1% limited, 0 regional, 0 discontinued.
 - **Skew to uncommon:** OFF scan counts are sparse, and most US drinks have a single barcode and a single country.
 - **Regional:** can't be derived from OFF data at all.
 - **Discontinued:** none of these products are marked obsolete in OFF.
+- **Limited:** a bare "edition" doesn't count, because it names permanent lines (Red Bull's color Editions, Celsius's Vibe series). Only "limited", "seasonal", "holiday" or a season next to "edition" does. So the 7 limited drinks are a floor: most limited releases are missing from OFF or are only identifiable from public release information, which the second pass checks.
 
-The second and third D-09 passes are required before any tier is applied. 360+ drinks sit near a boundary.
+The second and third D-09 passes are required before any tier is applied. 361 drinks sit near a boundary.
 
 ## Numbers
 
@@ -62,8 +64,8 @@ _Generated from the Open Food Facts search API (D-22), data fetched 2026-11-24. 
 | Drinks with caffeine data | not yet collected | 38.2% |
 | Drinks with sugar data | not yet collected | 75.5% |
 | Drinks with any credited front image | not yet collected | 79.5% |
-| Drinks with a usable front image (≥ 400 px short side) | not yet collected | 76% |
-| Drinks with caffeine data and a usable image | not yet collected | 33.3% |
+| Drinks with a usable front image (≥ 400 px short side) | not yet collected | 75.1% |
+| Drinks with caffeine data and a usable image | not yet collected | 32.9% |
 | Barcodes with a parsed can size | not yet collected | 56.9% |
 | Brands with 3+ drinks | not yet collected | 45 |
 | Brands with a single barcode | not yet collected | 112 |
@@ -133,13 +135,13 @@ Data pass only (D-09). Not reviewed by the second or third pass; do not apply.
 
 | Tier | Drinks | Share |
 | --- | --- | --- |
-| common | 150 | 26.3% |
-| uncommon | 390 | 68.3% |
+| common | 161 | 28.2% |
+| uncommon | 403 | 70.6% |
 | regional | 0 | 0% |
-| limited | 31 | 5.4% |
+| limited | 7 | 1.2% |
 | discontinued | 0 | 0% |
 
-366 drinks sit near a tier boundary and go to the second pass first.
+361 drinks sit near a tier boundary and go to the second pass first.
 
 ### Who took the front images (US drinks)
 | OFF uploader | Drinks |

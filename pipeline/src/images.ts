@@ -35,7 +35,8 @@ export function selectFrontImage(product: OffProduct): PipelineImage | null {
   const uploaded = images[selected.imgid];
   const author = uploaded?.uploader;
   if (!author) return null;
-  const full = uploaded.sizes?.full ?? selected.sizes?.full;
+  // The URL is the selected (cropped) image, so its size is what a card would show.
+  const full = selected.sizes?.full ?? uploaded.sizes?.full;
   return {
     url: `${IMAGE_HOST}/${imageFolder(product.code)}/${key}.${selected.rev}.full.jpg`,
     source: 'openfoodfacts',

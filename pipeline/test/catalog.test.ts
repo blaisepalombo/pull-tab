@@ -218,3 +218,16 @@ describe('resolveUnknownSugar', () => {
     expect(new Set(groupDrinks([a, b]).map((g) => g.brand.name))).toEqual(new Set(['Halden']));
   });
 });
+
+describe('image size', () => {
+  it('uses the selected crop, which is what the URL serves', () => {
+    const p = OffProduct.parse({
+      code: '3760000000017',
+      images: {
+        '1': { uploader: 'someone', sizes: { full: { w: 3000, h: 4000 } } },
+        front_en: { imgid: '1', rev: '2', sizes: { full: { w: 300, h: 380 } } },
+      },
+    });
+    expect(selectFrontImage(p)).toMatchObject({ width: 300, height: 380 });
+  });
+});

@@ -88,7 +88,7 @@ describe('parsePack', () => {
 describe('flavor', () => {
   it('removes the brand, sizes and filler words', () => {
     expect(deriveFlavor('Halden Energy Drink Citrus Rush 500ml', ['Halden'])).toBe('Citrus Rush');
-    expect(deriveFlavor('VOLTFERN® Mango Loco 16 fl oz', ['Voltfern'])).toBe('Mango Loco');
+    expect(deriveFlavor('VOLTFERN® Mango Drift 16 fl oz', ['Voltfern'])).toBe('Mango Drift');
   });
 
   it('removes sugar-free words so the sugar-free drink shares the flavor name', () => {
@@ -104,8 +104,8 @@ describe('flavor', () => {
   });
 
   it('builds an order-independent flavor key', () => {
-    expect(flavorKey('Mango Loco')).toBe(flavorKey('Loco Mango'));
-    expect(flavorKey('Mango Loco')).toBe('loco-mango');
+    expect(flavorKey('Mango Drift')).toBe(flavorKey('Drift Mango'));
+    expect(flavorKey('Mango Drift')).toBe('drift-mango');
     expect(flavorKey('The Pink Edition')).toBe(flavorKey('Pink Edition'));
     expect(flavorKey('Juice Juice Punch')).toBe('juice-punch');
   });
@@ -130,6 +130,8 @@ describe('flavor', () => {
     expect(hasLimitedSignal('Brightwake Limited Edition Frost')).toBe(true);
     expect(hasLimitedSignal('Citrus Rush', ['en:seasonal-product'])).toBe(true);
     expect(hasLimitedSignal('Citrus Rush')).toBe(false);
+    expect(hasLimitedSignal('The Winter Edition Frost')).toBe(true);
+    expect(hasLimitedSignal('The Teal Edition')).toBe(false);
   });
 });
 

@@ -78,8 +78,9 @@ export function flavorKey(flavor: string): string {
 /** Words that don't distinguish flavors: "The Pink Edition" and "Pink Edition" are one drink. */
 const KEY_STOPWORDS = new Set(['the', 'edition', 'a', 'of']);
 
-const LIMITED = /\b(limited|seasonal|edition|holiday|special release)\b/i;
+/** "Edition" alone names permanent lines (a color series, a "Vibe" series), so it only counts next to a season. */
+const LIMITED = /\b(limited|seasonal|holiday|special release|(spring|summer|autumn|fall|winter|christmas|halloween) edition)\b/i;
 
 export function hasLimitedSignal(name: string, labelsTags: string[] = []): boolean {
-  return LIMITED.test(fold(name)) || labelsTags.some((t) => /limited|seasonal|edition/.test(t));
+  return LIMITED.test(fold(name)) || labelsTags.some((t) => /limited|seasonal/.test(t));
 }

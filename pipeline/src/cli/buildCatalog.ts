@@ -4,8 +4,8 @@
  *
  * Writes data/out/catalog-us.json, ambiguous-gtins.json and rejected.json, and the
  * generated block of docs/catalog-report.md. The US set comes from the US query alone
- * (it fits under OFF's 1,000-result limit). Global numbers are added once the fetch
- * manifest shows every country was fetched.
+ * (it fits under OFF's 1,000-result limit). Global numbers are reported as not yet
+ * collected until the global fetch completes (D-22).
  */
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -39,7 +39,7 @@ const us = await readPages(usDir);
 const usProducts = us.pages.flatMap((p) => p.products);
 const usCount = us.pages[0]?.count ?? 0;
 if (usProducts.length < usCount) throw new Error(`US cache is incomplete (${usProducts.length} of ${usCount}); run npm run fetch first`);
-const globalCategoryCount = (await readPages(globalDir)).pages[0]?.count ?? 0;
+const globalCategoryCount = (await readPages(globalDir).catch(() => null))?.pages[0]?.count ?? 0;
 
 const normalized = normalizeAll(usProducts);
 const usGroups = groupsInRegion(normalized.groups, US);
