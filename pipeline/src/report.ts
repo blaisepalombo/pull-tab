@@ -13,11 +13,14 @@ export const TARGET_BRANDS = 48;
 
 export interface Coverage {
   fetchedAt: string;
-  categoryCount: number;
-  uniqueFetched: number;
-  truncatedQueries: number;
-  variantCategories: { category: string; count: number }[];
+  /** Products OFF reports in en:energy-drinks worldwide. */
+  globalCategoryCount: number;
+  /** Products OFF reports in en:energy-drinks for the US, and how many were fetched. */
+  usCount: number;
+  usFetched: number;
 }
+
+const NOT_COLLECTED = 'not yet collected';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const pctCell = (n: number) => `${n}%`;
@@ -27,10 +30,10 @@ function table(headers: string[], rows: (string | number)[][]): string {
   return [line(headers), line(headers.map(() => '---')), ...rows.map(line)].join('\n');
 }
 
-function summary(all: ScopeStats, us: ScopeStats): string {
-  const row = (label: string, get: (s: ScopeStats) => string | number) => [label, get(all), get(us)];
+function summary(all: ScopeStats | null, us: ScopeStats): string {
+  const row = (label: string, get: (s: ScopeStats) => string | number) => [label, all ? get(all) : NOT_COLLECTED, get(us)];
   return table(
-    ['', all.label, us.label],
+    ['', 'All regions', us.label],
     [
       row('OFF products read', (s) => fmt(s.offProducts)),
       row('Drinks (brand + flavor, sugar-free separate)', (s) => fmt(s.drinks)),
@@ -112,11 +115,14 @@ function rarity(s: ScopeStats): string {
   ].join('\n');
 }
 
-export function renderGenerated(all: ScopeStats, us: ScopeStats, coverage: Coverage): string {
-  const variantNote = coverage.variantCategories.map((v) => `\`${v.category}\` ${fmt(v.count)}`).join(', ');
+export function renderGenerated(all: ScopeStats | null, us: ScopeStats, coverage: Coverage): string {
+  const globalNote =
+    all === null
+      ? `Global numbers are ${NOT_COLLECTED}: OFF reports ${fmt(coverage.globalCategoryCount)} products worldwide, and the throttled search API hasn't returned them all yet.`
+      : `OFF reports ${fmt(coverage.globalCategoryCount)} products worldwide.`;
   return [
     START,
-    `_Generated ${coverage.fetchedAt.slice(0, 10)} from the Open Food Facts search API (D-22). OFF reports ${fmt(coverage.categoryCount)} products in \`en:energy-drinks\`; ${fmt(coverage.uniqueFetched)} were fetched (${pctCell(Math.round((coverage.uniqueFetched / Math.max(1, coverage.categoryCount)) * 1000) / 10)}). ${coverage.truncatedQueries === 0 ? 'No query hit the 1,000-result limit.' : `${coverage.truncatedQueries} queries still hit the 1,000-result limit.`} Close-variant categories: ${variantNote}._`,
+    `_Generated from the Open Food Facts search API (D-22), data fetched ${coverage.fetchedAt.slice(0, 10)}. US: OFF reports ${fmt(coverage.usCount)} products in \`en:energy-drinks\` and all ${fmt(coverage.usFetched)} were read. ${globalNote}_`,
     '',
     '### Summary',
     summary(all, us),
@@ -127,9 +133,7 @@ export function renderGenerated(all: ScopeStats, us: ScopeStats, coverage: Cover
     '### Top US brands by drink count',
     brands(us),
     '',
-    '### Top brands, all regions',
-    brands(all),
-    '',
+    ...(all === null ? [] : ['### Top brands, all regions', brands(all), '']),
     '### Duplicates and grouping problems (US)',
     problems(us),
     '',

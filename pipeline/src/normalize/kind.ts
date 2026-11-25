@@ -44,9 +44,40 @@ const NON_ENERGY_BRANDS = new Set([
   'propel',
   'fairlife',
   'premierprotein',
+  'bodyarmornutrition',
+  'nuun',
+  'chargel',
+  'suerox',
+  'electrolyte',
+  'pureaqua',
+  'peakh2o',
+  'dole',
+  'kraftfoods',
+  'raos',
+  'mammachia',
+  'noni',
+  'rebbl',
+  'urbanremedy',
+  'appletonfarms',
+  'oldworldqualityfoods',
+  'nutrament',
+  'unwell',
 ]);
 
-export function isNotEnergyDrink(categoriesTags: string[] = [], brandKey: string, caffeineMgPer100Ml: number | null): boolean {
+/**
+ * Names of products that aren't one drink: assortments, powders and mixes, shakes and foods.
+ * A variety pack holds several drinks that each have their own barcode.
+ */
+const NOT_A_SINGLE_DRINK =
+  /\b(variety pack|assortment|powder|sticks?|drink mix|energy mix|mix sticks?|tablets?|gummies|gum|shakes?|pre-?workout|amino acids?|salami|snack|bar)\b/i;
+
+export function isNotEnergyDrink(
+  categoriesTags: string[] = [],
+  brandKey: string,
+  caffeineMgPer100Ml: number | null,
+  name = '',
+): boolean {
+  if (NOT_A_SINGLE_DRINK.test(name)) return true;
   if (categoriesTags.some((c) => SOLID_CATEGORIES.has(c))) return true;
   const caffeinated = caffeineMgPer100Ml !== null && caffeineMgPer100Ml > 0;
   if (caffeinated) return false;

@@ -41,12 +41,12 @@ export function toProductRecord(raw: unknown): ProductResult {
   if (name.length === 0) return { kind: 'rejected', offCode: p.code, reason: 'no_name', countries };
 
   const nutrition = readNutrition(p.nutriments);
-  if (isNotEnergyDrink(p.categories_tags, brand.key, nutrition.caffeineMgPer100Ml)) {
+  if (isNotEnergyDrink(p.categories_tags, brand.key, nutrition.caffeineMgPer100Ml, name)) {
     return { kind: 'rejected', offCode: p.code, reason: 'not_energy_drink', countries };
   }
   const sugar = detectSugarFree(name, p.labels_tags, p.categories_tags, nutrition.sugarGPer100Ml);
   const rawBrand = p.brands?.split(',')[0] ?? '';
-  const flavor = deriveFlavor(name, [brand.name, rawBrand, ...(p.brands?.split(',') ?? [])]);
+  const flavor = deriveFlavor(name, [brand.name, brand.key, rawBrand, ...(p.brands?.split(',') ?? [])]);
   const pack = parsePack(p.quantity, name, p.product_quantity, p.product_quantity_unit);
 
   return {
@@ -60,6 +60,7 @@ export function toProductRecord(raw: unknown): ProductResult {
       flavorKey: flavorKey(flavor),
       sugarFree: sugar.sugarFree,
       sugarFreeConflict: sugar.conflict,
+      sugarFreeKnown: sugar.known,
       sizeMl: pack.sizeMl,
       packCount: pack.packCount,
       countries,

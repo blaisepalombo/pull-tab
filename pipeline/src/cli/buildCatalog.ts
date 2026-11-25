@@ -1,73 +1,65 @@
 /**
- * Builds the normalized catalog and the report from the cached raw pages (no network).
+ * Builds the normalized US catalog and the report from cached raw pages (no network).
  * Usage: npm run build-catalog -w pipeline
  *
- * Writes data/out/catalog-us.json, catalog-all.json, ambiguous-gtins.json,
- * rejected.json and the generated block of docs/catalog-report.md.
+ * Writes data/out/catalog-us.json, ambiguous-gtins.json and rejected.json, and the
+ * generated block of docs/catalog-report.md. The US set comes from the US query alone
+ * (it fits under OFF's 1,000-result limit). Global numbers are added once the fetch
+ * manifest shows every country was fetched.
  */
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { groupsInRegion, normalizeAll, toCatalog } from '../build';
+import { queryLabel } from '../off/client';
 import { US } from '../normalize/countries';
-import { mergeReport, renderGenerated, type Coverage } from '../report';
+import { mergeReport, renderGenerated } from '../report';
 import { computeStats } from '../stats';
-import { OUT_DIR, RAW_DIR, REPORT_PATH } from '../paths';
+import { CATEGORY, OUT_DIR, RAW_DIR, REPORT_PATH } from '../paths';
 
-async function readAllPages(dir: string): Promise<unknown[]> {
-  const products: unknown[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
-    if (!entry.isFile() || !/^page-\d+\.json$/.test(entry.name)) continue;
-    const page = JSON.parse(await readFile(join(entry.parentPath, entry.name), 'utf8')) as { products?: unknown[] };
-    products.push(...(page.products ?? []));
+interface Page {
+  count: number;
+  products: unknown[];
+}
+
+async function readPages(dir: string): Promise<{ pages: Page[]; newest: Date }> {
+  const pages: Page[] = [];
+  let newest = new Date(0);
+  for (const name of (await readdir(dir)).filter((n) => /^page-\d+\.json$/.test(n)).sort()) {
+    const path = join(dir, name);
+    pages.push(JSON.parse(await readFile(path, 'utf8')) as Page);
+    const { mtime } = await stat(path);
+    if (mtime > newest) newest = mtime;
   }
-  return products;
+  return { pages, newest };
 }
 
-async function readOptional(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch {
-    return null;
-  }
-}
+const usDir = join(RAW_DIR, queryLabel({ categories_tags: CATEGORY, countries_tags: 'en:united-states' }));
+const globalDir = join(RAW_DIR, queryLabel({ categories_tags: CATEGORY }));
+const us = await readPages(usDir);
+const usProducts = us.pages.flatMap((p) => p.products);
+const usCount = us.pages[0]?.count ?? 0;
+if (usProducts.length < usCount) throw new Error(`US cache is incomplete (${usProducts.length} of ${usCount}); run npm run fetch first`);
+const globalCategoryCount = (await readPages(globalDir)).pages[0]?.count ?? 0;
 
-interface Manifest {
-  fetchedAt: string;
-  categoryCount: number;
-  queries: { truncated: boolean }[];
-  variants: { category: string; count: number }[];
-}
-
-const manifest = JSON.parse(await readFile(join(RAW_DIR, 'manifest.json'), 'utf8')) as Manifest;
-const normalized = normalizeAll(await readAllPages(RAW_DIR));
+const normalized = normalizeAll(usProducts);
 const usGroups = groupsInRegion(normalized.groups, US);
-const allCatalog = toCatalog(normalized.groups);
 const usCatalog = toCatalog(usGroups);
 
-const generatedAt = new Date().toISOString();
 const meta = {
-  generatedAt,
+  generatedAt: new Date().toISOString(),
+  fetchedAt: us.newest.toISOString(),
+  region: US,
   source: 'Open Food Facts (https://world.openfoodfacts.org), ODbL; images CC BY-SA, credited per image (D-07)',
-  fetchedAt: manifest.fetchedAt,
+  rarity: 'first data pass only (D-09); unverified',
 };
 await mkdir(OUT_DIR, { recursive: true });
-await writeFile(join(OUT_DIR, 'catalog-us.json'), JSON.stringify({ meta: { ...meta, region: US }, ...usCatalog }, null, 2));
-await writeFile(join(OUT_DIR, 'catalog-all.json'), JSON.stringify({ meta, ...allCatalog }, null, 2));
+await writeFile(join(OUT_DIR, 'catalog-us.json'), JSON.stringify({ meta, ...usCatalog }, null, 2));
 await writeFile(join(OUT_DIR, 'ambiguous-gtins.json'), JSON.stringify(normalized.ambiguous, null, 2));
 await writeFile(join(OUT_DIR, 'rejected.json'), JSON.stringify(normalized.rejected, null, 2));
 
-const coverage: Coverage = {
-  fetchedAt: manifest.fetchedAt,
-  categoryCount: manifest.categoryCount,
-  uniqueFetched: normalized.inputCount,
-  truncatedQueries: manifest.queries.filter((q) => q.truncated).length,
-  variantCategories: manifest.variants,
-};
-const allStats = computeStats('All regions', null, normalized, normalized.groups, allCatalog);
 const usStats = computeStats('US', US, normalized, usGroups, usCatalog);
-await writeFile(REPORT_PATH, mergeReport(await readOptional(REPORT_PATH), renderGenerated(allStats, usStats, coverage)));
+const existing = await readFile(REPORT_PATH, 'utf8').catch(() => null);
+const coverage = { fetchedAt: meta.fetchedAt, globalCategoryCount, usCount, usFetched: usProducts.length };
+await writeFile(REPORT_PATH, mergeReport(existing, renderGenerated(null, usStats, coverage)));
 
-console.log(
-  `US: ${usStats.drinks} drinks, ${usStats.brands} brands, ${usStats.barcodes} barcodes. ` +
-    `All: ${allStats.drinks} drinks, ${allStats.brands} brands, ${allStats.barcodes} barcodes.`,
-);
+console.log(`US: ${usStats.drinks} drinks, ${usStats.brands} brands, ${usStats.barcodes} barcodes.`);

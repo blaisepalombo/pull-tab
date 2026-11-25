@@ -106,21 +106,24 @@ describe('flavor', () => {
   it('builds an order-independent flavor key', () => {
     expect(flavorKey('Mango Loco')).toBe(flavorKey('Loco Mango'));
     expect(flavorKey('Mango Loco')).toBe('loco-mango');
+    expect(flavorKey('The Pink Edition')).toBe(flavorKey('Pink Edition'));
+    expect(flavorKey('Juice Juice Punch')).toBe('juice-punch');
   });
 
   it('detects sugar-free from the name, labels or nutrition', () => {
-    expect(detectSugarFree('Citrus Rush Zero')).toEqual({ sugarFree: true, conflict: false });
-    expect(detectSugarFree('Citrus Rush', ['en:no-sugar'])).toEqual({ sugarFree: true, conflict: false });
-    expect(detectSugarFree('Citrus Rush', [], [], 0.1)).toEqual({ sugarFree: true, conflict: false });
-    expect(detectSugarFree('Citrus Rush', [], [], 11)).toEqual({ sugarFree: false, conflict: false });
+    expect(detectSugarFree('Citrus Rush Zero')).toEqual({ sugarFree: true, conflict: false, known: true });
+    expect(detectSugarFree('Citrus Rush', ['en:no-sugar'])).toEqual({ sugarFree: true, conflict: false, known: true });
+    expect(detectSugarFree('Citrus Rush', [], [], 0.1)).toEqual({ sugarFree: true, conflict: false, known: true });
+    expect(detectSugarFree('Citrus Rush', [], [], 11)).toEqual({ sugarFree: false, conflict: false, known: true });
+    expect(detectSugarFree('Citrus Rush')).toEqual({ sugarFree: false, conflict: false, known: false });
   });
 
   it('does not treat "no added sugar" as sugar-free', () => {
-    expect(detectSugarFree('Citrus Rush', ['en:no-added-sugar'])).toEqual({ sugarFree: false, conflict: false });
+    expect(detectSugarFree('Citrus Rush', ['en:no-added-sugar'])).toEqual({ sugarFree: false, conflict: false, known: false });
   });
 
   it('flags a sugar-free name with real sugar as a conflict', () => {
-    expect(detectSugarFree('Citrus Rush Sugar Free', [], [], 11)).toEqual({ sugarFree: true, conflict: true });
+    expect(detectSugarFree('Citrus Rush Sugar Free', [], [], 11)).toEqual({ sugarFree: true, conflict: true, known: true });
   });
 
   it('spots limited-edition wording', () => {
@@ -186,5 +189,14 @@ describe('isNotEnergyDrink', () => {
 
   it('keeps an ordinary energy drink without caffeine data', () => {
     expect(isNotEnergyDrink(['en:energy-drinks'], 'halden', null)).toBe(false);
+  });
+});
+
+describe('isNotEnergyDrink by name', () => {
+  it('sets aside variety packs, powders, sticks and shakes', () => {
+    expect(isNotEnergyDrink([], 'halden', 30, 'Citrus Rush Variety Pack')).toBe(true);
+    expect(isNotEnergyDrink([], 'halden', 30, 'Energy Powder Stick Citrus')).toBe(true);
+    expect(isNotEnergyDrink([], 'halden', null, 'Chocolate Protein Shake')).toBe(true);
+    expect(isNotEnergyDrink([], 'halden', 30, 'Citrus Rush')).toBe(false);
   });
 });

@@ -124,7 +124,7 @@ export function computeStats(label: string, region: string | null, n: Normalized
       })),
       sugarFreeConflicts: records
         .filter((r) => r.sugarFreeConflict)
-        .map((r) => ({ brand: r.brand?.name ?? '?', text: `${r.productName} (${r.sugarGPer100Ml} g sugar/100 ml)` })),
+        .map((r) => ({ brand: r.brand?.name ?? '?', text: `${r.productName} (${Math.round((r.sugarGPer100Ml ?? 0) * 10) / 10} g sugar/100 ml)` })),
       originalCatchAll: groups
         .filter((g) => g.flavor === 'Original' && g.records.length >= 4)
         .map((g) => ({ brand: g.brand.name, text: `${g.records.length} barcodes: ${[...new Set(g.records.map((r) => r.productName))].slice(0, 4).join(' / ')}` })),

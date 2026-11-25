@@ -4,7 +4,7 @@ Catalog pipeline (BRIEF → Catalog + image pipeline). Node scripts run with tsx
 
 ```
 npm run fetch -w pipeline           # OFF search API → data/raw (cached; ~10 s between requests)
-npm run build-catalog -w pipeline   # data/raw → data/out/*.json + docs/catalog-report.md (no network)
+npm run build-catalog -w pipeline   # cached US pages → data/out/catalog-us.json + docs/catalog-report.md (no network)
 npm test -w pipeline
 ```
 

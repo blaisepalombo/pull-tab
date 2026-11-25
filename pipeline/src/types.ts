@@ -30,6 +30,8 @@ export interface ProductRecord {
   sugarFree: boolean;
   /** The name says sugar-free but nutrition says otherwise, or the reverse. */
   sugarFreeConflict: boolean;
+  /** Some signal (name, labels or sugar data) said whether it is sugar-free. Unknowns follow their flavor siblings. */
+  sugarFreeKnown: boolean;
   sizeMl: number | null;
   packCount: number;
   countries: RegionCode[];

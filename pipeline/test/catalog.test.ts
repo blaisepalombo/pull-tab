@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { groupsInRegion, normalizeAll, toCatalog } from '../src/build';
-import { findCaffeineSpread, findNearDuplicates, mergeDuplicates, type DrinkGroup } from '../src/group';
+import { findCaffeineSpread, findNearDuplicates, groupDrinks, mergeDuplicates, resolveUnknownSugar, type DrinkGroup } from '../src/group';
 import { imageFolder, selectFrontImage } from '../src/images';
 import { OffProduct } from '../src/off/schema';
 import { firstPassRarity, percentile } from '../src/rarity';
@@ -44,7 +44,7 @@ describe('normalizeAll on the fixture', () => {
 
   it('scopes drinks to a region', () => {
     const us = groupsInRegion(normalized.groups, 'US').map((g) => g.key);
-    expect(us).toEqual(['brightwake|edition-frost-limited|sf', 'halden|citrus-rush|reg', 'halden|citrus-rush|sf']);
+    expect(us).toEqual(['brightwake|frost-limited|sf', 'halden|citrus-rush|reg', 'halden|citrus-rush|sf']);
     expect(normalized.groups).toHaveLength(5);
   });
 });
@@ -79,7 +79,7 @@ describe('toCatalog', () => {
   it('assigns unverified first-pass rarity', () => {
     const tiers = Object.fromEntries(catalog.drinks.map((d) => [d.key, d.rarity.tier]));
     expect(tiers['voltfern|old-recipe|reg']).toBe('discontinued');
-    expect(tiers['brightwake|edition-frost-limited|sf']).toBe('limited');
+    expect(tiers['brightwake|frost-limited|sf']).toBe('limited');
     expect(catalog.drinks.every((d) => d.rarity.verified === false)).toBe(true);
   });
 });
@@ -104,6 +104,7 @@ function record(overrides: Partial<ProductRecord>): ProductRecord {
     flavorKey: 'citrus-rush',
     sugarFree: false,
     sugarFreeConflict: false,
+    sugarFreeKnown: true,
     sizeMl: 473,
     packCount: 1,
     countries: ['US'],
@@ -190,5 +191,30 @@ describe('images', () => {
       images: { '3': { uploader: 'someone', sizes: { full: { w: 500, h: 800 } } }, front_fr: { imgid: 3, rev: 7 } },
     });
     expect(selectFrontImage(p)?.url).toBe('https://images.openfoodfacts.org/images/products/376/000/000/0017/front_fr.7.full.jpg');
+  });
+});
+
+describe('resolveUnknownSugar', () => {
+  it('puts a barcode with no sugar signal with its known sugar-free siblings', () => {
+    const known = record({ offCode: 'a', sugarFree: true, sugarFreeKnown: true });
+    const unknown = record({ offCode: 'b', sugarFree: false, sugarFreeKnown: false });
+    expect(resolveUnknownSugar([known, unknown]).map((r) => r.sugarFree)).toEqual([true, true]);
+  });
+
+  it('defaults to regular when no sibling says anything', () => {
+    const unknown = record({ sugarFree: false, sugarFreeKnown: false });
+    expect(resolveUnknownSugar([unknown])[0]!.sugarFree).toBe(false);
+  });
+
+  it('uses one brand display name across all drinks', () => {
+    const a = record({ offCode: 'a', gtin: '00081234000011' as ProductRecord['gtin'], brand: { key: 'halden', name: 'HALDEN' } });
+    const b = record({
+      offCode: 'b',
+      gtin: '00081234000028' as ProductRecord['gtin'],
+      flavorKey: 'mango',
+      flavor: 'Mango',
+      brand: { key: 'halden', name: 'Halden' },
+    });
+    expect(new Set(groupDrinks([a, b]).map((g) => g.brand.name))).toEqual(new Set(['Halden']));
   });
 });

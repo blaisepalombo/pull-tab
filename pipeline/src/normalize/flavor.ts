@@ -13,6 +13,8 @@ const SUGAR_CONFLICT_MIN_G = 2;
 export interface SugarFreeResult {
   sugarFree: boolean;
   conflict: boolean;
+  /** False when neither the name, labels nor nutrition say anything about sugar. */
+  known: boolean;
 }
 
 export function detectSugarFree(
@@ -24,10 +26,10 @@ export function detectSugarFree(
   const named = SUGAR_FREE_NAME.test(fold(name));
   const labelled = labelsTags.some((t) => SUGAR_FREE_LABELS.has(t)) || categoriesTags.some((t) => SUGAR_FREE_CATEGORY.test(t));
   const claimed = named || labelled;
-  if (sugarGPer100Ml === null) return { sugarFree: claimed, conflict: false };
+  if (sugarGPer100Ml === null) return { sugarFree: claimed, conflict: false, known: claimed };
   const lowSugar = sugarGPer100Ml <= SUGAR_FREE_MAX_G;
-  if (claimed && sugarGPer100Ml > SUGAR_CONFLICT_MIN_G) return { sugarFree: true, conflict: true };
-  return { sugarFree: claimed || lowSugar, conflict: false };
+  if (claimed && sugarGPer100Ml > SUGAR_CONFLICT_MIN_G) return { sugarFree: true, conflict: true, known: true };
+  return { sugarFree: claimed || lowSugar, conflict: false, known: true };
 }
 
 const SIZE_OR_PACK =
@@ -65,14 +67,16 @@ export function deriveFlavor(name: string, brandNames: string[]): string {
  * "Loco Mango" land together.
  */
 export function flavorKey(flavor: string): string {
-  return fold(flavor)
+  const words = fold(flavor)
     .toLowerCase()
     .replace(/[^a-z0-9 ]+/g, ' ')
     .split(' ')
-    .filter((w) => w.length > 0)
-    .sort()
-    .join('-');
+    .filter((w) => w.length > 0 && !KEY_STOPWORDS.has(w));
+  return [...new Set(words)].sort().join('-');
 }
+
+/** Words that don't distinguish flavors: "The Pink Edition" and "Pink Edition" are one drink. */
+const KEY_STOPWORDS = new Set(['the', 'edition', 'a', 'of']);
 
 const LIMITED = /\b(limited|seasonal|edition|holiday|special release)\b/i;
 

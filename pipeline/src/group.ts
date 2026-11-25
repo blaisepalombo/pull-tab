@@ -61,6 +61,12 @@ function mostCommon(values: string[]): string {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
 }
 
+/** One display name per brand across all its drinks: the most common spelling, preferring mixed case. */
+function preferredName(names: string[]): string {
+  const mixed = names.filter((n) => n !== n.toLowerCase() && n !== n.toUpperCase());
+  return mostCommon(mixed.length > 0 ? mixed : names);
+}
+
 /** Prefers a usable single-can US photo, then the largest. */
 function bestImage(records: ProductRecord[]): PipelineImage | null {
   const scored = records
@@ -74,17 +80,37 @@ function bestImage(records: ProductRecord[]): PipelineImage | null {
   return scored[0]?.image ?? null;
 }
 
-export function groupDrinks(records: ProductRecord[]): DrinkGroup[] {
+/**
+ * A barcode with no sugar signal at all takes the sugar-free status most of its
+ * brand + flavor siblings have, so missing data doesn't split one drink in two.
+ */
+export function resolveUnknownSugar(records: ProductRecord[]): ProductRecord[] {
+  const byFlavor = new Map<string, ProductRecord[]>();
+  for (const r of records) {
+    const k = `${r.brand?.key}|${r.flavorKey}`;
+    byFlavor.set(k, [...(byFlavor.get(k) ?? []), r]);
+  }
+  return records.map((r) => {
+    if (r.sugarFreeKnown) return r;
+    const known = byFlavor.get(`${r.brand?.key}|${r.flavorKey}`)!.filter((s) => s.sugarFreeKnown);
+    const sf = known.filter((s) => s.sugarFree).length;
+    return { ...r, sugarFree: known.length > 0 && sf > known.length - sf };
+  });
+}
+
+export function groupDrinks(input: ProductRecord[]): DrinkGroup[] {
+  const records = resolveUnknownSugar(input.filter((r) => r.brand !== null));
+  const brandNames = new Map<string, string[]>();
+  for (const r of records) brandNames.set(r.brand!.key, [...(brandNames.get(r.brand!.key) ?? []), r.brand!.name]);
   const groups = new Map<string, ProductRecord[]>();
   for (const r of records) {
-    if (r.brand === null) continue;
-    const key = drinkKey(r.brand.key, r.flavorKey, r.sugarFree);
+    const key = drinkKey(r.brand!.key, r.flavorKey, r.sugarFree);
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.entries()]
     .map(([key, rs]) => ({
       key,
-      brand: { key: rs[0]!.brand!.key, name: mostCommon(rs.map((r) => r.brand!.name)) },
+      brand: { key: rs[0]!.brand!.key, name: preferredName(brandNames.get(rs[0]!.brand!.key)!) },
       flavor: mostCommon(rs.map((r) => r.flavor)),
       sugarFree: rs[0]!.sugarFree,
       records: rs,
