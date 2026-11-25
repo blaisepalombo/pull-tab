@@ -31,3 +31,4 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-25 | The type scale is closed; mockup in-between sizes map to existing tokens | Accepted |
 | D-26 | Logging from the drink page is demo-only until scanning lands | Accepted |
 | D-27 | Dark mode is true black with neutral greys | Accepted |
+| D-28 | The test import reads the Open Food Facts search API, not a dump | Accepted |

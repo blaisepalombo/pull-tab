@@ -1,0 +1,94 @@
+{
+  "count": 11,
+  "page": 1,
+  "page_size": 100,
+  "products": [
+    {
+      "code": "0081234000011",
+      "product_name": "Halden Energy Citrus Rush",
+      "brands": "Halden Energy",
+      "countries_tags": ["en:united-states", "en:canada"],
+      "quantity": "16 fl oz",
+      "nutriments": { "caffeine_100g": 0.032, "sugars_100g": 11 },
+      "images": {
+        "1": { "uploader": "fixture-photographer", "sizes": { "full": { "w": 900, "h": 1200 } } },
+        "front_en": { "imgid": "1", "rev": "4", "sizes": { "full": { "w": 900, "h": 1200 } } }
+      },
+      "lang": "en",
+      "unique_scans_n": 40
+    },
+    {
+      "code": "081234000011",
+      "product_name": "Citrus Rush",
+      "brands": "HALDEN",
+      "countries_tags": ["en:united-states"],
+      "unique_scans_n": 3
+    },
+    {
+      "code": "0081234000028",
+      "product_name": "Halden Citrus Rush 12oz",
+      "brands": "Halden Energy Drinks Inc.",
+      "countries_tags": ["en:united-states"],
+      "nutriments": { "caffeine_100g": 0.032, "sugars_100g": 11 },
+      "unique_scans_n": 12
+    },
+    {
+      "code": "0081234000035",
+      "product_name": "Halden Zero Sugar Citrus Rush",
+      "brands": "Halden",
+      "countries_tags": ["en:united-states"],
+      "quantity": "473 ml",
+      "nutriments": { "caffeine_100g": 0.032, "sugars_100g": 0 },
+      "unique_scans_n": 8
+    },
+    {
+      "code": "0081234000042",
+      "product_name": "Halden Citrus Rush 4 x 473 ml",
+      "brands": "Halden",
+      "countries_tags": ["en:united-states"],
+      "quantity": "4 x 473 ml",
+      "unique_scans_n": 1
+    },
+    {
+      "code": "3760000000017",
+      "product_name": "VOLTFERN® Mango Drift 500ml",
+      "brands": "Voltfern Beverage Co.",
+      "countries_tags": ["en:france", "en:belgium"],
+      "nutriments": { "caffeine_100g": 0.03, "sugars_100g": 12.5 },
+      "unique_scans_n": 5
+    },
+    {
+      "code": "0081234000059",
+      "product_name": "Brightwake Limited Edition Frost",
+      "brands": "Brightwake",
+      "countries_tags": ["en:united-states"],
+      "quantity": "355 ml",
+      "nutriments": { "caffeine_100g": 0.045, "sugars_100g": 0.2 },
+      "unique_scans_n": 2
+    },
+    {
+      "code": "01234565",
+      "product_name": "Halden Mini",
+      "brands": "Halden",
+      "countries_tags": ["en:united-states"]
+    },
+    {
+      "code": "0081234000066",
+      "product_name": "Mystery Can",
+      "countries_tags": ["en:united-states"]
+    },
+    {
+      "code": "0081234000067",
+      "product_name": "Halden Bad Check Digit",
+      "brands": "Halden",
+      "countries_tags": ["en:united-states"]
+    },
+    {
+      "code": "3760000000024",
+      "product_name": "Voltfern Old Recipe",
+      "brands": "Voltfern",
+      "countries_tags": ["en:france"],
+      "obsolete": "on"
+    }
+  ]
+}
