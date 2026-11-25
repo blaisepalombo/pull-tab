@@ -1,21 +1,20 @@
 import { useMemo } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { completion } from '../src/collection/filters';
 import { setFilter, useFilter } from '../src/collection/filterStore';
 import { useCatalog, useCollection } from '../src/data/services';
-import { minTapTarget, opacity, space, stroke, useTheme } from '../src/theme';
+import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { Screen } from '../src/ui/Screen';
 import { ScreenHeader } from '../src/ui/ScreenHeader';
-import { Text } from '../src/ui/Text';
+import { OptionRow } from '../src/ui/OptionRow';
 
 const REGION = 'US';
 
 /** Brand picker for the Collection filter, with how much of each brand you have. */
 export default function BrandsScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
   const catalog = useCatalog();
   const { entries } = useCollection();
   const { brandId } = useFilter();
@@ -41,29 +40,15 @@ export default function BrandsScreen() {
         <FlatList
           data={rows}
           keyExtractor={(r) => r.id ?? 'all'}
-          renderItem={({ item }) => {
-            const selected = item.id === brandId;
-            return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={`${item.name}, ${item.logged} of ${item.total} in your collection`}
-                onPress={() => choose(item.id)}
-                style={({ pressed }) => ({
-                  minHeight: minTapTarget,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderBottomWidth: stroke.hairline,
-                  borderBottomColor: colors.line,
-                  opacity: pressed ? opacity.pressed : 1,
-                })}
-              >
-                <Text variant={selected ? 'title' : 'body'}>{item.name}</Text>
-                <Text variant="data" color="textMuted">{`${item.logged} of ${item.total}`}</Text>
-              </Pressable>
-            );
-          }}
+          renderItem={({ item }) => (
+            <OptionRow
+              label={item.name}
+              detail={`${item.logged} / ${item.total}`}
+              selected={item.id === brandId}
+              accessibilityLabel={`${item.name}, ${item.logged} of ${item.total} collected`}
+              onPress={() => choose(item.id)}
+            />
+          )}
         />
         <View style={{ paddingBottom: space.xl }}>
           <Button kind="plain" label="Cancel" onPress={() => router.back()} />

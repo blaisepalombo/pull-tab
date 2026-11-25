@@ -19,5 +19,5 @@ export async function logDrink(s: Services, drinkId: Id, now: Date): Promise<Log
   return addedToCollection ? 'added' : 'alreadyLogged';
 }
 
-/** Manual logging from the drink page is for demos and review only until scanning lands (D-26). */
+/** Shows Profile's "Load demo collection" (D-26). Logging itself happens from Scan in every build. */
 export const DEMO_LOGGING = __DEV__ || process.env.EXPO_PUBLIC_DEMO_LOGGING === '1';

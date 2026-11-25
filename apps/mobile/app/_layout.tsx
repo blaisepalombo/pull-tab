@@ -71,6 +71,11 @@ function Navigator() {
         <Stack.Screen name="added/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         <Stack.Screen name="brands" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="sort" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="type-specimens" options={{ animation: 'slide_from_right' }} />
       </Stack>
     </View>
   );

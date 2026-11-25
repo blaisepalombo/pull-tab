@@ -15,3 +15,5 @@ Long flavor names on the drink page drop from `display` to `displaySmall` when a
 **Why:** A closed scale keeps hierarchy consistent (principle 3) and lets a test reject stray sizes. The differences are 1–4pt and don't change the look.
 
 **Follows from this:** Adding a size is a token change in `packages/shared` with a reason in the PR.
+
+**Addendum, 2026-11-25 (line heights):** after on-device testing, UI and mono variants must have a line height of at least 1.33× their size (`minLineHeightRatio`), because DM Mono and the candidate UI faces are about 1.30× tall and Android clips anything shorter. The uppercase display variants keep their tight line heights; caps leave room above the letters. `Text` turns off Android's extra font padding, caps system text scaling (`maxFontScale`: 1.2 for display, 1.6 for everything else), and variants are never nested inside each other, since a mixed line takes the smallest line height and clips.

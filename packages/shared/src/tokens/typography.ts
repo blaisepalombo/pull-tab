@@ -46,20 +46,35 @@ export const text = {
   /** Brand name on a grid card. */
   brandTag: { fontFamily: fontFamily.display, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
   /** Emphasized one-liners ("Added to your collection"). */
-  title: { fontFamily: fontFamily.uiSemiBold, fontSize: 15, lineHeight: 20 },
+  title: { fontFamily: fontFamily.uiSemiBold, fontSize: 15, lineHeight: 21 },
   body: { fontFamily: fontFamily.ui, fontSize: 15, lineHeight: 22 },
   bodySmall: { fontFamily: fontFamily.ui, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: fontFamily.uiSemiBold, fontSize: 12, lineHeight: 16 },
+  label: { fontFamily: fontFamily.uiSemiBold, fontSize: 12, lineHeight: 17 },
   caption: { fontFamily: fontFamily.ui, fontSize: 11, lineHeight: 16 },
   /** Data values: mg, g, ml, dates. */
   data: { fontFamily: fontFamily.mono, fontSize: 13, lineHeight: 18 },
-  dataSmall: { fontFamily: fontFamily.mono, fontSize: 12, lineHeight: 16 },
+  dataSmall: { fontFamily: fontFamily.mono, fontSize: 12, lineHeight: 17 },
   /** Catalog numbers ("No.0412"). */
   catalogNumber: { fontFamily: fontFamily.mono, fontSize: 10, lineHeight: 14 },
   /** Small mono labels ("US SET", "NOTES"). */
-  monoLabel: { fontFamily: fontFamily.mono, fontSize: 11, lineHeight: 14, letterSpacing: 0.9, textTransform: 'uppercase' },
+  monoLabel: { fontFamily: fontFamily.mono, fontSize: 11, lineHeight: 15, letterSpacing: 0.9, textTransform: 'uppercase' },
   /** Text inside the stamp's date block. */
   stampDetail: { fontFamily: fontFamily.monoMedium, fontSize: 11, lineHeight: 15, letterSpacing: 0.66, textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 export type TextVariant = keyof typeof text;
+
+/**
+ * Line heights for UI and mono text must clear the font's own height (ascender +
+ * descender, about 1.30× the size for DM Mono and the candidate UI faces), or Android
+ * clips the top of the line. Display text is uppercase only, so it can sit tighter:
+ * the cap height leaves room above the letters.
+ */
+export const minLineHeightRatio = 1.33;
+
+/**
+ * Largest system text-size multiplier each kind of text follows. Body text scales far
+ * for accessibility; the condensed display headings stop earlier so they don't wrap
+ * or overflow the screen.
+ */
+export const maxFontScale = { display: 1.2, text: 1.6 } as const;

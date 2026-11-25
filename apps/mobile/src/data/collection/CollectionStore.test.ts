@@ -63,6 +63,46 @@ describe('CollectionStore', () => {
     expect(restarted.outbox()).toHaveLength(1);
   });
 
+  it('keeps a private per-drink log history for sorting (D-12 exception)', async () => {
+    const storage = memoryStorage();
+    const store = makeStore(storage);
+    await store.setUser('u1');
+    await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: LATER });
+    await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+    expect(store.getSnapshot().history.get('d1')).toEqual({ count: 2, lastLoggedAt: LATER });
+
+    const restarted = makeStore(storage);
+    await restarted.setUser('u1');
+    expect(restarted.getSnapshot().history.get('d1')).toEqual({ count: 2, lastLoggedAt: LATER });
+  });
+
+  it('builds history for a collection saved before history existed', async () => {
+    const entry = { drinkId: 'd1', firstLoggedAt: AT, firstVariantGtin: GTIN, rating: null, notes: null, updatedAt: AT };
+    const store = makeStore(memoryStorage({ 'collection:v1:u1': JSON.stringify({ entries: [entry], outbox: [] }) }));
+    await store.setUser('u1');
+    expect(store.getSnapshot().history.get('d1')).toEqual({ count: 1, lastLoggedAt: AT });
+  });
+
+  it.each([[[{ drinkId: 'd1', count: 'x', lastLoggedAt: AT }]], [[{ drinkId: 'd1', count: 1, lastLoggedAt: 5 }]], ['nope']])(
+    'rebuilds a bad saved history from the entries and keeps the rest: %j',
+    async (history) => {
+      const entry = { drinkId: 'd1', firstLoggedAt: AT, firstVariantGtin: GTIN, rating: null, notes: null, updatedAt: AT };
+      const outbox = [{ clientLogId: 'x', barcode: GTIN, format: 'gtin14', seenAt: AT }];
+      const store = makeStore(memoryStorage({ 'collection:v1:u1': JSON.stringify({ entries: [entry], outbox, history }) }));
+      await store.setUser('u1');
+      expect(store.getSnapshot().history.get('d1')).toEqual({ count: 1, lastLoggedAt: AT });
+      expect(store.outbox()).toHaveLength(1);
+    },
+  );
+
+  it('keeps history when rating or notes change', async () => {
+    const store = makeStore();
+    await store.setUser('u1');
+    await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+    await store.update('d1', { rating: 4 }, LATER);
+    expect(store.getSnapshot().history.get('d1')).toEqual({ count: 1, lastLoggedAt: AT });
+  });
+
   it('keeps the latest user when two switches overlap', async () => {
     const storage = memoryStorage();
     const seeded = makeStore(storage);

@@ -5,6 +5,7 @@ import type { CollectionFilter, StatusFilter } from './filters';
 
 const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
+  { value: 'logged', label: 'Logged' },
   { value: 'missing', label: 'Missing' },
   { value: 'rare', label: 'Rare' },
 ];
@@ -16,7 +17,7 @@ interface Props {
   onBrands: () => void;
 }
 
-/** All / Missing / Rare, plus Brands at the right. The active option is filled ink. */
+/** All / Logged / Missing / Rare, plus Brands at the right. The active option is filled ink. */
 export function FilterBar({ filter, brandName, onStatus, onBrands }: Props) {
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xxs }}>
