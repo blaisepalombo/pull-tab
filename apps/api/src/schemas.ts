@@ -187,6 +187,8 @@ const UserBadgeSchema = z.object({ badgeId: uuid, earnedAt: isoDateTime }).opena
 
 /** A future `seenAt` is allowed only this far ahead, for clock skew. */
 export const SEEN_AT_MAX_SKEW_MS = 5 * 60 * 1000;
+/** No log can predate the project (stops a bad clock from moving first-logged dates to year 1). */
+const SEEN_AT_MIN_MS = Date.parse('2026-01-01T00:00:00Z');
 
 export const LogRequestSchema = z
   .object({
@@ -195,7 +197,8 @@ export const LogRequestSchema = z
     format: barcodeFormat.optional(),
     seenAt: z.iso
       .datetime({ offset: true })
-      .refine((v) => Date.parse(v) <= Date.now() + SEEN_AT_MAX_SKEW_MS, { message: 'seenAt is in the future.' }),
+      .refine((v) => Date.parse(v) <= Date.now() + SEEN_AT_MAX_SKEW_MS, { message: 'seenAt is in the future.' })
+      .refine((v) => Date.parse(v) >= SEEN_AT_MIN_MS, { message: 'seenAt is too far in the past.' }),
     geohash5: z
       .string()
       .regex(/^[0-9bcdefghjkmnpqrstuvwxyz]{1,5}$/, { message: 'Must be a geohash of at most 5 characters.' })

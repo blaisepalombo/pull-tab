@@ -149,6 +149,7 @@ describe('POST /collection', () => {
     ['a non-uuid clientLogId', { clientLogId: 'abc' }],
     ['seenAt in the future', { seenAt: new Date(Date.now() + 60 * 60_000).toISOString() }],
     ['seenAt that is not a date', { seenAt: 'yesterday' }],
+    ['seenAt before the project existed', { seenAt: '0001-01-01T00:00:00Z' }],
     ['a 6-character geohash', { geohash5: '9q8yyk' }],
     ['a geohash with invalid letters', { geohash5: 'aaaaa' }],
     ['precise coordinates', { lat: 37.7749, lng: -122.4194 }],
@@ -171,6 +172,14 @@ describe('POST /collection', () => {
     const res = await log({ barcode: variantOf(0).code });
     expectError(res, 429, 'rate_limited');
     expect(res.headers.get('Retry-After')).toBe('60');
+  });
+
+  it('does not count resent logs against the rate limit', async () => {
+    const body = { clientLogId: crypto.randomUUID(), barcode: variantOf(0).code };
+    expect((await log(body)).status).toBe(201);
+    rateLimit.allow = false;
+    expect((await log(body)).status).toBe(200);
+    expect(rateLimit.calls).toBe(1);
   });
 
   it('requires sign-in', async () => {

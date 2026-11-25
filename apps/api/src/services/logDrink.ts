@@ -76,11 +76,17 @@ async function resolveVariant(db: Db, candidates: Gtin14[]) {
   return rows[0]!;
 }
 
-export async function logDrink(db: Db, userId: string, input: LogInput): Promise<LogOutcome> {
+export async function logDrink(
+  db: Db,
+  userId: string,
+  input: LogInput,
+  checkRateLimit: () => Promise<void>,
+): Promise<LogOutcome> {
   const candidates = barcodeCandidates(input.barcode, input.format);
 
   const previous = await findSighting(db, userId, input.clientLogId);
   if (previous) return replay(db, userId, previous, candidates);
+  await checkRateLimit();
 
   const variant = await resolveVariant(db, candidates);
   const seenAt = new Date(input.seenAt).toISOString();

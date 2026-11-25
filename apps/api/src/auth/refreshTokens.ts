@@ -5,7 +5,7 @@
  * so the whole family is revoked and the user must sign in again.
  */
 import type { TokenPair } from '@app/shared';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { refreshTokens } from '../db/schema';
 import { ApiProblem } from '../lib/errors';
@@ -61,19 +61,35 @@ async function revokeFamily(db: Db, familyId: string, now: string): Promise<void
 export async function rotateRefreshToken(db: Db, jwtSecret: string, token: string): Promise<TokenPair> {
   const tokenHash = await hashToken(token);
   const now = new Date().toISOString();
-  // Single conditional UPDATE: of two concurrent refreshes with the same token, exactly one wins.
-  const [claimed] = await db
-    .update(refreshTokens)
-    .set({ revokedAt: now })
-    .where(
-      and(
-        eq(refreshTokens.tokenHash, tokenHash),
-        isNull(refreshTokens.revokedAt),
-        gt(refreshTokens.expiresAt, now),
-      ),
-    )
-    .returning({ userId: refreshTokens.userId, familyId: refreshTokens.familyId });
-  if (claimed) return issueTokenPair(db, jwtSecret, claimed.userId, claimed.familyId);
+  const nextToken = newRefreshToken();
+  const nextHash = await hashToken(nextToken);
+  const expiresAt = addSeconds(new Date(now), REFRESH_TOKEN_TTL_SECONDS).toISOString();
+  // Claim the old token and insert its successor in one transaction. The conditional UPDATE
+  // means exactly one of two concurrent refreshes wins; the INSERT runs only if that UPDATE
+  // changed a row. Because both happen together, a reuse check can never revoke the family
+  // between them and miss the new token.
+  const d1 = db.$client;
+  const [claim] = await d1.batch<{ user_id: string }>([
+    d1
+      .prepare(
+        `UPDATE refresh_tokens SET revoked_at = ?1
+         WHERE token_hash = ?2 AND revoked_at IS NULL AND expires_at > ?1
+         RETURNING user_id`,
+      )
+      .bind(now, tokenHash),
+    d1
+      .prepare(
+        `INSERT INTO refresh_tokens (token_hash, user_id, family_id, created_at, expires_at, revoked_at)
+         SELECT ?1, user_id, family_id, ?2, ?3, NULL FROM refresh_tokens
+         WHERE token_hash = ?4 AND revoked_at = ?2 AND changes() = 1`,
+      )
+      .bind(nextHash, now, expiresAt, tokenHash),
+  ]);
+  const userId = claim?.results[0]?.user_id;
+  if (userId) {
+    const accessToken = await signAccessToken(userId, jwtSecret);
+    return { accessToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS, refreshToken: nextToken };
+  }
 
   const existing = await db.query.refreshTokens.findFirst({ where: eq(refreshTokens.tokenHash, tokenHash) });
   if (existing?.revokedAt) {

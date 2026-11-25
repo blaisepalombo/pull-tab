@@ -38,4 +38,4 @@ Nothing here has been created in Cloudflare yet. All names must start with `pull
 3. Set the secret: `npx wrangler secret put JWT_SECRET` (a long random string).
 4. Google: create OAuth client ids (iOS, Android, and web if used) in a Google Cloud project; list them comma-separated in `GOOGLE_CLIENT_IDS`.
 5. Apple: enable Sign in with Apple for the app's bundle id; put the bundle id (and any Services ID) in `APPLE_AUDIENCES`.
-6. The rate limiting binding (`LOG_RATE_LIMITER`, namespace `4201`) needs no setup beyond deploy.
+6. The rate limiting binding (`LOG_RATE_LIMITER`) uses `namespace_id` `4201`. Namespace ids are shared across the whole account, so confirm in the dashboard that no other Worker uses 4201 before deploying; change it here if one does.

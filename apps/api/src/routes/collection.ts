@@ -68,18 +68,26 @@ const listRoute = createRoute({
 export const collectionRoutes = router()
   .openapi(logRoute, async (c) => {
     const user = c.var.user;
-    if (!(await c.var.deps.logRateLimiter(c.env, user.id))) {
-      c.header('Retry-After', '60');
-      throw new ApiProblem(429, 'rate_limited', 'Too many logs. Try again in a minute.');
-    }
     const body = c.req.valid('json');
-    const { result, created } = await logDrink(c.var.db, user.id, {
-      clientLogId: body.clientLogId,
-      barcode: body.barcode,
-      format: body.format,
-      seenAt: body.seenAt,
-      geohash5: body.geohash5,
-    });
+    // Only new logs count against the limit; resending a queued log (same clientLogId) is free.
+    const checkRateLimit = async () => {
+      if (!(await c.var.deps.logRateLimiter(c.env, user.id))) {
+        c.header('Retry-After', '60');
+        throw new ApiProblem(429, 'rate_limited', 'Too many logs. Try again in a minute.');
+      }
+    };
+    const { result, created } = await logDrink(
+      c.var.db,
+      user.id,
+      {
+        clientLogId: body.clientLogId,
+        barcode: body.barcode,
+        format: body.format,
+        seenAt: body.seenAt,
+        geohash5: body.geohash5,
+      },
+      checkRateLimit,
+    );
     return created ? c.json(result, 201) : c.json(result, 200);
   })
   .openapi(updateRoute, async (c) => {
