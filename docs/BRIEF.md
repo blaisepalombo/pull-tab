@@ -53,7 +53,7 @@ SQL tables in D1. Ids are UUID strings, and times are ISO 8601.
 - `drinks`: id, catalog_number (unique, never reused), brand_id, line, flavor, sugar_free, rarity, status, colors (primary/secondary/accent), image (url, source, author, license, source_url, quality), first_logged_by (user_id + display_name), photo_credit (user_id + display_name), source, updated_at
 - `drink_regions`: drink_id, region
 - `variants`: gtin (14 digits, primary key), drink_id, size_ml, pack_count, country, caffeine_mg, sugar_g, updated_at
-- `users`: id, display_name, avatar_url, region, share_logs (default off), created_at, deleted_at
+- `users`: id, display_name, avatar_url, region, share_logs (default off), created_at (deletion is a hard delete, D-23)
 - `auth_identities`: provider (google/apple), subject, user_id. Unique on (provider, subject).
 - `refresh_tokens`: token_hash, user_id, family_id, expires_at, revoked_at
 - `collection`: (user_id, drink_id) primary key, first_logged_at, first_variant_gtin, rating, notes, updated_at
@@ -62,6 +62,7 @@ SQL tables in D1. Ids are UUID strings, and times are ISO 8601.
 - `badges` / `user_badges`
 - `reports` (feed), `user_hides`
 - `rarity_reviews`: the audit log of rarity passes (D-09)
+- `catalog_changes`: the change log behind catalog sync, kept by triggers (D-22)
 
 ## Catalog + image pipeline
 Goal: the full US catalog at launch, for about $0.

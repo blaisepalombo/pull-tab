@@ -1,0 +1,32 @@
+// Pull Tab API. Every resource here must start with `pull-tab-` (CLAUDE.md: never touch bagspec-*).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pull-tab-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pull-tab-db",
+      // Placeholder until the owner creates the database (see apps/api/README.md).
+      // A deploy with this id fails, which is intended.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LOG_RATE_LIMITER",
+      "namespace_id": "4201",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  "vars": {
+    // Comma-separated OAuth client ids allowed as the ID token audience. Empty rejects every sign-in.
+    "GOOGLE_CLIENT_IDS": "",
+    // Comma-separated Apple bundle ids / service ids allowed as the ID token audience.
+    "APPLE_AUDIENCES": ""
+  }
+  // JWT_SECRET is a secret: `.dev.vars` locally, `wrangler secret put JWT_SECRET` in production.
+}
