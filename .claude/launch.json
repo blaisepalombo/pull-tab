@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "web", "--workspace", "@app/mobile", "--", "--port", "8081"],
+      "env": { "BROWSER": "none" },
+      "port": 8081
+    }
+  ]
+}

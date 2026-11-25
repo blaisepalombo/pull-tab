@@ -12,7 +12,7 @@ The standard every screen is judged against. The design critic agent cites these
 4. **Precision over decoration.** One corner radius family, an 8pt spacing grid, thin hairline dividers. No drop shadows on cards. Alignment is exact.
 5. **Empty is beautiful.** A can you haven't found yet is a dashed outline on a blank catalogue card with its number, like an empty slot in an archive drawer. It should make you want to fill it, never look broken or locked.
 6. **Spend the polish on motion.** Everything is still until it matters. Logging a drink gets the one big moment: the card files in, a beat of stillness, then the stamp lands with a firm haptic tap. Every other screen moves quickly (under 200ms) and quietly.
-7. **Paper first.** The light paper theme is primary (D-14). A dark "ink" theme is derived from it with the same hierarchy. Both must pass WCAG AA contrast.
+7. **Paper first.** The light paper theme is primary (D-14). A dark "ink" theme keeps the same hierarchy on true black with neutral greys (D-27). Both must pass WCAG AA contrast.
 8. **Data is real data.** Caffeine, sugar and size are shown precisely with units, in monospace, aligned in columns. Not as chips or friendly cartoons.
 9. **Honest states.** Loading, empty, offline and error states are designed, not left as defaults. Offline is a normal state, not an error (D-11).
 10. **The thumb rules.** The main actions (scan, log, rate) sit in the bottom third of the screen. Tap targets are at least 44pt.
@@ -43,7 +43,7 @@ Your collection is a catalogue of specimen cards. It's cool paper, ink and narro
 - **Headings:** uppercase, condensed (Archivo `wdth` ~68–70%), weight 800, line-height 1, sitting on a 2px ink rule.
 
 ### Tokens
-The source of truth is `packages/shared/src/tokens/`. The values below are the paper theme; the dark ink theme lives in `color.ts`, and tests enforce AA contrast for both.
+The source of truth is `packages/shared/src/tokens/`. The values below are the paper theme; the dark ink theme (black and neutral greys, D-27) lives in `color.ts`, and tests enforce AA contrast for both.
 - **Color:** `background` #ECEEEA · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `text` #16201C (text, rules) · `textMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #7D8680 (dashed outlines, 3:1) · `stamp` #1F4FD8 (the only accent) · `primary` / `onPrimary` (button)
 - **Type:** `display`: Archivo 800, wdth 68–70%, uppercase · `ui`: Archivo 400–600, normal width · `mono`: DM Mono 400–500, tabular digits
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
