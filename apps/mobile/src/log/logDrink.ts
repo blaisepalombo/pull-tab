@@ -10,12 +10,14 @@ export type LogOutcome = 'needsSignIn' | 'added' | 'alreadyLogged' | 'unknownDri
 export async function logDrink(s: Services, drinkId: Id, now: Date): Promise<LogOutcome> {
   const session = s.auth.getSnapshot();
   if (!session) return 'needsSignIn';
-  const variant = s.catalog.getSnapshot().variantsFor(drinkId).find((v) => v.packCount === 1);
+  const variants = s.catalog.getSnapshot().variantsFor(drinkId);
+  // Prefer a single can; a drink only sold in packs still logs (packs map to the drink, D-02).
+  const variant = variants.find((v) => v.packCount === 1) ?? variants[0];
   if (!variant) return 'unknownDrink';
   await s.collection.setUser(session.user.id);
   const { addedToCollection } = await s.collection.log({ drinkId, gtin: variant.gtin, seenAt: now.toISOString() });
   return addedToCollection ? 'added' : 'alreadyLogged';
 }
 
-/** Manual logging from the drink page is for demos and review only until scanning lands (D-23). */
+/** Manual logging from the drink page is for demos and review only until scanning lands (D-26). */
 export const DEMO_LOGGING = __DEV__ || process.env.EXPO_PUBLIC_DEMO_LOGGING === '1';

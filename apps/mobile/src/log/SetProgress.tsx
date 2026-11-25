@@ -3,15 +3,14 @@ import type { CollectionEntry, Drink, Id } from '@app/shared/types';
 import { size, space, stroke, useTheme } from '../theme';
 
 /**
- * One square per drink in the brand's set: filled for logged, the new one in stamp
- * ink, outlines for the rest. It describes the collection, not how much you drink (D-12).
+ * One square per drink in the brand's set: filled for logged (including the new one),
+ * outlines for the rest. Cobalt stays reserved for the stamp (principle 1). It describes the collection, not how much you drink (D-12).
  */
-export function SetProgress({ drinks, entries, newDrinkId }: { drinks: Drink[]; entries: ReadonlyMap<Id, CollectionEntry>; newDrinkId: Id }) {
+export function SetProgress({ drinks, entries }: { drinks: Drink[]; entries: ReadonlyMap<Id, CollectionEntry> }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xxs }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {drinks.map((d) => {
-        const isNew = d.id === newDrinkId;
         const logged = entries.has(d.id);
         return (
           <View
@@ -19,11 +18,9 @@ export function SetProgress({ drinks, entries, newDrinkId }: { drinks: Drink[]; 
             style={{
               width: size.ratingMark,
               height: size.ratingMark,
-              ...(isNew
-                ? { backgroundColor: colors.stamp }
-                : logged
-                  ? { backgroundColor: colors.text }
-                  : { borderWidth: stroke.hairline, borderColor: colors.lineStrong }),
+              ...(logged
+                ? { backgroundColor: colors.text }
+                : { borderWidth: stroke.hairline, borderColor: colors.lineStrong }),
             }}
           />
         );

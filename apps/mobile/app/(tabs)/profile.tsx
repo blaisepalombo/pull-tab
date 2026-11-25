@@ -1,4 +1,5 @@
 import { ScrollView, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SignInButtons } from '../../src/auth/SignInButtons';
 import { completion } from '../../src/collection/filters';
 import { useCatalog, useCollection, useServices, useSession } from '../../src/data/services';
@@ -21,6 +22,7 @@ const DEMO_COLLECTION: [catalogNumber: number, daysAgo: number][] = [
 /** Placeholder profile: sign-in for guests, collection totals once signed in (D-12: no consumption stats). */
 export default function ProfileScreen() {
   const services = useServices();
+  const router = useRouter();
   const session = useSession();
   const catalog = useCatalog();
   const { entries } = useCollection();
@@ -39,6 +41,7 @@ export default function ProfileScreen() {
       const seenAt = new Date(now - daysAgo * 86400000).toISOString();
       await services.collection.log({ drinkId: id, gtin: variant.gtin, seenAt });
     }
+    router.navigate('/');
   };
 
   return (

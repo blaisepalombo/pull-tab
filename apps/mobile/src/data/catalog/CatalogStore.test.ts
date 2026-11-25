@@ -65,6 +65,15 @@ describe('CatalogStore', () => {
     expect(await storage.get('catalog:v1')).toBeNull();
   });
 
+  it.each(['null', '{}', '{"brands":[],"drinks":"x","variants":[]}'])('drops a saved snapshot with the wrong shape: %s', async (raw) => {
+    const storage = memoryStorage({ 'catalog:v1': raw });
+    const store = new CatalogStore(storage);
+    await store.load();
+    expect(await storage.get('catalog:v1')).toBeNull();
+    await store.syncAll(new SeedCatalogSource());
+    expect(store.getSnapshot().drinks).toHaveLength(demoCatalog.drinks.length);
+  });
+
   it('stays usable when a sync page fails (offline)', async () => {
     const store = new CatalogStore(memoryStorage());
     const failing: CatalogSource = { sync: async () => Promise.reject(new Error('offline')) };

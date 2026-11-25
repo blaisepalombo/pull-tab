@@ -86,11 +86,17 @@ export class CatalogStore extends Emitter {
     const raw = await this.storage.get(STORAGE_KEY);
     if (!raw) return;
     try {
-      const saved = JSON.parse(raw) as Persisted;
-      this.brands = new Map(saved.brands.map((b) => [b.id, b]));
-      this.drinks = new Map(saved.drinks.map((d) => [d.id, d]));
-      this.variants = new Map(saved.variants.map((v) => [v.gtin, v]));
-      this.cursor = saved.cursor;
+      const saved = JSON.parse(raw) as Partial<Persisted> | null;
+      if (!saved || !Array.isArray(saved.brands) || !Array.isArray(saved.drinks) || !Array.isArray(saved.variants)) {
+        throw new Error('Saved catalog has the wrong shape');
+      }
+      const brands = new Map(saved.brands.map((b) => [b.id, b]));
+      const drinks = new Map(saved.drinks.map((d) => [d.id, d]));
+      const variants = new Map(saved.variants.map((v) => [v.gtin, v]));
+      this.brands = brands;
+      this.drinks = drinks;
+      this.variants = variants;
+      this.cursor = typeof saved.cursor === 'string' ? saved.cursor : null;
     } catch {
       await this.storage.remove(STORAGE_KEY);
     }

@@ -10,11 +10,13 @@ interface Props {
   drink: Drink;
   brandName: string;
   logged: boolean;
+  /** Fixed so every grid row lines up, including a short last row. */
+  width: number;
   onPress: (drinkId: string) => void;
 }
 
 /** A catalogue card in the collection grid. Not-yet-found drinks show only the dashed outline. */
-export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logged, onPress }: Props) {
+export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logged, width, onPress }: Props) {
   const { colors } = useTheme();
   const number = formatCatalogNumber(drink.catalogNumber);
   const name = logged ? drink.flavor : 'Not yet found';
@@ -24,7 +26,7 @@ export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logge
       accessibilityLabel={`${number}, ${brandName} ${drink.flavor}, ${drink.rarity}, ${logged ? 'in your collection' : 'not yet found'}`}
       onPress={() => onPress(drink.id)}
       style={({ pressed }) => ({
-        flex: 1,
+        width,
         height: size.gridCardHeight,
         backgroundColor: logged ? colors.card : colors.background,
         borderWidth: stroke.hairline,

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { Drink } from '@app/shared/types';
 import { FilterBar } from '../../src/collection/FilterBar';
@@ -25,6 +25,8 @@ export default function CollectionScreen() {
   const { entries } = useCollection();
   const session = useSession();
   const filter = useFilter();
+  const { width: screenWidth } = useWindowDimensions();
+  const cardWidth = Math.floor((screenWidth - 2 * space.gutter - (size.gridColumns - 1) * space.xs) / size.gridColumns);
 
   const regionDrinks = useMemo(() => catalog.drinksInRegion(REGION), [catalog]);
   const { logged, total } = completion(regionDrinks, entries);
@@ -57,12 +59,13 @@ export default function CollectionScreen() {
         numColumns={size.gridColumns}
         renderItem={({ item }) =>
           'filler' in item ? (
-            <View style={{ flex: 1 }} />
+            <View style={{ width: cardWidth }} />
           ) : (
             <SpecimenCard
               drink={item}
               brandName={catalog.brand(item.brandId)?.name ?? ''}
               logged={entries.has(item.id)}
+              width={cardWidth}
               onPress={open}
             />
           )

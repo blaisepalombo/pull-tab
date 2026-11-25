@@ -9,7 +9,7 @@ describe('SpecimenCard', () => {
   it('shows "Not yet found" and the catalog number for a missing drink', async () => {
     await render(
       <ThemeProvider override="paper">
-        <SpecimenCard drink={drink} brandName="Halden" logged={false} onPress={() => undefined} />
+        <SpecimenCard drink={drink} brandName="Halden" logged={false} width={100} onPress={() => undefined} />
       </ThemeProvider>,
     );
     expect(screen.getByText('Not yet found')).toBeTruthy();
@@ -21,7 +21,7 @@ describe('SpecimenCard', () => {
     const onPress = jest.fn();
     await render(
       <ThemeProvider override="ink">
-        <SpecimenCard drink={drink} brandName="Halden" logged onPress={onPress} />
+        <SpecimenCard drink={drink} brandName="Halden" logged width={100} onPress={onPress} />
       </ThemeProvider>,
     );
     await fireEvent.press(screen.getByRole('button'));

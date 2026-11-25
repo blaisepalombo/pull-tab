@@ -33,6 +33,8 @@ const EMPTY: CollectionSnapshot = { userId: null, entries: new Map() };
 export class CollectionStore extends Emitter {
   private snapshot: CollectionSnapshot = EMPTY;
   private outboxItems: LogRequest[] = [];
+  /** Bumped by every setUser call, so a slower earlier load can't overwrite a later one. */
+  private generation = 0;
 
   constructor(
     private readonly storage: KeyValueStorage,
@@ -49,23 +51,22 @@ export class CollectionStore extends Emitter {
 
   /** Switches to a user's saved collection, or clears it for a guest. */
   async setUser(userId: Id | null): Promise<void> {
+    const generation = ++this.generation;
+    this.pendingUser = userId;
     if (userId === this.snapshot.userId) return;
-    this.outboxItems = [];
     if (!userId) {
+      this.outboxItems = [];
       this.publish(EMPTY);
       return;
     }
     const raw = await this.storage.get(key(userId));
-    let saved: Persisted = { entries: [], outbox: [] };
-    if (raw) {
-      try {
-        saved = JSON.parse(raw) as Persisted;
-      } catch {
-        await this.storage.remove(key(userId));
-      }
-    }
-    this.outboxItems = saved.outbox;
-    this.publish({ userId, entries: new Map(saved.entries.map((e) => [e.drinkId, e])) });
+    if (generation !== this.generation) return;
+    const saved = parsePersisted(raw);
+    if (raw && !saved) await this.storage.remove(key(userId));
+    if (generation !== this.generation) return;
+    this.outboxItems = saved?.outbox ?? [];
+    const entries = saved?.entries ?? [];
+    this.publish({ userId, entries: new Map(entries.map((e) => [e.drinkId, e])) });
   }
 
   /** Logs a drink. `addedToCollection` is true only the first time (it triggers the stamp moment). */
@@ -111,9 +112,12 @@ export class CollectionStore extends Emitter {
     return next;
   }
 
+  private pendingUser: Id | null = null;
+
+  /** The user the store shows, once any switch in progress has finished. */
   private requireUser(): Id {
     const { userId } = this.snapshot;
-    if (!userId) throw new CollectionError('Sign in to log drinks.');
+    if (!userId || userId !== this.pendingUser) throw new CollectionError('Sign in to log drinks.');
     return userId;
   }
 
@@ -125,6 +129,23 @@ export class CollectionStore extends Emitter {
   private publish(next: CollectionSnapshot): void {
     this.snapshot = next;
     this.emit();
+  }
+}
+
+/** Saved data from an older or broken build is dropped rather than trusted. */
+function parsePersisted(raw: string | null): Persisted | null {
+  if (!raw) return null;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (typeof data !== 'object' || data === null) return null;
+    const { entries, outbox } = data as Record<string, unknown>;
+    if (!Array.isArray(entries) || !Array.isArray(outbox)) return null;
+    const validEntry = (e: unknown) =>
+      typeof e === 'object' && e !== null && typeof (e as CollectionEntry).drinkId === 'string' && typeof (e as CollectionEntry).firstLoggedAt === 'string';
+    if (!entries.every(validEntry)) return null;
+    return { entries: entries as CollectionEntry[], outbox: outbox as LogRequest[] };
+  } catch {
+    return null;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,8 @@ export default function DrinkScreen() {
   const services = useServices();
   const catalog = useCatalog();
   const { entries } = useCollection();
+  const [logging, setLogging] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const drink = id ? catalog.drink(id) : undefined;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -35,9 +37,7 @@ export default function DrinkScreen() {
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter, gap: space.md }}>
         <BackButton onPress={back} />
         <Text variant="title">This drink isn't in the catalog.</Text>
-        <Text variant="body" color="textMuted">
-          It may have been merged with another entry. Go back to your collection to find it.
-        </Text>
+        <Button kind="outline" label="Go to collection" onPress={() => router.replace('/')} />
       </View>
     );
   }
@@ -48,9 +48,20 @@ export default function DrinkScreen() {
   const entry = entries.get(drink.id);
 
   const onLog = async () => {
-    const outcome = await logDrink(services, drink.id, new Date());
-    if (outcome === 'needsSignIn') router.push({ pathname: '/sign-in', params: { logDrinkId: drink.id } });
-    else if (outcome === 'added') router.push(`/added/${drink.id}`);
+    if (logging) return;
+    setLogging(true);
+    setNotice(null);
+    try {
+      const outcome = await logDrink(services, drink.id, new Date());
+      if (outcome === 'needsSignIn') router.push({ pathname: '/sign-in', params: { logDrinkId: drink.id } });
+      else if (outcome === 'added') router.push(`/added/${drink.id}`);
+      else if (outcome === 'alreadyLogged') setNotice('Already in your collection.');
+      else setNotice("This drink can't be logged yet.");
+    } catch {
+      setNotice("Couldn't log this drink. Try again.");
+    } finally {
+      setLogging(false);
+    }
   };
 
   const rows: Row[] = [
@@ -130,7 +141,16 @@ export default function DrinkScreen() {
           <RuledTable rows={rows} />
           {entry ? <Notes drink={drink} entry={entry} /> : null}
         </View>
-        {!entry && DEMO_LOGGING ? <Button label="Log this drink" onPress={() => void onLog()} /> : null}
+        {!entry && DEMO_LOGGING ? (
+          <View style={{ gap: space.xs }}>
+            <Button label="Log this drink" disabled={logging} onPress={() => void onLog()} />
+            {notice ? (
+              <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
+                {notice}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
         <Text variant="caption" color="textMuted">
           {creditLine(drink)}
         </Text>
@@ -172,6 +192,17 @@ function Notes({ drink, entry }: { drink: Drink; entry: CollectionEntry }) {
   const { colors } = useTheme();
   const [value, setValue] = useState(entry.notes ?? '');
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
+  const latest = useRef({ value, saved: entry.notes ?? '' });
+  latest.current = { value, saved: entry.notes ?? '' };
+
+  // Leaving the screen doesn't always blur the field first, so save on the way out too.
+  useEffect(
+    () => () => {
+      const { value: v, saved } = latest.current;
+      if (saved !== v.trim()) void collection.update(drink.id, { notes: v }, new Date().toISOString()).catch(() => undefined);
+    },
+    [collection, drink.id],
+  );
 
   const save = async () => {
     if ((entry.notes ?? '') === value.trim()) return;
@@ -191,7 +222,7 @@ function Notes({ drink, entry }: { drink: Drink; entry: CollectionEntry }) {
         </Text>
         {status !== 'idle' ? (
           <Text variant="monoLabel" color="textMuted" accessibilityLiveRegion="polite">
-            {status === 'saved' ? 'Saved' : 'Not saved'}
+            {status === 'saved' ? 'Saved' : 'Not saved. Tap outside the box to try again.'}
           </Text>
         ) : null}
       </View>

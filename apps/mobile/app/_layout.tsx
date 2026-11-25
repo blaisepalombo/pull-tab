@@ -17,12 +17,22 @@ export default function RootLayout() {
   const [started, setStarted] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     let stop: (() => void) | undefined;
-    void startServices(services).then((unsubscribe) => {
-      stop = unsubscribe;
-      setStarted(true);
-    });
-    return () => stop?.();
+    startServices(services)
+      .then((unsubscribe) => {
+        if (cancelled) unsubscribe();
+        else stop = unsubscribe;
+      })
+      // A failed start still opens the app; the stores fall back to empty.
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setStarted(true);
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
   }, [services]);
 
   const ready = (fontsLoaded || !!fontError) && started;

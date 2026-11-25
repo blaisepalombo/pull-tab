@@ -48,7 +48,6 @@ export function LargeStamp() {
           borderRadius: radius.control,
           paddingVertical: space.xxs,
           paddingHorizontal: space.sm,
-          backgroundColor: withAlpha(colors.background, opacity.stampBackdrop),
         },
         rotate,
       ]}

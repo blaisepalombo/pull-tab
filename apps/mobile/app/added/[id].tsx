@@ -47,7 +47,7 @@ export default function AddedScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter }}>
       <ScreenHeader title="New entry" aside={formatStampDate(entry.firstLoggedAt)} small />
-      <View style={{ flex: 1, paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg }}>
+      <View style={{ flex: 1, paddingTop: space.lg, gap: space.lg }}>
         <Animated.View
           style={[
             {
@@ -90,7 +90,7 @@ export default function AddedScreen() {
           </Animated.View>
         </Animated.View>
         <View style={{ gap: space.xs }}>
-          <SetProgress drinks={setDrinks} entries={entries} newDrinkId={drink.id} />
+          <SetProgress drinks={setDrinks} entries={entries} />
           <Text variant="title" accessibilityRole="header">
             Added to your collection
           </Text>

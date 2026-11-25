@@ -29,7 +29,9 @@ export class StubAuthService extends Emitter implements AuthService {
     const raw = await this.store.get();
     if (!raw) return;
     try {
-      this.set(JSON.parse(raw) as Session);
+      const session = JSON.parse(raw) as Partial<Session> | null;
+      if (!session || typeof session.user?.id !== 'string' || !session.tokens) throw new Error('Saved session has the wrong shape');
+      this.set(session as Session);
     } catch {
       await this.store.clear();
     }

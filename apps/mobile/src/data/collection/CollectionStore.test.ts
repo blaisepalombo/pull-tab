@@ -63,6 +63,40 @@ describe('CollectionStore', () => {
     expect(restarted.outbox()).toHaveLength(1);
   });
 
+  it('keeps the latest user when two switches overlap', async () => {
+    const storage = memoryStorage();
+    const seeded = makeStore(storage);
+    await seeded.setUser('u1');
+    await seeded.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+
+    const store = makeStore(storage);
+    const slow = store.setUser('u1');
+    const fast = store.setUser(null);
+    await Promise.all([slow, fast]);
+    expect(store.getSnapshot().userId).toBeNull();
+    expect(store.getSnapshot().entries.size).toBe(0);
+  });
+
+  it('refuses to log while a different user is still loading', async () => {
+    const store = makeStore();
+    await store.setUser('u1');
+    const switching = store.setUser('u2');
+    await expect(store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT })).rejects.toBeInstanceOf(CollectionError);
+    await switching;
+    await expect(store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT })).resolves.toMatchObject({ addedToCollection: true });
+  });
+
+  it.each(['null', '{}', '{"entries":[1],"outbox":[]}', '{"entries":"x","outbox":[]}'])(
+    'drops saved data with the wrong shape: %s',
+    async (raw) => {
+      const storage = memoryStorage({ 'collection:v1:u1': raw });
+      const store = makeStore(storage);
+      await store.setUser('u1');
+      expect(store.getSnapshot().entries.size).toBe(0);
+      expect(await storage.get('collection:v1:u1')).toBeNull();
+    },
+  );
+
   it('recovers from a corrupt saved collection', async () => {
     const storage = memoryStorage({ 'collection:v1:u1': 'nope' });
     const store = makeStore(storage);

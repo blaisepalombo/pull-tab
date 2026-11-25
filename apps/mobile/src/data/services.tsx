@@ -34,7 +34,7 @@ export async function startServices(s: Services): Promise<() => void> {
   await s.auth.restore();
   await s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null);
   const unsubscribe = s.auth.subscribe(() => {
-    void s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null);
+    void s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null).catch(() => undefined);
   });
   await s.catalog.syncAll(s.catalogSource).catch(() => undefined);
   return unsubscribe;
