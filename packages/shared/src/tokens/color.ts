@@ -1,5 +1,5 @@
 /**
- * Archive color tokens (D-14). The paper theme is primary; the dark "ink" theme is derived from it.
+ * Archive color tokens (D-14). The paper theme is primary; the dark "ink" theme is neutral black (D-27).
  * (`paper` and `ink` name themes. The text color itself is the `text` token in both.)
  * Components use these semantic names only, never raw hex values.
  * The stamp is the one accent: it marks a logged drink and nothing else (principle 1).
@@ -40,17 +40,18 @@ export const paper: ColorTokens = {
   onPrimary: '#ECEEEA',
 };
 
+/** Dark theme: true black with neutral greys (D-27). The paper theme's green tint stays in light mode only. */
 export const ink: ColorTokens = {
-  background: '#111715',
-  card: '#19211E',
-  well: '#1F2925',
-  text: '#E6EAE6',
-  textMuted: '#93A09A',
-  line: '#2E3833',
-  lineStrong: '#66736D',
+  background: '#000000',
+  card: '#111111',
+  well: '#1A1A1A',
+  text: '#EDEDED',
+  textMuted: '#9A9A9A',
+  line: '#2A2A2A',
+  lineStrong: '#6B6B6B',
   stamp: '#8AA4FF',
-  primary: '#E6EAE6',
-  onPrimary: '#111715',
+  primary: '#EDEDED',
+  onPrimary: '#000000',
 };
 
 export const themes = { paper, ink } as const;
