@@ -24,9 +24,9 @@
   ],
   "vars": {
     // Comma-separated OAuth client ids allowed as the ID token audience. Empty rejects every sign-in.
-    "GOOGLE_CLIENT_IDS": "",
+    "GOOGLE_CLIENT_IDS": "966897743543-qqpdnm51tgbi4javvumceoc4cv6vog7n.apps.googleusercontent.com,966897743543-dji7l79kdkra7ggemgvehpmf5dpdsvqq.apps.googleusercontent.com",
     // Comma-separated Apple bundle ids / service ids allowed as the ID token audience.
-    "APPLE_AUDIENCES": ""
+    "APPLE_AUDIENCES": "app.pulltab"
   }
   // JWT_SECRET is a secret: `.dev.vars` locally, `wrangler secret put JWT_SECRET` in production.
 }
