@@ -11,5 +11,6 @@ coverage/
 .claude/settings.local.json
 pipeline/data/
 .dev.vars
+apps/api/.dev-keys.json
 .wrangler/
 apps/api/seed/demo.sql

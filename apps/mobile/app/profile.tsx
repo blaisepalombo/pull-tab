@@ -1,9 +1,9 @@
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SignInButtons } from '../src/auth/SignInButtons';
 import { completion } from '../src/collection/filters';
-import { useCatalog, useCollection, useServices, useSession } from '../src/data/services';
-import { demoDrinkId } from '../src/data/seed/demoCatalog';
+import { useCatalog, useCollection, useServices, useSession, useSessionEnd } from '../src/data/services';
 import { formatPercent } from '../src/format/format';
 import { DEMO_LOGGING } from '../src/log/logDrink';
 import { space } from '../src/theme';
@@ -25,6 +25,8 @@ export default function ProfileScreen() {
   const services = useServices();
   const router = useRouter();
   const session = useSession();
+  const ended = useSessionEnd();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const catalog = useCatalog();
   const { entries } = useCollection();
 
@@ -35,12 +37,14 @@ export default function ProfileScreen() {
 
   const loadDemo = async () => {
     const now = Date.now();
-    for (const [no, daysAgo] of DEMO_COLLECTION) {
-      const id = demoDrinkId(no);
-      const variant = catalog.variantsFor(id)[0];
-      if (!variant) continue;
+    // The seed's picks when they exist; otherwise every other drink of whatever catalog is loaded.
+    const picks = DEMO_COLLECTION.map(([no, daysAgo]) => [drinks.find((d) => d.catalogNumber === no), daysAgo] as const).filter(([d]) => d);
+    const chosen = picks.length > 0 ? picks : drinks.filter((_, i) => i % 2 === 0).map((d, i) => [d, i + 1] as const);
+    for (const [drink, daysAgo] of chosen) {
+      const variant = drink && (catalog.variantsFor(drink.id).find((v) => v.packCount === 1) ?? catalog.variantsFor(drink.id)[0]);
+      if (!drink || !variant) continue;
       const seenAt = new Date(now - daysAgo * 86400000).toISOString();
-      await services.collection.log({ drinkId: id, gtin: variant.gtin, seenAt });
+      await services.collection.log({ drinkId: drink.id, gtin: variant.gtin, seenAt });
     }
     router.navigate('/collection');
   };
@@ -69,14 +73,30 @@ export default function ProfileScreen() {
             {DEMO_LOGGING ? (
               <Button kind="outline" label="Load demo collection" onPress={() => void loadDemo()} />
             ) : null}
-            <Button kind="plain" label="Sign out" onPress={() => void services.auth.signOut()} />
+            {confirmSignOut ? (
+              <View style={{ gap: space.xs }}>
+                <Text variant="bodySmall" accessibilityLiveRegion="polite">
+                  Some logs haven't been sent yet. They're kept on this phone and sent the next time you sign in with this account.
+                </Text>
+                <Button kind="outline" label="Sign out anyway" onPress={() => void services.auth.signOut().finally(() => setConfirmSignOut(false))} />
+                <Button kind="plain" label="Stay signed in" onPress={() => setConfirmSignOut(false)} />
+              </View>
+            ) : (
+              <Button
+                kind="plain"
+                label="Sign out"
+                onPress={() => (services.collection.hasUnsent() ? setConfirmSignOut(true) : void services.auth.signOut())}
+              />
+            )}
           </>
         ) : (
           <>
             <View style={{ gap: space.xs }}>
-              <Text variant="body">You're browsing as a guest.</Text>
+              <Text variant="body">{ended === 'expired' ? "You've been signed out." : "You're browsing as a guest."}</Text>
               <Text variant="bodySmall" color="textMuted">
-                Sign in to log drinks, rate them and keep notes. The whole catalog stays open without an account.
+                {ended === 'expired'
+                  ? 'Your collection and anything not yet sent are saved for this account. Sign in again to see them.'
+                  : 'Sign in to log drinks, rate them and keep notes. The whole catalog stays open without an account.'}
               </Text>
             </View>
             <SignInButtons />

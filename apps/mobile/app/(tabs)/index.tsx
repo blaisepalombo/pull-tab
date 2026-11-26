@@ -16,8 +16,8 @@ export default function FeedScreen() {
   const catalog = useCatalog();
   const [entries, now] = useMemo(() => {
     const n = new Date();
-    return [demoFeed(n), n] as const;
-  }, []);
+    return [demoFeed(n, catalog.drinks), n] as const;
+  }, [catalog]);
 
   const openDrink = useCallback((id: string) => router.push(`/drink/${id}`), [router]);
   const report = useCallback(

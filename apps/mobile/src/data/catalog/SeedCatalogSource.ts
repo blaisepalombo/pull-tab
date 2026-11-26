@@ -8,6 +8,8 @@ import { demoCatalog, DEMO_CATALOG_VERSION } from '../seed/demoCatalog';
  * from the beginning.
  */
 export class SeedCatalogSource implements CatalogSource {
+  readonly key = 'seed';
+
   constructor(
     private readonly pageSize = 12,
     private readonly catalog = demoCatalog,

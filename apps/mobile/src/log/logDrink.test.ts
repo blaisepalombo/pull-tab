@@ -5,6 +5,7 @@ import { SeedCatalogSource } from '../data/catalog/SeedCatalogSource';
 import { CollectionStore } from '../data/collection/CollectionStore';
 import { demoDrinkId } from '../data/seed/demoCatalog';
 import { startServices, type Services } from '../data/services';
+import { Connection } from '../data/connection';
 import { memoryStorage } from '../data/storage';
 import { logDrink } from './logDrink';
 
@@ -15,10 +16,13 @@ async function makeServices(): Promise<Services> {
   await catalog.syncAll(catalogSource);
   let n = 0;
   return {
+    mode: 'seed',
     catalog,
     catalogSource,
     collection: new CollectionStore(storage, () => `id-${++n}`),
     auth: new StubAuthService(memoryTokenStore(), ['apple', 'google']),
+    sync: null,
+    connection: new Connection(),
   };
 }
 
@@ -63,12 +67,16 @@ describe('startServices', () => {
     const tokens = memoryTokenStore();
     await new StubAuthService(tokens, ['google']).signIn('google');
     const s: Services = {
+      mode: 'seed',
       catalog: new CatalogStore(storage),
       catalogSource: new SeedCatalogSource(),
       collection: new CollectionStore(storage, () => 'id'),
       auth: new StubAuthService(tokens, ['google']),
+      sync: null,
+      connection: new Connection(),
     };
-    const stop = await startServices(s);
+    const { stop, synced } = await startServices(s);
+    await synced;
     expect(s.catalog.getSnapshot().ready).toBe(true);
     expect(s.collection.getSnapshot().userId).toBe('demo-user-google');
     await s.auth.signOut();

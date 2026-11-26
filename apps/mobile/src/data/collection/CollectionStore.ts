@@ -22,10 +22,17 @@ export interface CollectionSnapshot {
   history: ReadonlyMap<Id, LogHistory>;
 }
 
+/** A log waiting to be sent to `POST /collection`. `drinkId` is local only (older saves lack it). */
+export interface QueuedLog extends LogRequest {
+  drinkId?: Id;
+}
+
 interface Persisted {
   entries: CollectionEntry[];
-  outbox: LogRequest[];
+  outbox: QueuedLog[];
   history?: (LogHistory & { drinkId: Id })[];
+  /** Rating and notes edits not yet sent to `PATCH /collection/:drinkId`. */
+  pendingUpdates?: { drinkId: Id; patch: UpdateEntryRequest }[];
 }
 
 export interface LogInput {
@@ -39,12 +46,15 @@ export class CollectionError extends Error {}
 const EMPTY: CollectionSnapshot = { userId: null, entries: new Map(), history: new Map() };
 
 /**
- * The signed-in user's collection, kept on the phone (D-04, D-11). Every log is queued
- * in an outbox for the API (milestone 4 sends it); the first log of a drink adds an entry.
+ * The signed-in user's collection, kept on the phone (D-04, D-11). Every log is queued in
+ * an outbox and every rating/notes edit in a pending list; `CollectionSync` sends them and
+ * merges the server's list back. The first log of a drink adds the entry right away, so the
+ * "added" moment never waits on the network.
  */
 export class CollectionStore extends Emitter {
   private snapshot: CollectionSnapshot = EMPTY;
-  private outboxItems: LogRequest[] = [];
+  private outboxItems: QueuedLog[] = [];
+  private pendingUpdates = new Map<Id, UpdateEntryRequest>();
   /** Bumped by every setUser call, so a slower earlier load can't overwrite a later one. */
   private generation = 0;
 
@@ -57,8 +67,20 @@ export class CollectionStore extends Emitter {
 
   getSnapshot = (): CollectionSnapshot => this.snapshot;
 
-  outbox(): readonly LogRequest[] {
+  outbox(): readonly QueuedLog[] {
     return this.outboxItems;
+  }
+
+  pending(): [Id, UpdateEntryRequest][] {
+    return [...this.pendingUpdates];
+  }
+
+  /** Called after the user logs or edits (not after server merges), so sync can start. */
+  onLocalChange: () => void = () => undefined;
+
+  /** True when anything is waiting to be sent. */
+  hasUnsent(): boolean {
+    return this.outboxItems.length > 0 || this.pendingUpdates.size > 0;
   }
 
   /** Switches to a user's saved collection, or clears it for a guest. */
@@ -68,6 +90,7 @@ export class CollectionStore extends Emitter {
     if (userId === this.snapshot.userId) return;
     if (!userId) {
       this.outboxItems = [];
+      this.pendingUpdates = new Map();
       this.publish(EMPTY);
       return;
     }
@@ -77,6 +100,7 @@ export class CollectionStore extends Emitter {
     if (raw && !saved) await this.storage.remove(key(userId));
     if (generation !== this.generation) return;
     this.outboxItems = saved?.outbox ?? [];
+    this.pendingUpdates = new Map((saved?.pendingUpdates ?? []).map((u) => [u.drinkId, u.patch]));
     const entries = saved?.entries ?? [];
     // Collections saved before history existed count each entry as one log.
     const history = saved?.history ?? entries.map((e) => ({ drinkId: e.drinkId, count: 1, lastLoggedAt: e.firstLoggedAt }));
@@ -90,12 +114,16 @@ export class CollectionStore extends Emitter {
   /** Logs a drink. `addedToCollection` is true only the first time (it triggers the stamp moment). */
   async log(input: LogInput): Promise<{ addedToCollection: boolean; entry: CollectionEntry }> {
     const userId = this.requireUser();
-    this.outboxItems = [...this.outboxItems, { clientLogId: this.newId(), barcode: input.gtin, format: 'gtin14', seenAt: input.seenAt }];
+    this.outboxItems = [
+      ...this.outboxItems,
+      { clientLogId: this.newId(), barcode: input.gtin, format: 'gtin14', seenAt: input.seenAt, drinkId: input.drinkId },
+    ];
     const history = this.withLog(input.drinkId, input.seenAt);
     const existing = this.snapshot.entries.get(input.drinkId);
     if (existing) {
       this.publish({ ...this.snapshot, history });
       await this.save(userId);
+      this.onLocalChange();
       return { addedToCollection: false, entry: existing };
     }
     const entry: CollectionEntry = {
@@ -108,6 +136,7 @@ export class CollectionStore extends Emitter {
     };
     this.publish({ userId, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), history });
     await this.save(userId);
+    this.onLocalChange();
     return { addedToCollection: true, entry };
   }
 
@@ -133,9 +162,81 @@ export class CollectionStore extends Emitter {
       if (notes.length > NOTES_MAX_LENGTH) throw new CollectionError(`Notes can be up to ${NOTES_MAX_LENGTH} characters.`);
       next.notes = notes === '' ? null : notes;
     }
+    const queued = { ...this.pendingUpdates.get(drinkId) };
+    if (patch.rating !== undefined) queued.rating = next.rating;
+    if (patch.notes !== undefined) queued.notes = next.notes;
+    this.pendingUpdates = new Map(this.pendingUpdates).set(drinkId, queued);
     this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(drinkId, next) });
     await this.save(userId);
+    this.onLocalChange();
     return next;
+  }
+
+  // ---- Server reconciliation (CollectionSync). Each call names the user it was made for and
+  // does nothing if the store has switched users since.
+
+  /** The server accepted a queued log; its entry is the authority, with unsent edits on top. */
+  async ackLog(userId: Id, clientLogId: string, entry: CollectionEntry): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    this.outboxItems = this.outboxItems.filter((l) => l.clientLogId !== clientLogId);
+    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, this.overlay(entry)) });
+    await this.save(userId);
+  }
+
+  /** The server refused a queued log for good (unknown barcode, invalid). Resending won't help. */
+  async dropLog(userId: Id, clientLogId: string): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    this.outboxItems = this.outboxItems.filter((l) => l.clientLogId !== clientLogId);
+    await this.save(userId);
+  }
+
+  /** The server applied an edit. Keeps any newer edit made while the request was in flight. */
+  async ackUpdate(userId: Id, drinkId: Id, sent: UpdateEntryRequest, entry: CollectionEntry): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    const current = this.pendingUpdates.get(drinkId);
+    if (current && JSON.stringify(current) === JSON.stringify(sent)) {
+      this.pendingUpdates = new Map(this.pendingUpdates);
+      this.pendingUpdates.delete(drinkId);
+    }
+    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(drinkId, this.overlay(entry)) });
+    await this.save(userId);
+  }
+
+  async dropUpdate(userId: Id, drinkId: Id): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    this.pendingUpdates = new Map(this.pendingUpdates);
+    this.pendingUpdates.delete(drinkId);
+    await this.save(userId);
+  }
+
+  /**
+   * Replaces the collection with the server's list (`GET /collection`), keeping entries whose
+   * first log hasn't been sent yet and laying unsent edits on top.
+   */
+  async mergeServer(userId: Id, serverEntries: CollectionEntry[]): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    const waiting = new Set(this.outboxItems.map((l) => l.drinkId).filter((id): id is Id => !!id));
+    const entries = new Map<Id, CollectionEntry>();
+    for (const e of serverEntries) entries.set(e.drinkId, this.overlay(e));
+    for (const [id, e] of this.snapshot.entries) if (!entries.has(id) && waiting.has(id)) entries.set(id, e);
+    const history = new Map(this.snapshot.history);
+    for (const e of entries.values()) if (!history.has(e.drinkId)) history.set(e.drinkId, { count: 1, lastLoggedAt: e.firstLoggedAt });
+    this.publish({ userId, entries, history });
+    await this.save(userId);
+  }
+
+  private overlay(entry: CollectionEntry): CollectionEntry {
+    const patch = this.pendingUpdates.get(entry.drinkId);
+    if (!patch) return entry;
+    return {
+      ...entry,
+      ...(patch.rating !== undefined ? { rating: patch.rating } : null),
+      ...(patch.notes !== undefined ? { notes: patch.notes } : null),
+    };
+  }
+
+  private isCurrent(userId: Id): boolean {
+    return this.snapshot.userId === userId && this.pendingUser === userId;
   }
 
   private pendingUser: Id | null = null;
@@ -152,6 +253,7 @@ export class CollectionStore extends Emitter {
       entries: [...this.snapshot.entries.values()],
       outbox: this.outboxItems,
       history: [...this.snapshot.history].map(([drinkId, h]) => ({ drinkId, ...h })),
+      pendingUpdates: [...this.pendingUpdates].map(([drinkId, patch]) => ({ drinkId, patch })),
     };
     await this.storage.set(key(userId), JSON.stringify(data));
   }
@@ -168,7 +270,7 @@ function parsePersisted(raw: string | null): Persisted | null {
   try {
     const data: unknown = JSON.parse(raw);
     if (typeof data !== 'object' || data === null) return null;
-    const { entries, outbox, history } = data as Record<string, unknown>;
+    const { entries, outbox, history, pendingUpdates } = data as Record<string, unknown>;
     if (!Array.isArray(entries) || !Array.isArray(outbox)) return null;
     const validEntry = (e: unknown) =>
       typeof e === 'object' && e !== null && typeof (e as CollectionEntry).drinkId === 'string' && typeof (e as CollectionEntry).firstLoggedAt === 'string';
@@ -184,7 +286,16 @@ function parsePersisted(raw: string | null): Persisted | null {
     const historyOk = Array.isArray(history) && history.every(validHistory);
     return {
       entries: entries as CollectionEntry[],
-      outbox: outbox as LogRequest[],
+      outbox: outbox as QueuedLog[],
+      // Unsent edits with a bad shape are dropped one by one; the rest of the save is kept.
+      ...(Array.isArray(pendingUpdates)
+        ? {
+            pendingUpdates: pendingUpdates.filter(
+              (u): u is { drinkId: Id; patch: UpdateEntryRequest } =>
+                typeof u === 'object' && u !== null && typeof u.drinkId === 'string' && typeof u.patch === 'object' && u.patch !== null,
+            ),
+          }
+        : null),
       ...(historyOk ? { history: history as NonNullable<Persisted['history']> } : null),
     };
   } catch {

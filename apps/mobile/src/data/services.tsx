@@ -1,43 +1,111 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import type { AuthProvider } from '@app/shared/types';
-import type { AuthService, Session } from './auth/AuthService';
+import { config, type AppConfig } from '../config';
+import { ApiClient } from './api/ApiClient';
+import { ApiAuthService, devIdTokenSource } from './auth/ApiAuthService';
+import type { AuthService, Session, SessionEnd } from './auth/AuthService';
 import { StubAuthService } from './auth/StubAuthService';
 import { platformTokenStore } from './auth/TokenStore';
+import { ApiCatalogSource } from './catalog/ApiCatalogSource';
 import type { CatalogSource } from './catalog/CatalogSource';
 import { CatalogStore, type CatalogView } from './catalog/CatalogStore';
 import { SeedCatalogSource } from './catalog/SeedCatalogSource';
 import { CollectionStore, type CollectionSnapshot } from './collection/CollectionStore';
+import { CollectionSync, type SyncSnapshot } from './collection/CollectionSync';
+import { Connection, type ConnectionState } from './connection';
 import { asyncStorage } from './storage';
 
 export interface Services {
+  /** `api` talks to the configured API; `seed` runs offline on the bundled demo catalog. */
+  mode: 'api' | 'seed';
   catalog: CatalogStore;
   catalogSource: CatalogSource;
   collection: CollectionStore;
   auth: AuthService;
+  /** Null in seed mode: there's nowhere to send logs. */
+  sync: CollectionSync | null;
+  connection: Connection;
 }
 
-export function createServices(): Services {
-  const providers: AuthProvider[] = Platform.OS === 'android' ? ['google'] : ['apple', 'google'];
+export function createServices(cfg: AppConfig = config): Services {
+  const connection = new Connection();
+  const collection = new CollectionStore(asyncStorage, randomUUID);
+  if (!cfg.apiBaseUrl) {
+    const providers: AuthProvider[] = Platform.OS === 'android' ? ['google'] : ['apple', 'google'];
+    return {
+      mode: 'seed',
+      catalog: new CatalogStore(asyncStorage, 'seed'),
+      catalogSource: new SeedCatalogSource(),
+      collection,
+      auth: new StubAuthService(platformTokenStore(), providers),
+      sync: null,
+      connection,
+    };
+  }
+  const api = new ApiClient(cfg.apiBaseUrl, undefined, connection.reportServer);
+  const catalogSource = new ApiCatalogSource(api);
+  const auth = new ApiAuthService(api, platformTokenStore(), devIdTokenSource(cfg.devIdToken));
   return {
-    catalog: new CatalogStore(asyncStorage),
-    catalogSource: new SeedCatalogSource(),
-    collection: new CollectionStore(asyncStorage, randomUUID),
-    auth: new StubAuthService(platformTokenStore(), providers),
+    mode: 'api',
+    catalog: new CatalogStore(asyncStorage, catalogSource.key),
+    catalogSource,
+    collection,
+    auth,
+    sync: new CollectionSync(api, collection, auth),
+    connection,
   };
 }
 
-/** Loads saved state, keeps the collection on the signed-in user, then syncs the catalog. */
-export async function startServices(s: Services): Promise<() => void> {
+/** Syncs the catalog, then sends and pulls the collection. Never throws. */
+export async function syncNow(s: Services): Promise<void> {
+  await s.catalog.syncAll(s.catalogSource).catch(() => undefined);
+  await s.sync?.run().catch(() => undefined);
+}
+
+/**
+ * Loads saved state, keeps the collection on the signed-in user, then syncs. Syncs again
+ * when the network comes back, when the app returns to the foreground, after every log or
+ * edit, and after signing in.
+ */
+export interface Started {
+  stop: () => void;
+  /** The first sync. The app doesn't wait for it: the stored catalog shows right away (D-11). */
+  synced: Promise<void>;
+}
+
+export async function startServices(s: Services): Promise<Started> {
   await s.catalog.load();
   await s.auth.restore();
   await s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null);
-  const unsubscribe = s.auth.subscribe(() => {
-    void s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null).catch(() => undefined);
+
+  let userId = s.auth.getSnapshot()?.user.id ?? null;
+  const stopAuth = s.auth.subscribe(() => {
+    const next = s.auth.getSnapshot()?.user.id ?? null;
+    void s.collection
+      .setUser(next)
+      .then(() => {
+        if (next && next !== userId) void s.sync?.run().catch(() => undefined);
+        userId = next;
+      })
+      .catch(() => undefined);
   });
-  await s.catalog.syncAll(s.catalogSource).catch(() => undefined);
-  return unsubscribe;
+  s.collection.onLocalChange = () => void s.sync?.run().catch(() => undefined);
+  const stopNet = s.mode === 'api' ? s.connection.watch(() => void syncNow(s)) : () => undefined;
+  const appState = AppState.addEventListener('change', (state) => {
+    if (state === 'active') void syncNow(s);
+  });
+
+  const synced = syncNow(s);
+  const stop = () => {
+    stopAuth();
+    stopNet();
+    appState.remove();
+    s.sync?.stop();
+    s.collection.onLocalChange = () => undefined;
+  };
+  return { stop, synced };
 }
 
 const ServicesContext = createContext<Services | null>(null);
@@ -65,4 +133,22 @@ export function useCollection(): CollectionSnapshot {
 export function useSession(): Session | null {
   const { auth } = useServices();
   return useSyncExternalStore(auth.subscribe, auth.getSnapshot);
+}
+
+export function useSessionEnd(): SessionEnd {
+  const { auth } = useServices();
+  return useSyncExternalStore(auth.subscribe, auth.getEndedReason);
+}
+
+export function useConnection(): ConnectionState {
+  const { connection } = useServices();
+  return useSyncExternalStore(connection.subscribe, connection.getSnapshot);
+}
+
+const SYNCED: SyncSnapshot = { state: 'synced', refused: [] };
+const noop = () => () => undefined;
+
+export function useSync(): SyncSnapshot {
+  const { sync } = useServices();
+  return useSyncExternalStore(sync?.subscribe ?? noop, sync?.getSnapshot ?? (() => SYNCED));
 }

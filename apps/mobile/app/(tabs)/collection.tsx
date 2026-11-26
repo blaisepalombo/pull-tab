@@ -15,6 +15,8 @@ import { minTapTarget, opacity, space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Screen } from '../../src/ui/Screen';
 import { ChevronDownIcon } from '../../src/ui/Icons';
+import { CatalogEmpty } from '../../src/collection/CatalogEmpty';
+import { StatusLine } from '../../src/ui/StatusLine';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
@@ -49,6 +51,7 @@ export default function CollectionScreen() {
     <Screen gutter={false}>
       <View style={{ paddingHorizontal: space.gutter, gap: space.xxs }}>
         <TabHeader title="Collection" aside={`${REGION} SET`} />
+        <StatusLine />
         {/* Wraps at large text: the sort control drops below the counter instead of running off the edge. */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: space.sm, ...(large ? { paddingTop: space.md } : null) }}>
           <View
@@ -87,6 +90,7 @@ export default function CollectionScreen() {
           onBrands={() => router.push('/brands')}
         />
       </View>
+      {regionDrinks.length === 0 ? <CatalogEmpty /> : null}
       <FlatList
         data={cells}
         keyExtractor={(c) => c.id}
@@ -114,6 +118,7 @@ export default function CollectionScreen() {
         initialNumToRender={12}
         windowSize={7}
         ListEmptyComponent={
+          regionDrinks.length === 0 ? undefined :
           <EmptyState
             status={filter.status}
             signedIn={!!session}
