@@ -27,7 +27,7 @@ function mask(width: number, height: number, rects: [number, number, number, num
 function canInput(overrides: Partial<GateInput> = {}, rects: Rect[] = can(35, 10)): GateInput {
   const m = mask(100, 100, rects);
   const parts = components(m);
-  const shape = parts[0] ? outline(m, parts[0].box) : { protrusion: 0, oneSided: 0, tilt: 0, capOffset: 0 };
+  const shape = parts[0] ? outline(m, parts[0].box) : { bodyWidth: 0, protrusion: 0, oneSided: 0, tilt: 0, capOffset: 0 };
   return {
     width: 1000,
     height: 1000,
@@ -43,6 +43,11 @@ function canInput(overrides: Partial<GateInput> = {}, rects: Rect[] = can(35, 10
     capSkin: 0,
     capOffset: shape.capOffset,
     packCount: 1,
+    bodyWidth: shape.bodyWidth,
+    textDensity: 0.05,
+    saturation: 0.5,
+    lumaRange: 180,
+    notACan: false,
     ...overrides,
   };
 }
@@ -98,7 +103,7 @@ describe('quality gate', () => {
   });
 
   it('rejects a can cut off by the frame', () => {
-    expect(evaluate(canInput({}, can(35, 0))).reasons).toEqual(['cropped']);
+    expect(evaluate(canInput({}, [[35, 0, 30, 64], [40, 64, 20, 6]])).reasons).toContain('cropped'); // body runs into the top edge
     expect(evaluate(canInput({}, can(70, 10))).reasons).toEqual(['cropped']);
   });
 
@@ -109,6 +114,25 @@ describe('quality gate', () => {
   it('measures edge contact as the share of each border strip covered', () => {
     const e = edgeContact(mask(100, 100, [[35, 0, 30, 70], [0, 40, 10, 10]]));
     expect(e).toEqual({ top: 0.3, bottom: 0, left: 0.1, right: 0 });
+  });
+
+  it('allows a clip of only the rim at the top or bottom, not of the body', () => {
+    // Top cap touches the frame: the 20 px rim is narrower than the 30 px body.
+    const rim = evaluate(canInput({}, can(35, 0)));
+    expect(rim.metrics!.rimClip).toBeCloseTo(20 / 30, 2);
+    expect(rim.reasons).not.toContain('cropped');
+    // The body itself runs into the bottom edge: cut off.
+    expect(evaluate(canInput({}, [[35, 30, 30, 70], [40, 26, 20, 4]])).reasons).toContain('cropped');
+    // Clipped at both ends, or at a side: cut off.
+    expect(evaluate(canInput({}, [[40, 0, 20, 4], [35, 4, 30, 92], [40, 96, 20, 4]])).reasons).toContain('cropped');
+    expect(evaluate(canInput({}, can(70, 10))).reasons).toContain('cropped');
+  });
+
+  it('rejects the back of a can, a washed-out photo and a product that is not a can', () => {
+    expect(evaluate(canInput({ textDensity: 0.2, saturation: 0.1 }, roundedCan)).reasons).toEqual(['back_label']);
+    expect(evaluate(canInput({ textDensity: 0.2, saturation: 0.6 }, roundedCan)).pass).toBe(true); // busy but colorful front
+    expect(evaluate(canInput({ lumaRange: 60 }, roundedCan)).reasons).toEqual(['washed_out']);
+    expect(evaluate(canInput({ notACan: true }, roundedCan)).reasons).toEqual(['not_a_can']);
   });
 
   it('rejects a can lying down or a wide pack', () => {

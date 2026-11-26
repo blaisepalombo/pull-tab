@@ -20,6 +20,17 @@ export const GATE = {
    * Measured on actual contact, not the box, so a can that only comes close still passes.
    */
   maxEdgeContact: 0.02,
+  /**
+   * A clip at only the top or only the bottom is allowed when the strip touching the frame is
+   * narrower than this share of the can's body width: only the tapered rim or base is cut, not the body.
+   */
+  maxRimClipWidth: 0.85,
+  /** Back of the can: this much fine text edge density... */
+  minBackTextDensity: 0.12,
+  /** ...with this little color is a nutrition or ingredient panel, not a front label. */
+  maxBackSaturation: 0.25,
+  /** Luma spread (2nd-98th percentile) below which the photo is washed out or hazy. */
+  minLumaRange: 110,
   /** Height ÷ width of an upright can: a 7.5 oz can is ~1.6, a slim can ~3.4. Retail boxes and multipacks are wider. */
   minAspect: 1.5,
   maxAspect: 3.6,
@@ -62,6 +73,9 @@ export type RejectReason =
   | 'several_products'
   | 'packaging'
   | 'hand_in_frame'
+  | 'back_label'
+  | 'washed_out'
+  | 'not_a_can'
   | 'owner_rejected';
 
 export const REASON_TEXT: Record<RejectReason, string> = {
@@ -76,6 +90,9 @@ export const REASON_TEXT: Record<RejectReason, string> = {
   several_products: 'more than one product in the photo',
   packaging: 'shows packaging, not the single drink (multipack barcode, or a box-shaped cutout)',
   hand_in_frame: 'a hand or fingers are part of the cutout',
+  back_label: 'shows the back of the can (nutrition or ingredient panel), not the front',
+  washed_out: 'washed out or hazy (too little contrast)',
+  not_a_can: 'not a can or bottle (a tub, concentrate or jug, from the catalog data)',
   owner_rejected: 'rejected in the owner review (pipeline/image-review.json)',
 };
 
@@ -106,6 +123,14 @@ export interface GateInput {
   capOffset: number;
   /** Pack count of the barcode the photo belongs to; above 1 is a multipack (D-02). */
   packCount: number;
+  /** Can body width in mask px (see `outline`), to judge how wide a top or bottom clip is. */
+  bodyWidth: number;
+  /** See `appearance`. */
+  textDensity: number;
+  saturation: number;
+  lumaRange: number;
+  /** From the catalog: a tub, concentrate or jug (see `notACan`). */
+  notACan: boolean;
 }
 
 /** The measurements behind the verdict, kept in the manifest and shown on the review sheet. */
@@ -121,6 +146,11 @@ export interface GateMetrics {
   tilt: number;
   capSkin: number;
   capOffset: number;
+  /** Width of a top-or-bottom-only clip as a share of body width; 0 when there is none. */
+  rimClip: number;
+  textDensity: number;
+  saturation: number;
+  lumaRange: number;
   sharpness: number;
   subjectHeight: number;
   packCount: number;
@@ -147,6 +177,7 @@ export function evaluate(input: GateInput): GateResult {
   const reasons: RejectReason[] = [];
   if (Math.min(input.width, input.height) < GATE.minSidePx) reasons.push('too_small');
   if (input.packCount > 1) reasons.push('packaging');
+  if (input.notACan) reasons.push('not_a_can');
 
   const main = input.components[0];
   if (!main) return { pass: false, reasons: [...reasons, 'no_subject'], quality: 0, subject: null, metrics: null };
@@ -159,7 +190,11 @@ export function evaluate(input: GateInput): GateResult {
   const { box } = main;
   const { top, bottom, left, right } = input.edges;
   const edgeContact = Math.max(top, bottom, left, right);
-  if (edgeContact > GATE.maxEdgeContact) reasons.push('cropped');
+  const over = (v: number) => v > GATE.maxEdgeContact;
+  const ends = [top, bottom].filter(over);
+  const rimClip = !over(left) && !over(right) && ends.length === 1 && input.bodyWidth > 0 ? (ends[0]! * input.maskWidth) / input.bodyWidth : 0;
+  const onlyRimClipped = rimClip > 0 && rimClip < GATE.maxRimClipWidth;
+  if (edgeContact > GATE.maxEdgeContact && !onlyRimClipped) reasons.push('cropped');
 
   const subject = scaleBox(box, input.width / input.maskWidth, input.height / input.maskHeight);
   const aspect = subject.h / subject.w;
@@ -181,6 +216,8 @@ export function evaluate(input: GateInput): GateResult {
 
   if (subject.h < GATE.minSubjectHeightPx) reasons.push('subject_too_small');
   if (input.sharpness < GATE.minSharpness) reasons.push('blurry');
+  if (input.textDensity > GATE.minBackTextDensity && input.saturation < GATE.maxBackSaturation) reasons.push('back_label');
+  if (input.lumaRange < GATE.minLumaRange) reasons.push('washed_out');
 
   const quality =
     0.4 * clamp01(input.sharpness / (GATE.minSharpness * 4)) + 0.3 * clamp01(subject.h / 1200) + 0.3 * clamp01((fill - 0.5) / 0.45);
@@ -202,6 +239,10 @@ export function evaluate(input: GateInput): GateResult {
       tilt: round(input.tilt),
       capSkin: round(input.capSkin),
       capOffset: round(input.capOffset),
+      rimClip: round(rimClip),
+      textDensity: round(input.textDensity),
+      saturation: round(input.saturation),
+      lumaRange: Math.round(input.lumaRange),
       sharpness: Math.round(input.sharpness),
       subjectHeight: Math.round(subject.h),
       packCount: input.packCount,

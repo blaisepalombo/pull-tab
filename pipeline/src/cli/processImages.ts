@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
+import { notACan } from '../images/appearance';
 import { renderContactSheet } from '../images/contactSheet';
 import { cachePath } from '../images/download';
 import { CARD_TEMPLATE } from '../images/framing';
@@ -66,7 +67,10 @@ for (const [i, d] of drinks.entries()) {
     modifications: MODIFICATIONS,
   };
   try {
-    const { gate, webp } = await processPhoto(await readFile(cachePath(ORIGINALS_DIR, image.url)), segment, packCountFor(image.sourceUrl ?? ''));
+    const { gate, webp } = await processPhoto(await readFile(cachePath(ORIGINALS_DIR, image.url)), segment, {
+      packCount: packCountFor(image.sourceUrl ?? ''),
+      notACan: notACan(d.flavor, catalog.variants.filter((v) => v.drinkKey === d.key).map((v) => v.sizeMl)),
+    });
     const vetoed = d.key in review.rejected;
     const entry: ImageEntry = { ...base, status: gate.pass ? 'passed' : 'rejected', reasons: gate.reasons, quality: gate.quality, metrics: gate.metrics };
     if (webp && gate.pass && !vetoed) {

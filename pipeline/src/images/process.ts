@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { CARD_TEMPLATE, place, type Template } from './framing';
 import { evaluate, type GateResult } from './gate';
 import { components, edgeContact, laplacianVariance, mainComponentMask, type Box, type Gray } from './mask';
+import { appearance } from './appearance';
 import { outline, skinShare } from './outline';
 import { MODEL_SIZE } from './segment';
 
@@ -43,6 +44,12 @@ async function alphaBox(png: Buffer): Promise<{ box: Box; width: number; height:
   return { box: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 }, width: info.width, height: info.height };
 }
 
+/** What the catalog says about the photo's product. */
+export interface ProductFacts {
+  packCount: number;
+  notACan: boolean;
+}
+
 export interface Processed {
   gate: GateResult;
   /** Card image, also made for rejected photos with a subject so the review sheet can show the cutout. */
@@ -52,7 +59,7 @@ export interface Processed {
 export async function processPhoto(
   bytes: Buffer,
   segment: (rgb: Uint8Array) => Promise<Gray>,
-  packCount = 1,
+  product: ProductFacts = { packCount: 1, notACan: false },
   template: Template = CARD_TEMPLATE,
 ): Promise<Processed> {
   // Apply EXIF orientation once, so every later step sees the photo upright as displayed.
@@ -79,7 +86,8 @@ export async function processPhoto(
   // model's resolution where the mask and RGB line up pixel for pixel.
   const can = mainComponentMask(mask);
   const rgb = new Uint8Array(modelRgb);
-  const shape = main ? outline(can, main.box) : { protrusion: 0, protruding: [] as number[], oneSided: 0, tilt: 0, lean: 0, caps: [] as number[], capOffset: 0 };
+  const shape = main ? outline(can, main.box) : { bodyWidth: 0, protrusion: 0, protruding: [] as number[], oneSided: 0, tilt: 0, lean: 0, caps: [] as number[], capOffset: 0 };
+  const look = main ? appearance(rgb, can) : { textDensity: 0, saturation: 0, lumaRange: 0 };
   // The mask is the photo squashed to a square, so a lean measured on it is scaled by height ÷ width.
   const lean = shape.lean * (width / height);
   const gate = evaluate({
@@ -96,7 +104,10 @@ export async function processPhoto(
     tilt: Math.abs(lean),
     capSkin: skinShare(rgb, shape.caps),
     capOffset: shape.capOffset,
-    packCount,
+    packCount: product.packCount,
+    bodyWidth: shape.bodyWidth,
+    ...look,
+    notACan: product.notACan,
   });
   if (!gate.subject) return { gate, webp: null };
 
