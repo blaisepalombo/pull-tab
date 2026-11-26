@@ -33,3 +33,4 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-27 | Dark mode is true black with neutral greys | Accepted |
 | D-28 | The test import reads the Open Food Facts search API, not a dump | Accepted |
 | D-29 | Three tabs, Feed first; Profile opens from an avatar | Accepted |
+| D-32 | iOS launches first; Android waits for a Play account | Accepted |
