@@ -13,8 +13,8 @@ export const size = {
   canHero: { width: 118, height: 236 },
   /** Well behind the can in the "added to your collection" moment. */
   canHeroWellHeight: 280,
-  /** Height of a specimen card in the collection grid. */
-  gridCardHeight: 156,
+  /** Height of a specimen card in the collection grid, with room for a two-line flavor. */
+  gridCardHeight: 172,
   /** Grid columns in the collection. */
   gridColumns: 3,
   /** Grid columns once system text is larger than `largeTextScale`. */

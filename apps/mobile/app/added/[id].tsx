@@ -14,6 +14,7 @@ import { Button } from '../../src/ui/Button';
 import { ScreenHeader } from '../../src/ui/ScreenHeader';
 import { LargeStamp } from '../../src/ui/Stamp';
 import { Text } from '../../src/ui/Text';
+import { WholeWordHeading } from '../../src/ui/WholeWordHeading';
 
 const REGION = 'US';
 
@@ -76,9 +77,7 @@ export default function AddedScreen() {
             <Text variant="monoLabel" color="textMuted">
               {brandName}
             </Text>
-            <Text variant="displaySmall" numberOfLines={2}>
-              {drink.flavor}
-            </Text>
+            <WholeWordHeading variant="displaySmall">{drink.flavor}</WholeWordHeading>
           </View>
           <Animated.View
             pointerEvents="none"

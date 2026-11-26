@@ -3,6 +3,7 @@ import { readConfig } from '../../config';
 import { ApiAuthService, devIdTokenSource } from '../auth/ApiAuthService';
 import { memoryTokenStore } from '../auth/TokenStore';
 import { ApiCatalogSource } from '../catalog/ApiCatalogSource';
+import { ResyncRequired } from '../catalog/CatalogSource';
 import { CatalogStore } from '../catalog/CatalogStore';
 import { demoCatalog } from '../seed/demoCatalog';
 import { memoryStorage } from '../storage';
@@ -257,6 +258,97 @@ describe('ApiCatalogSource + CatalogStore', () => {
     await expect(store.syncAll(source)).rejects.toBeInstanceOf(NetworkFailure);
     expect(store.getSnapshot()).toMatchObject({ ready: true, syncFailed: true });
     expect(store.getSnapshot().drinks).toHaveLength(demoCatalog.drinks.length);
+  });
+
+  it.each([
+    ['a different catalog database', 'demo-db'],
+    ['an older save that never recorded one', undefined],
+  ])('starts over when the stored catalog came from %s (D-22 addendum)', async (_label, storedId) => {
+    const real = demoCatalog.drinks.slice(0, 4);
+    const stale = demoCatalog.drinks.slice(20, 26);
+    const { fetch, calls } = fakeFetch({
+      'GET /catalog/sync': (c) =>
+        c.query.get('since')
+          ? { status: 200, body: { ...page([], 'real-9', false), brands: [], catalogId: 'real-db' } }
+          : { status: 200, body: { ...page(real, 'real-9', false), catalogId: 'real-db' } },
+    });
+    const source = new ApiCatalogSource(new ApiClient(BASE, fetch));
+    const saved = { brands: demoCatalog.brands, drinks: stale, variants: [], cursor: 'demo-6', ...(storedId ? { catalogId: storedId } : null) };
+    const storage = memoryStorage({ [`catalog:v1:${source.key}`]: JSON.stringify(saved) });
+    const store = new CatalogStore(storage, source.key);
+    await store.load();
+    await store.syncAll(source);
+    expect(store.getSnapshot().drinks.map((d) => d.id).sort()).toEqual(real.map((d) => d.id).sort());
+    expect(calls.map((c) => c.query.get('since'))).toEqual(['demo-6', null]);
+
+    // Same database next time: only changes, no restart.
+    await store.syncAll(source);
+    expect(calls.map((c) => c.query.get('since'))).toEqual(['demo-6', null, 'real-9']);
+    expect(store.getSnapshot().drinks).toHaveLength(real.length);
+  });
+
+  describe('catalogId edge cases', () => {
+    const real = demoCatalog.drinks.slice(0, 4);
+    const stored = demoCatalog.drinks.slice(20, 26);
+    const savedWith = (catalogId?: string) =>
+      JSON.stringify({ brands: demoCatalog.brands, drinks: stored, variants: [], cursor: 'old-6', ...(catalogId ? { catalogId } : null) });
+
+    async function run(routes: Parameters<typeof fakeFetch>[0], catalogId?: string) {
+      const { fetch, calls } = fakeFetch(routes);
+      const source = new ApiCatalogSource(new ApiClient(BASE, fetch));
+      const store = new CatalogStore(memoryStorage({ [`catalog:v1:${source.key}`]: savedWith(catalogId) }), source.key);
+      await store.load();
+      const result = await store.syncAll(source).then(() => 'ok', (e: unknown) => e);
+      return { store, calls, result };
+    }
+
+    it('keeps the stored catalog when the restart after a mismatch fails offline (D-11)', async () => {
+      const { store, result } = await run({
+        'GET /catalog/sync': (c) => (c.query.get('since') ? { status: 200, body: { ...page([], 'x', false), catalogId: 'new-db' } } : 'network-error'),
+      }, 'old-db');
+      expect(result).toBeInstanceOf(NetworkFailure);
+      expect(store.getSnapshot().drinks).toHaveLength(stored.length);
+      expect(store.getSnapshot().syncFailed).toBe(true);
+    });
+
+    it('takes whatever catalog the fresh first page comes from', async () => {
+      let n = 0;
+      const { result, store } = await run({
+        'GET /catalog/sync': () => ({ status: 200, body: { ...page(real, 'c', false), catalogId: `db-${++n}` } }),
+      }, 'old-db');
+      expect(result).toBe('ok');
+      expect(n).toBe(2);
+      expect(store.getSnapshot().drinks).toHaveLength(real.length);
+    });
+
+    it('gives up, keeping the stored catalog, if the database changes again mid-restart', async () => {
+      let n = 0;
+      const { result, store } = await run({
+        // Every page claims a new database and says more pages follow.
+        'GET /catalog/sync': () => ({ status: 200, body: { ...page(real, `c${n}`, true), catalogId: `db-${++n}` } }),
+      }, 'old-db');
+      expect(result).toBeInstanceOf(ResyncRequired);
+      expect(store.getSnapshot().syncFailed).toBe(true);
+    });
+
+    it('handles 409 resync_required and then records the new catalogId', async () => {
+      const { store, calls } = await run({
+        'GET /catalog/sync': (c) =>
+          c.query.get('since') === 'old-6'
+            ? { status: 409, body: { error: { code: 'resync_required', message: 'rebuilt' } } }
+            : { status: 200, body: { ...page(real, 'r1', false), catalogId: 'same-db' } },
+      }, 'same-db');
+      expect(store.getSnapshot().drinks.map((d) => d.id).sort()).toEqual(real.map((d) => d.id).sort());
+      expect(calls.map((c) => c.query.get('since'))).toEqual(['old-6', null]);
+    });
+
+    it('leaves the store alone when the source sends no catalogId (seed or an older API)', async () => {
+      const { store, calls } = await run({
+        'GET /catalog/sync': () => ({ status: 200, body: { ...page([], 'old-7', false), brands: [] } }),
+      });
+      expect(calls).toHaveLength(1);
+      expect(store.getSnapshot().drinks).toHaveLength(stored.length);
+    });
   });
 
   it('never mixes the seed catalog with an API catalog in storage', () => {

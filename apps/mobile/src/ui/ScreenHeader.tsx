@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { space, stroke, useTheme } from '../theme';
 import { Text } from './Text';
+import { MIN_DISPLAY_SCALE } from './wholeWords';
 
 /** Screen title: condensed uppercase heading on a 2px ink rule, with an optional mono label at right. */
 export function ScreenHeader({ title, aside, small, right }: { title: string; aside?: string; small?: boolean; right?: ReactNode }) {
@@ -23,6 +24,7 @@ export function ScreenHeader({ title, aside, small, right }: { title: string; as
         accessibilityRole="header"
         numberOfLines={1}
         adjustsFontSizeToFit
+        minimumFontScale={MIN_DISPLAY_SCALE}
         style={{ flexShrink: 1 }}
       >
         {title}

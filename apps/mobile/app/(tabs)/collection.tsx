@@ -32,7 +32,7 @@ export default function CollectionScreen() {
   const filter = useFilter();
   const { width: screenWidth } = useWindowDimensions();
   const fontScale = useFontScale();
-  const { columns, cardWidth, cardHeight, can, rowHeight } = gridLayout(screenWidth, fontScale);
+  const { columns, cardWidth, cardHeight, can, flavorHeight, rowHeight } = gridLayout(screenWidth, fontScale);
   const large = fontScale > largeTextScale;
 
   const regionDrinks = useMemo(() => catalog.drinksInRegion(REGION), [catalog]);
@@ -108,6 +108,7 @@ export default function CollectionScreen() {
               width={cardWidth}
               height={cardHeight}
               can={can}
+              flavorHeight={flavorHeight}
               onPress={open}
             />
           )

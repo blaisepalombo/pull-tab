@@ -9,16 +9,19 @@ import type { CatalogSyncResponse, Gtin14 } from '@app/shared';
 import { and, asc, eq, gt, lte, max } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { regionsByDrink, toBrand, toDrink, toVariant } from '../db/mappers';
-import { brands, catalogChanges, drinkRegions, drinks, variants } from '../db/schema';
+import { brands, catalogChanges, catalogMeta, drinkRegions, drinks, variants } from '../db/schema';
 import { decodeCursor, encodeCursor } from '../lib/cursor';
 import { ApiProblem } from '../lib/errors';
 
 const isSeq = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-export async function syncCatalog(db: Db, since: string | undefined, limit: number): Promise<CatalogSyncResponse> {
+/** The API always sends `catalogId`; it's optional in the shared type only for the app's bundled seed. */
+export type ApiCatalogSyncResponse = CatalogSyncResponse & { catalogId: string };
+
+export async function syncCatalog(db: Db, since: string | undefined, limit: number): Promise<ApiCatalogSyncResponse> {
   const fromSeq = since === undefined ? 0 : decodeCursor(since, isSeq);
 
-  const [changes, [latest]] = await db.batch([
+  const [changes, [latest], [meta]] = await db.batch([
     db
       .select()
       .from(catalogChanges)
@@ -26,7 +29,9 @@ export async function syncCatalog(db: Db, since: string | undefined, limit: numb
       .orderBy(asc(catalogChanges.seq))
       .limit(limit + 1),
     db.select({ seq: max(catalogChanges.seq) }).from(catalogChanges),
+    db.select({ catalogId: catalogMeta.catalogId }).from(catalogMeta).limit(1),
   ]);
+  if (!meta) throw new Error('catalog_meta is empty: apply migration 0003_catalog_meta.');
   // A cursor ahead of the log means the database was rebuilt; the app must start over.
   if (fromSeq > (latest?.seq ?? 0)) {
     throw new ApiProblem(409, 'resync_required', 'The catalog was rebuilt. Sync again from the start.');
@@ -35,13 +40,14 @@ export async function syncCatalog(db: Db, since: string | undefined, limit: numb
   const hasMore = changes.length > limit;
   const page = changes.slice(0, limit);
   const toSeq = page.at(-1)?.seq ?? fromSeq;
-  const response: CatalogSyncResponse = {
+  const response: ApiCatalogSyncResponse = {
     brands: [],
     drinks: [],
     variants: [],
     removed: { brandIds: [], drinkIds: [], gtins: [] },
     cursor: encodeCursor(toSeq),
     hasMore,
+    catalogId: meta.catalogId,
   };
   if (page.length === 0) return response;
 

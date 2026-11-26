@@ -2,8 +2,9 @@ import { largeTextScale, text, type TextVariant } from '@app/shared/tokens';
 import { size, space } from '../theme';
 import { effectiveScale } from '../theme/fontScale';
 
-/** The single-line text rows on a specimen card, top to bottom. */
-const CARD_LINES: TextVariant[] = ['catalogNumber', 'brandTag', 'caption'];
+/** The text rows on a specimen card, top to bottom: number, brand, and a flavor of up to two lines. */
+const CARD_LINES: TextVariant[] = ['catalogNumber', 'brandTag', 'caption', 'caption'];
+const FLAVOR_LINES = 2;
 
 export interface GridLayout {
   columns: number;
@@ -11,6 +12,8 @@ export interface GridLayout {
   cardHeight: number;
   /** The can grows with the wider 2-column card, so it still outweighs the text. */
   can: { width: number; height: number };
+  /** Room for two flavor lines at the current text size, so every card lines up. */
+  flavorHeight: number;
   /** Card height plus the gap below it, for FlatList's fixed row layout. */
   rowHeight: number;
 }
@@ -29,7 +32,8 @@ export function gridLayout(screenWidth: number, fontScale: number): GridLayout {
   const can = { width: canWidth, height: canWidth * 2 };
   const extraText = CARD_LINES.reduce((sum, v) => sum + text[v].lineHeight * (effectiveScale(v, fontScale) - 1), 0);
   const cardHeight = size.gridCardHeight + (can.height - size.canGrid.height) + Math.ceil(extraText);
-  return { columns, cardWidth, cardHeight, can, rowHeight: cardHeight + space.xs };
+  const flavorHeight = Math.ceil(FLAVOR_LINES * text.caption.lineHeight * effectiveScale('caption', fontScale));
+  return { columns, cardWidth, cardHeight, can, flavorHeight, rowHeight: cardHeight + space.xs };
 }
 
 /** A 2-column card is about 1.5× wider; the can follows, up to this much. */
