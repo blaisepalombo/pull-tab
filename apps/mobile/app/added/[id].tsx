@@ -3,9 +3,9 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
-import { RARITY_LETTER } from '@app/shared/types';
 import { useCatalog, useCollection } from '../../src/data/services';
 import { CanIllustration } from '../../src/drink/CanIllustration';
+import { drinkTags } from '../../src/drink/tags';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
 import { SetProgress } from '../../src/log/SetProgress';
 import { useLogMoment } from '../../src/log/useLogMoment';
@@ -43,7 +43,7 @@ export default function AddedScreen() {
 
   const brandName = catalog.brand(drink.brandId)?.name ?? '';
   const inSet = setDrinks.filter((d) => entries.has(d.id)).length;
-  const rarity = drink.rarity.charAt(0).toUpperCase() + drink.rarity.slice(1);
+  const tags = drinkTags(drink);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter }}>
@@ -62,14 +62,9 @@ export default function AddedScreen() {
             cardStyle,
           ]}
         >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="catalogNumber" color="textMuted">
-              {formatCatalogNumber(drink.catalogNumber)}
-            </Text>
-            <Text variant="catalogNumber" color="textMuted">
-              {RARITY_LETTER[drink.rarity]}
-            </Text>
-          </View>
+          <Text variant="catalogNumber" color="textMuted">
+            {formatCatalogNumber(drink.catalogNumber)}
+          </Text>
           <View style={{ height: size.canHeroWellHeight, backgroundColor: colors.well, alignItems: 'center', justifyContent: 'center' }}>
             <CanIllustration colors={drink.colors} mark={brandName} {...size.canHero} />
           </View>
@@ -93,7 +88,12 @@ export default function AddedScreen() {
           <Text variant="title" accessibilityRole="header">
             Added to your collection
           </Text>
-          <Text variant="dataSmall" color="textMuted">{`${brandName} set · ${inSet} of ${setDrinks.length} · ${rarity}`}</Text>
+          <Text variant="dataSmall" color="textMuted">{`${brandName} set · ${inSet} of ${setDrinks.length}`}</Text>
+          {tags.length > 0 ? (
+            <Text variant="dataSmall" color="textMuted">
+              {tags.join(', ')}
+            </Text>
+          ) : null}
         </View>
       </View>
       <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>

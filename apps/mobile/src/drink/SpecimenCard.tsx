@@ -1,10 +1,11 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
-import { RARITY_LETTER, type Drink } from '@app/shared/types';
+import type { Drink } from '@app/shared/types';
 import { formatCatalogNumber } from '../format/format';
 import { opacity, radius, size, space, stroke, useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { CanIllustration, MissingCan } from './CanIllustration';
+import { drinkTags } from './tags';
 
 interface Props {
   drink: Drink;
@@ -30,7 +31,7 @@ export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logge
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${number}, ${brandName} ${drink.flavor}, ${drink.rarity}, ${logged ? 'in your collection' : 'not yet found'}`}
+      accessibilityLabel={[number, `${brandName} ${drink.flavor}`, ...drinkTags(drink), logged ? 'in your collection' : 'not yet found'].join(', ')}
       onPress={() => onPress(drink.id)}
       style={({ pressed }) => ({
         width,
@@ -44,14 +45,9 @@ export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logge
         opacity: pressed ? opacity.pressed : 1,
       })}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.xxs }}>
-        <Text variant="catalogNumber" color="textMuted" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {number}
-        </Text>
-        <Text variant="catalogNumber" color="textMuted" numberOfLines={1}>
-          {RARITY_LETTER[drink.rarity]}
-        </Text>
-      </View>
+      <Text variant="catalogNumber" color="textMuted" numberOfLines={1}>
+        {number}
+      </Text>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {logged ? (
           <CanIllustration colors={drink.colors} mark={brandName} {...can} />

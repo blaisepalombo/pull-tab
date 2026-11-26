@@ -39,9 +39,8 @@ export const drinks = sqliteTable(
     line: text('line'),
     flavor: text('flavor').notNull(),
     sugarFree: bool('sugar_free').notNull().default(false),
-    rarity: text('rarity', {
-      enum: ['common', 'uncommon', 'regional', 'limited', 'discontinued'],
-    }).notNull(),
+    /** Only when the product data says "limited edition" or "limited release" (D-33). */
+    limitedEdition: bool('limited_edition').notNull().default(false),
     status: text('status', { enum: ['active', 'discontinued'] }).notNull().default('active'),
     colorPrimary: text('color_primary').notNull(),
     colorSecondary: text('color_secondary').notNull(),
@@ -227,7 +226,7 @@ export const sightings = sqliteTable(
   ],
 );
 
-// ---------------------------------------------------------------- Submissions, badges, feed, rarity
+// ---------------------------------------------------------------- Submissions, badges, feed
 
 export const submissions = sqliteTable(
   'submissions',
@@ -306,20 +305,3 @@ export const userHides = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.hiddenUserId] }), index('user_hides_hidden_idx').on(t.hiddenUserId)],
 );
 
-/** Audit log of rarity passes (D-09). */
-export const rarityReviews = sqliteTable(
-  'rarity_reviews',
-  {
-    id: id(),
-    drinkId: text('drink_id')
-      .notNull()
-      .references(() => drinks.id, { onDelete: 'cascade' }),
-    pass: text('pass', { enum: ['data', 'check1', 'check2', 'manual'] }).notNull(),
-    fromRarity: text('from_rarity'),
-    toRarity: text('to_rarity').notNull(),
-    reasoning: text('reasoning').notNull(),
-    reviewer: text('reviewer').notNull(),
-    createdAt: text('created_at').notNull(),
-  },
-  (t) => [index('rarity_reviews_drink_idx').on(t.drinkId, t.createdAt)],
-);

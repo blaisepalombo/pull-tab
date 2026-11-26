@@ -1,5 +1,4 @@
 /** Numbers for the catalog report, for one scope (all regions or one region). */
-import { RARITIES, type Rarity } from '@app/shared/types';
 import type { Normalized } from './build';
 import { findCaffeineSpread, findNearDuplicates, type DrinkGroup, type NearDuplicate } from './group';
 import { isUsableImage } from './images';
@@ -38,8 +37,8 @@ export interface ScopeStats {
   brandsWithThreePlusDrinks: number;
   singleBarcodeBrands: number;
   topBrands: BrandStat[];
-  rarity: Record<Rarity, number>;
-  rarityNearBoundary: number;
+  /** Drinks carrying each factual tag (D-33). */
+  tags: { discontinued: number; limitedEdition: number };
   problems: {
     nearDuplicates: NearDuplicate[];
     caffeineSpread: Example[];
@@ -82,8 +81,10 @@ export function computeStats(label: string, region: string | null, n: Normalized
   }
   const brandList = [...brandStats.values()].sort((a, b) => b.drinks - a.drinks || b.barcodes - a.barcodes || a.name.localeCompare(b.name));
 
-  const rarity = Object.fromEntries(RARITIES.map((t) => [t, 0])) as Record<Rarity, number>;
-  for (const d of catalog.drinks) rarity[d.rarity.tier]++;
+  const tags = {
+    discontinued: catalog.drinks.filter((d) => d.status === 'discontinued').length,
+    limitedEdition: catalog.drinks.filter((d) => d.limitedEdition).length,
+  };
 
   const hasCaffeine = (g: DrinkGroup) => some(g, (r) => r.caffeineMgPer100Ml !== null);
   const hasUsableImage = (g: DrinkGroup) => isUsableImage(g.image);
@@ -114,8 +115,7 @@ export function computeStats(label: string, region: string | null, n: Normalized
     brandsWithThreePlusDrinks: brandList.filter((b) => b.drinks >= 3).length,
     singleBarcodeBrands: brandList.filter((b) => b.barcodes === 1).length,
     topBrands: brandList.slice(0, 20),
-    rarity,
-    rarityNearBoundary: catalog.drinks.filter((d) => d.rarity.nearBoundary).length,
+    tags,
     problems: {
       nearDuplicates: findNearDuplicates(groups).map((d) => ({ ...d, brandKey: brandName.get(d.brandKey) ?? d.brandKey })),
       caffeineSpread: findCaffeineSpread(groups).map((g) => ({

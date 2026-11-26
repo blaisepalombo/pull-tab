@@ -74,7 +74,7 @@ export function toRegionCodes(countriesTags: string[] = []): string[] {
   return [...new Set(codes)].sort();
 }
 
-/** Countries OFF lists, including ones without an ISO mapping (for rarity's spread signal). */
+/** Countries OFF lists, including ones without an ISO mapping (reported in the catalog stats). */
 export function countryCount(countriesTags: string[] = []): number {
   return new Set(countriesTags.filter((t) => t !== 'en:world')).size;
 }

@@ -13,14 +13,14 @@ npm test -w pipeline
 **Loading (issue #4):**
 - **Ids and numbers:** `catalog-numbers.json` (committed) holds every brand's and drink's id, and every drink's catalog number. Numbers are given out once, in brand, then flavor, order, and new drinks are appended. A drink that leaves the catalog is marked retired, and its number is never reused (D-02).
 - **SQL:** the generated SQL upserts only rows whose pipeline-owned columns changed. Unchanged rows don't touch the D-22 change log, so a re-run is a no-op for `/catalog/sync`.
-- **Columns the pipeline doesn't own:** rarity is set once, at first insert, and each drink's first-pass tier is logged in `rarity_reviews` as an unverified `data` pass (D-09). Images stay null until the quality check (D-10), and credits stay null (D-08).
+- **Factual tags (D-33):** the pipeline owns `status` (discontinued when every barcode is obsolete in OFF) and `limited_edition` (only "limited edition" / "limited release" in the name, or that OFF label), so a change reaches phones through `/catalog/sync`. There are no rarity tiers.
+- **Columns the pipeline doesn't own:** images stay null until the quality check (D-10), and credits stay null (D-08).
 - **Retired drinks:** if users logged a retired drink, it is kept as `discontinued`; otherwise it is deleted.
 - **Can colors:** placeholders, one palette per brand, until color extraction runs.
 
 - **Fetch** (D-28): `en:energy-drinks` from the Open Food Facts v2 search API, split by country (and by Nutri-Score grade where a country tops 1,000 results, OFF's anonymous paging limit). Generic `PullTab-pipeline/0.1` User-Agent. Cached pages are reused; `--refresh` refetches.
 - **Normalize**: barcodes through `normalizeGtin` (ambiguous 8-digit codes go to `ambiguous-gtins.json`), brand cleanup and aliases (`src/normalize/brandAliases.ts`), flavor and sugar-free, can size and pack count, caffeine and sugar per 100 ml.
 - **Group** (D-02): one drink per brand + flavor + sugar-free. Sizes and multipacks are variants.
-- **Rarity** (D-09): first data pass only, always `verified: false`.
 - **Images** (D-07): only OFF front-image URLs with uploader, license and source URL. Nothing is downloaded.
 
 `data/` is gitignored. Tests use the invented fixture in `test/fixtures/`.

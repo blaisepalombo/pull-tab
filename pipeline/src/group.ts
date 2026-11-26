@@ -44,7 +44,7 @@ export function drinkKey(brandKey: string, flavorKey: string, sugarFree: boolean
   return `${brandKey}|${flavorKey || 'original'}|${sugarFree ? 'sf' : 'reg'}`;
 }
 
-/** A drink before rarity: its variants' records plus derived fields. */
+/** A drink before tagging: its variants' records plus derived fields. */
 export interface DrinkGroup {
   key: string;
   brand: BrandRef;

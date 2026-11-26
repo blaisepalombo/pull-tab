@@ -3,7 +3,7 @@
  * docs. Response schemas mirror the `@app/shared` types; handlers build values typed with the
  * shared types, so a mismatch fails the typecheck.
  */
-import { COLLECTION_SORTS, RARITIES, SUPPORTED_REGIONS } from '@app/shared';
+import { COLLECTION_SORTS, SUPPORTED_REGIONS } from '@app/shared';
 import { z } from '@hono/zod-openapi';
 
 const isoDateTime = z.string().openapi({ format: 'date-time', example: '2026-11-23T18:04:00.000Z' });
@@ -44,7 +44,7 @@ export const DrinkSchema = z
     line: z.string().nullable(),
     flavor: z.string(),
     sugarFree: z.boolean(),
-    rarity: z.enum(RARITIES),
+    limitedEdition: z.boolean().openapi({ description: 'Only when the product data says "limited edition" or "limited release" (D-33).' }),
     regions: z.array(z.string()),
     status: z.enum(['active', 'discontinued']),
     colors: z.object({ primary: z.string(), secondary: z.string(), accent: z.string() }),

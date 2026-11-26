@@ -4,7 +4,7 @@
  * when the catalog is loaded into D1.
  */
 import type { Gtin14 } from '@app/shared/gtin';
-import type { DrinkImage, Rarity, RegionCode } from '@app/shared/types';
+import type { DrinkImage, DrinkStatus, RegionCode } from '@app/shared/types';
 
 /** An Open Food Facts image with the provenance D-07 requires. Quality is scored later (D-10). */
 export interface PipelineImage extends Omit<DrinkImage, 'quality' | 'source'> {
@@ -43,7 +43,8 @@ export interface ProductRecord {
   caffeineImplausible: boolean;
   image: PipelineImage | null;
   uniqueScans: number;
-  limitedSignal: boolean;
+  /** The name or OFF labels say "limited edition" / "limited release" outright (D-33). */
+  limitedEdition: boolean;
   obsolete: boolean;
 }
 
@@ -53,14 +54,6 @@ export interface CatalogBrand {
   drinkCount: number;
 }
 
-export interface RarityResult {
-  tier: Rarity;
-  reasons: string[];
-  /** Close to a tier boundary, so the second pass (D-09) must look at it. */
-  nearBoundary: boolean;
-  verified: false;
-}
-
 export interface CatalogDrink {
   key: string;
   brandKey: string;
@@ -68,7 +61,9 @@ export interface CatalogDrink {
   flavor: string;
   sugarFree: boolean;
   regions: RegionCode[];
-  rarity: RarityResult;
+  /** Factual tags only (D-33): discontinued when every barcode is obsolete in OFF. */
+  status: DrinkStatus;
+  limitedEdition: boolean;
   image: PipelineImage | null;
   source: 'openfoodfacts';
 }

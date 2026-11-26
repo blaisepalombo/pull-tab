@@ -3,9 +3,12 @@ import type { Brand, CatalogSyncResponse, Drink, Id, RegionCode, Variant } from 
 import { Emitter, type KeyValueStorage } from '../storage';
 import { ResyncRequired, type CatalogSource } from './CatalogSource';
 
-/** The seed keeps the original key so existing installs keep their snapshot. */
-function storageKey(sourceKey: string): string {
-  return sourceKey === 'seed' ? 'catalog:v1' : `catalog:v1:${sourceKey}`;
+/**
+ * v2: drinks carry factual tags instead of rarity tiers (D-33), so a v1 snapshot is dropped and
+ * the catalog downloads again in the new shape.
+ */
+function storageKey(sourceKey: string, version = 2): string {
+  return sourceKey === 'seed' ? `catalog:v${version}` : `catalog:v${version}:${sourceKey}`;
 }
 
 interface Persisted {
@@ -84,6 +87,7 @@ export class CatalogStore extends Emitter {
   private view = new CatalogView(new Map(), new Map(), new Map(), false);
 
   private readonly storageKey: string;
+  private readonly legacyKey: string;
   /** True when the last sync stopped early (offline or server down). */
   private failed = false;
 
@@ -93,12 +97,15 @@ export class CatalogStore extends Emitter {
   ) {
     super();
     this.storageKey = storageKey(sourceKey);
+    this.legacyKey = storageKey(sourceKey, 1);
   }
 
   getSnapshot = (): CatalogView => this.view;
 
   /** Restores the saved snapshot. A corrupt snapshot is dropped and synced again from scratch. */
   async load(): Promise<void> {
+    // The old-shape snapshot is never read again; free the space.
+    await this.storage.remove(this.legacyKey).catch(() => undefined);
     const raw = await this.storage.get(this.storageKey);
     if (!raw) return;
     try {

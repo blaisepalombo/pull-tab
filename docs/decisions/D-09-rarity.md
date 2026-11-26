@@ -1,5 +1,7 @@
 # D-09: Rarity is assigned from data, cross-checked, and then informed by users
-**Status:** Accepted, 2026-11-23 (updated: the owner delegated rarity, no hand approval of each drink)
+**Status:** Superseded by D-33 (2026-11-26): no guessed tiers; only factual tags. Kept for history.
+
+~~Accepted, 2026-11-23 (updated: the owner delegated rarity, no hand approval of each drink)~~
 
 **Decision:** Tiers are common, uncommon, regional, limited and discontinued.
 

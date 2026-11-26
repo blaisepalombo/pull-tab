@@ -51,7 +51,6 @@ const TABLES_IN_DELETE_ORDER = [
   'collection',
   'refresh_tokens',
   'auth_identities',
-  'rarity_reviews',
   'variants',
   'drink_regions',
   'drinks',
