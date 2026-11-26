@@ -15,6 +15,13 @@
       "when": 1795477966647,
       "tag": "0001_catalog_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795663745525,
+      "tag": "0002_variant_size_nullable",
+      "breakpoints": true
     }
   ]
 }

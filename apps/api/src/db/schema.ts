@@ -95,7 +95,8 @@ export const variants = sqliteTable(
     drinkId: text('drink_id')
       .notNull()
       .references(() => drinks.id, { onDelete: 'cascade' }),
-    sizeMl: integer('size_ml').notNull(),
+    // Null when the size isn't known: never guessed (D-30).
+    sizeMl: integer('size_ml'),
     packCount: integer('pack_count').notNull().default(1),
     country: text('country'),
     caffeineMg: real('caffeine_mg'),

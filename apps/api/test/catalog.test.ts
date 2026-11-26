@@ -87,6 +87,24 @@ describe('GET /catalog/sync', () => {
     expect(ids(pages, (p) => p.removed.gtins)).toEqual([]);
   });
 
+  it('sends an unknown size as null, never a guess (D-30)', async () => {
+    const { cursor } = await syncAll(undefined, 1000);
+    const drink = demoDrinks[0];
+    const gtin = '00200000000999';
+    await env.DB.prepare(
+      `INSERT INTO variants (gtin, drink_id, size_ml, pack_count, updated_at) VALUES (?, ?, NULL, 1, '2026-11-25T00:00:00.000Z')`,
+    )
+      .bind(gtin, drink.id)
+      .run();
+    const { pages } = await syncAll(cursor, 1000);
+    const synced = pages.flatMap((p) => p.variants).find((v) => v.gtin === gtin);
+    expect(synced).toMatchObject({ gtin, sizeMl: null, caffeineMg: null, sugarG: null });
+
+    const res = await call('GET', `/drinks/${drink.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.variants.find((v: { gtin: string }) => v.gtin === gtin)).toMatchObject({ sizeMl: null });
+  });
+
   it('rejects a malformed cursor and an over-large limit', async () => {
     expectError(await call('GET', '/catalog/sync?since=garbage'), 400, 'validation_failed');
     expectError(await call('GET', `/catalog/sync?since=${encodeCursor('12')}`), 400, 'validation_failed');
