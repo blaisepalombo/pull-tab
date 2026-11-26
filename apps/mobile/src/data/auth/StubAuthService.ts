@@ -25,6 +25,9 @@ export class StubAuthService extends Emitter implements AuthService {
     return this.available;
   }
 
+  /** The stub never expires. */
+  getEndedReason = (): null => null;
+
   async restore(): Promise<void> {
     const raw = await this.store.get();
     if (!raw) return;

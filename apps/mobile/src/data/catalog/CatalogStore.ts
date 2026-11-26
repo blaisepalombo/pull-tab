@@ -1,9 +1,12 @@
 import { gtinCandidates, type BarcodeFormat, type Gtin14 } from '@app/shared/gtin';
 import type { Brand, CatalogSyncResponse, Drink, Id, RegionCode, Variant } from '@app/shared/types';
 import { Emitter, type KeyValueStorage } from '../storage';
-import type { CatalogSource } from './CatalogSource';
+import { ResyncRequired, type CatalogSource } from './CatalogSource';
 
-const STORAGE_KEY = 'catalog:v1';
+/** The seed keeps the original key so existing installs keep their snapshot. */
+function storageKey(sourceKey: string): string {
+  return sourceKey === 'seed' ? 'catalog:v1' : `catalog:v1:${sourceKey}`;
+}
 
 interface Persisted {
   brands: Brand[];
@@ -25,6 +28,8 @@ export class CatalogView {
     drinks: ReadonlyMap<Id, Drink>,
     variants: ReadonlyMap<Gtin14, Variant>,
     readonly ready: boolean,
+    /** The last sync didn't finish; what's shown is the stored catalog (D-11). */
+    readonly syncFailed = false,
   ) {
     this.brandsById = brands;
     this.drinksById = drinks;
@@ -75,15 +80,23 @@ export class CatalogStore extends Emitter {
   private cursor: string | null = null;
   private view = new CatalogView(new Map(), new Map(), new Map(), false);
 
-  constructor(private readonly storage: KeyValueStorage) {
+  private readonly storageKey: string;
+  /** True when the last sync stopped early (offline or server down). */
+  private failed = false;
+
+  constructor(
+    private readonly storage: KeyValueStorage,
+    sourceKey = 'seed',
+  ) {
     super();
+    this.storageKey = storageKey(sourceKey);
   }
 
   getSnapshot = (): CatalogView => this.view;
 
   /** Restores the saved snapshot. A corrupt snapshot is dropped and synced again from scratch. */
   async load(): Promise<void> {
-    const raw = await this.storage.get(STORAGE_KEY);
+    const raw = await this.storage.get(this.storageKey);
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as Partial<Persisted> | null;
@@ -97,8 +110,10 @@ export class CatalogStore extends Emitter {
       this.drinks = drinks;
       this.variants = variants;
       this.cursor = typeof saved.cursor === 'string' ? saved.cursor : null;
+      // A stored catalog is usable before any sync (D-11).
+      if (drinks.size > 0) this.publish(true);
     } catch {
-      await this.storage.remove(STORAGE_KEY);
+      await this.storage.remove(this.storageKey);
     }
   }
 
@@ -106,19 +121,49 @@ export class CatalogStore extends Emitter {
    * Pulls every waiting change, page by page, then saves. If a page fails (offline),
    * the pages already applied are kept and the stored catalog stays usable (D-11).
    */
-  async syncAll(source: CatalogSource): Promise<void> {
+  private syncing: Promise<void> | null = null;
+
+  /** Single-flight: overlapping callers share one sync, since they share the cursor and maps. */
+  syncAll(source: CatalogSource): Promise<void> {
+    this.syncing ??= this.runSync(source).finally(() => {
+      this.syncing = null;
+    });
+    return this.syncing;
+  }
+
+  private async runSync(source: CatalogSource): Promise<void> {
+    let ok = false;
     try {
+      let restarted = false;
       let more = true;
       while (more) {
-        const page = await source.sync(this.cursor);
+        let page: CatalogSyncResponse;
+        try {
+          page = await source.sync(this.cursor);
+        } catch (e) {
+          // The server rebuilt its catalog: drop ours and page through it again, once.
+          if (!(e instanceof ResyncRequired) || restarted) throw e;
+          restarted = true;
+          this.reset();
+          continue;
+        }
         this.apply(page);
         this.cursor = page.cursor;
         more = page.hasMore;
       }
+      ok = true;
     } finally {
+      this.failed = !ok;
       await this.save();
       this.publish(true);
     }
+  }
+
+  private reset(): void {
+    this.brands = new Map();
+    this.drinks = new Map();
+    this.variants = new Map();
+    this.cursor = null;
   }
 
   private apply(page: CatalogSyncResponse): void {
@@ -140,11 +185,11 @@ export class CatalogStore extends Emitter {
       variants: [...this.variants.values()],
       cursor: this.cursor,
     };
-    await this.storage.set(STORAGE_KEY, JSON.stringify(data));
+    await this.storage.set(this.storageKey, JSON.stringify(data));
   }
 
   private publish(ready: boolean): void {
-    this.view = new CatalogView(new Map(this.brands), new Map(this.drinks), new Map(this.variants), ready);
+    this.view = new CatalogView(new Map(this.brands), new Map(this.drinks), new Map(this.variants), ready, this.failed);
     this.emit();
   }
 }

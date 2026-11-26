@@ -1,5 +1,5 @@
 import { contrastRatio, paper } from '@app/shared/tokens';
-import type { Drink } from '@app/shared/types';
+import type { Drink, Variant } from '@app/shared/types';
 import { demoCatalog } from '../data/seed/demoCatalog';
 import { canPalette } from './canColors';
 import { creditLine } from './credit';
@@ -36,10 +36,24 @@ describe('drinkFacts', () => {
     expect(facts).toEqual({
       caffeine: '160 mg',
       sugar: '0 g',
-      sizes: '355 ml · 473 ml · 4-pack',
+      sizes: '12 · 16 fl oz · 4-pack',
       barcodes: '3 on file',
       rarity: 'Common · C',
     });
+  });
+
+  it('shows ml outside the US (D-31)', () => {
+    const d = drink(88);
+    expect(drinkFacts(d, variantsOf(d), 'GB').sizes).toBe('355 · 473 ml · 4-pack');
+  });
+
+  it('labels a variant with no size instead of guessing (D-30)', () => {
+    const d = drink(412);
+    // The shared type becomes `number | null` with the catalog import; build that shape here.
+    const sizeless = variantsOf(d).map((v) => ({ ...v, sizeMl: null }) as unknown as Variant);
+    expect(drinkFacts(d, sizeless).sizes).toBe('Size not listed');
+    const mixed = [variantsOf(d)[0]!, { ...variantsOf(d)[1]!, sizeMl: null } as unknown as Variant];
+    expect(drinkFacts(d, mixed).sizes).toBe('12 fl oz · size not listed');
   });
 
   it('says when nutrition data is missing', () => {

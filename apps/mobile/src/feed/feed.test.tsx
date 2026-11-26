@@ -16,7 +16,7 @@ describe('photoAspect', () => {
 
 describe('demoFeed', () => {
   it('has entries with and without photos, and never a location', () => {
-    const feed = demoFeed(new Date('2026-11-25T12:00:00Z'));
+    const feed = demoFeed(new Date('2026-11-25T12:00:00Z'), demoCatalog.drinks);
     expect(feed.some((e) => e.photo)).toBe(true);
     expect(feed.some((e) => !e.photo)).toBe(true);
     for (const e of feed) expect(JSON.stringify(e)).not.toMatch(/"(geohash5?|lat|lng|latitude|longitude|location)"\s*:/i);
@@ -26,7 +26,7 @@ describe('demoFeed', () => {
 describe('FeedEntryRow', () => {
   const drink = demoCatalog.drinks.find((d) => d.id === demoDrinkId(412))!;
   const brand = demoCatalog.brands.find((b) => b.id === drink.brandId);
-  const base = demoFeed(new Date('2026-11-25T12:00:00Z')).find((e) => e.drinkId === drink.id)!;
+  const base = demoFeed(new Date('2026-11-25T12:00:00Z'), demoCatalog.drinks).find((e) => e.drinkId === drink.id)!;
 
   it.each([
     ['with a photo', base],

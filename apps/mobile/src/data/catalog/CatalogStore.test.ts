@@ -48,6 +48,7 @@ describe('CatalogStore', () => {
     await store.syncAll(new SeedCatalogSource());
     const victim = demoCatalog.drinks[0]!;
     const removal: CatalogSource = {
+      key: 'seed',
       sync: async (): Promise<CatalogSyncResponse> => ({
         brands: [], drinks: [], variants: [], removed: { ...empty, drinkIds: [victim.id] }, cursor: 'x', hasMore: false,
       }),
@@ -74,9 +75,17 @@ describe('CatalogStore', () => {
     expect(store.getSnapshot().drinks).toHaveLength(demoCatalog.drinks.length);
   });
 
+  it('shares one sync between overlapping callers', async () => {
+    const source = new SeedCatalogSource(5);
+    const spy = jest.spyOn(source, 'sync');
+    const store = new CatalogStore(memoryStorage());
+    await Promise.all([store.syncAll(source), store.syncAll(source), store.syncAll(source)]);
+    expect(spy.mock.calls.length).toBe(Math.ceil(demoCatalog.drinks.length / 5));
+  });
+
   it('stays usable when a sync page fails (offline)', async () => {
     const store = new CatalogStore(memoryStorage());
-    const failing: CatalogSource = { sync: async () => Promise.reject(new Error('offline')) };
+    const failing: CatalogSource = { key: 'seed', sync: async () => Promise.reject(new Error('offline')) };
     await expect(store.syncAll(failing)).rejects.toThrow('offline');
     expect(store.getSnapshot().ready).toBe(true);
   });

@@ -9,6 +9,14 @@ npm run seed:local -w @app/api                       # applies migrations to the
 npm run dev -w @app/api                              # wrangler dev, http://localhost:8787
 ```
 - API docs: `/docs` (Swagger UI) and `/openapi.json`.
+
+### For the app on a phone (local dev only)
+```sh
+npm run seed:local -w @app/api       # once, or to reset the demo data
+npm run dev:phone:setup -w @app/api  # dev sign-in key + token, and apps/mobile/.env.local with this computer's Wi-Fi address
+npm run dev:phone -w @app/api        # wrangler dev on 0.0.0.0:8787 using src/dev.ts
+```
+`src/dev.ts` is a **local-only entry**: until the Google/Apple OAuth clients exist (#10), it verifies ID tokens against a dev key pair (in the gitignored `.dev-keys.json` / `.dev.vars`) instead of the providers' published keys, and it allows CORS for Expo web. `wrangler.jsonc` still deploys `src/index.ts`, which has no such path (D-24). Rerun `dev:phone:setup` when the dev token expires (30 days) or your Wi-Fi address changes. On Windows, allow Node/workerd through the firewall for private networks when asked.
 - Sign-in stays off until `GOOGLE_CLIENT_IDS` / `APPLE_AUDIENCES` are set in `wrangler.jsonc` (an empty list rejects every token).
 - `npm test -w @app/api` runs Vitest inside the Workers runtime against a local D1 with all migrations applied. No network access is needed: tests sign their own ID tokens with local keys (D-24).
 

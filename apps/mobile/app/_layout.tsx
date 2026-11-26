@@ -20,9 +20,9 @@ export default function RootLayout() {
     let cancelled = false;
     let stop: (() => void) | undefined;
     startServices(services)
-      .then((unsubscribe) => {
-        if (cancelled) unsubscribe();
-        else stop = unsubscribe;
+      .then((started) => {
+        if (cancelled) started.stop();
+        else stop = started.stop;
       })
       // A failed start still opens the app; the stores fall back to empty.
       .catch(() => undefined)

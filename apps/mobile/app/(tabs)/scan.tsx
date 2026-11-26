@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { Screen } from '../../src/ui/Screen';
+import { StatusLine } from '../../src/ui/StatusLine';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
@@ -15,6 +16,7 @@ export default function ScanScreen() {
     <Screen>
       <View style={{ flex: 1, gap: space.md }}>
         <TabHeader title="Scan" />
+        <StatusLine />
         <Text variant="body">Scan a can's barcode to log it.</Text>
         <Text variant="bodySmall" color="textMuted">
           The camera isn't in this build yet. Until it is, search for the drink instead.

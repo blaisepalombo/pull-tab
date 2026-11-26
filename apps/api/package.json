@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "dev:phone:setup": "tsx scripts/devPhone.ts",
+    "dev:phone": "wrangler dev src/dev.ts --ip 0.0.0.0 --port 8787 --var GOOGLE_CLIENT_IDS:pull-tab-dev-phone --var APPLE_AUDIENCES:pull-tab-dev-phone",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "db:generate": "drizzle-kit generate",
