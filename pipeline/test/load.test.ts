@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { normalizeAll, toCatalog } from '../src/build';
-import { assignNumbers, emptyNumberFile, serializeNumberFile } from '../src/load/catalogNumbers';
+import { assignNumbers, emptyNumberFile, parseNumberFile, serializeNumberFile } from '../src/load/catalogNumbers';
 import { placeholderColors } from '../src/load/colors';
-import { brandSlugs, catalogSql, nameUuid, sqlValue, variantCountry } from '../src/load/sql';
+import { catalogSql, nameUuid, sqlValue, variantCountry } from '../src/load/sql';
 import type { CatalogDrink } from '../src/types';
 
 const MIGRATIONS = join(__dirname, '..', '..', 'apps', 'api', 'migrations');
@@ -63,6 +63,28 @@ describe('assignNumbers', () => {
     expect(third.drinks['voltfern|drift-mango|reg']).toEqual({ id: first.drinks['voltfern|drift-mango|reg']!.id, catalogNumber: 4 });
   });
 
+  it('gives each brand a slug once; a later brand with the same name gets a new one', () => {
+    counter = 0;
+    const first = assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId);
+    expect(first.brands['halden']?.slug).toBe('halden');
+    const clash = [{ key: 'haldan', name: 'Halden', drinkCount: 1 }, ...catalog.brands];
+    const second = assignNumbers(first, clash, catalog.drinks, testId);
+    expect(second.brands['halden']?.slug).toBe('halden');
+    expect(second.brands['haldan']?.slug).toBe('halden-2');
+  });
+
+  it('refuses a malformed numbers file instead of starting over', () => {
+    counter = 0;
+    const good = serializeNumberFile(assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId));
+    expect(parseNumberFile(good).next).toBe(6);
+    expect(() => parseNumberFile(`<<<<<<< HEAD\n${good}`)).toThrow();
+    const dupe = JSON.parse(good) as { drinks: Record<string, { catalogNumber: number }> };
+    Object.values(dupe.drinks)[1]!.catalogNumber = 1;
+    expect(() => parseNumberFile(JSON.stringify(dupe))).toThrow(/unique/);
+    expect(() => parseNumberFile(JSON.stringify({ ...JSON.parse(good), next: 2 }))).toThrow(/next/);
+    expect(() => parseNumberFile(JSON.stringify({ ...JSON.parse(good), version: 2 }))).toThrow(/version/);
+  });
+
   it('serializes with sorted keys', () => {
     counter = 0;
     const text = serializeNumberFile(assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId));
@@ -75,6 +97,17 @@ describe('assignNumbers', () => {
 describe('catalogSql against the API migrations', () => {
   counter = 0;
   const numbers = assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId);
+
+  it('loads a new brand that shares an existing brand name without a slug clash', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    const brand = { key: 'haldan', name: 'Halden', drinkCount: 1 };
+    const drink = { ...catalog.drinks[0]!, key: 'haldan|other|reg', brandKey: 'haldan', flavor: 'Other' };
+    const next = { ...catalog, brands: [brand, ...catalog.brands], drinks: [...catalog.drinks, drink] };
+    run(db, catalogSql(next, assignNumbers(numbers, next.brands, next.drinks, testId), opts));
+    const slugs = db.prepare('SELECT slug FROM brands ORDER BY slug').all().map((r) => (r as { slug: string }).slug);
+    expect(slugs).toEqual(['brightwake', 'halden', 'halden-2', 'voltfern']);
+  });
 
   it('loads brands, drinks, regions, variants and one unverified rarity review per drink', () => {
     const db = freshDb();
@@ -148,6 +181,8 @@ describe('catalogSql against the API migrations', () => {
     const nextNumbers = assignNumbers(numbers, next.brands, next.drinks);
     run(db, catalogSql(next, nextNumbers, opts));
     expect(db.prepare('SELECT status FROM drinks WHERE id = ?').get(halden)).toEqual({ status: 'discontinued' });
+    // A kept drink keeps its barcodes, so an old can still scans.
+    expect(count(db, `SELECT count(*) AS n FROM variants WHERE drink_id = '${halden}'`)).toBe(3);
     expect(count(db, `SELECT count(*) AS n FROM drinks WHERE id = '${numbers.drinks['brightwake|frost-limited|sf']!.id}'`)).toBe(0);
     expect(count(db, "SELECT count(*) AS n FROM brands WHERE slug = 'brightwake'")).toBe(0);
     expect(count(db, 'SELECT count(*) AS n FROM catalog_changes WHERE deleted = 1')).toBeGreaterThan(0);
@@ -166,14 +201,6 @@ describe('sql helpers', () => {
     expect(nameUuid('a')).toBe(nameUuid('a'));
     expect(nameUuid('a')).not.toBe(nameUuid('b'));
     expect(nameUuid('a')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  });
-
-  it('makes brand slugs unique', () => {
-    const slugs = brandSlugs([
-      { key: 'gorillamind', name: 'Gorilla Mind', drinkCount: 1 },
-      { key: 'gorillamind2', name: 'Gorilla Mind', drinkCount: 1 },
-    ]);
-    expect([...slugs.values()]).toEqual(['gorilla-mind', 'gorilla-mind-2']);
   });
 
   it('picks the region as the variant country when it is sold there', () => {

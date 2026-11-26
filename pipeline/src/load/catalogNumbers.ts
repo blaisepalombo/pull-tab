@@ -4,6 +4,7 @@
  * A drink that leaves the catalog keeps its entry, marked retired: its number is never reused.
  */
 import { randomUUID } from 'node:crypto';
+import { slugify } from '../normalize/text';
 import type { CatalogBrand, CatalogDrink } from '../types';
 
 export interface DrinkNumber {
@@ -17,7 +18,8 @@ export interface NumberFile {
   version: 1;
   /** Next catalog number to hand out. Only ever grows. */
   next: number;
-  brands: Record<string, { id: string }>;
+  /** A brand's slug is assigned once with its id, so a new brand with the same name can't take it. */
+  brands: Record<string, { id: string; slug: string }>;
   drinks: Record<string, DrinkNumber>;
 }
 
@@ -46,8 +48,14 @@ export function assignNumbers(
   };
   const brandName = new Map(brands.map((b) => [b.key, b.name]));
 
-  for (const b of [...brands].sort((x, y) => byName(x.name, y.name))) {
-    out.brands[b.key] ??= { id: newId() };
+  const taken = new Set(Object.values(out.brands).map((b) => b.slug));
+  for (const b of [...brands].sort((x, y) => byName(x.name, y.name) || x.key.localeCompare(y.key))) {
+    if (out.brands[b.key]) continue;
+    const base = slugify(b.name) || b.key;
+    let slug = base;
+    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+    taken.add(slug);
+    out.brands[b.key] = { id: newId(), slug };
   }
 
   const fresh = drinks
@@ -67,6 +75,28 @@ export function assignNumbers(
     else entry.retired = true;
   }
   return out;
+}
+
+/**
+ * Parses and checks a committed numbers file. Throws on anything malformed (a merge
+ * conflict, a duplicate number) rather than starting over, which would renumber every drink.
+ */
+export function parseNumberFile(text: string): NumberFile {
+  const file = JSON.parse(text) as NumberFile;
+  if (file.version !== 1) throw new Error(`catalog-numbers.json: unknown version ${String(file.version)}`);
+  const drinks = Object.values(file.drinks ?? {});
+  const brands = Object.values(file.brands ?? {});
+  const numbers = drinks.map((d) => d.catalogNumber);
+  const unique = (values: unknown[]) => new Set(values).size === values.length;
+  if (!numbers.every((n) => Number.isSafeInteger(n) && n > 0) || !unique(numbers)) {
+    throw new Error('catalog-numbers.json: catalog numbers must be unique positive integers');
+  }
+  if (!unique(drinks.map((d) => d.id)) || !unique(brands.map((b) => b.id)) || !unique(brands.map((b) => b.slug))) {
+    throw new Error('catalog-numbers.json: duplicate id or slug');
+  }
+  if (!brands.every((b) => typeof b.slug === 'string' && b.slug.length > 0)) throw new Error('catalog-numbers.json: brand without a slug');
+  if (!(file.next > Math.max(0, ...numbers))) throw new Error('catalog-numbers.json: next must be above every catalog number');
+  return file;
 }
 
 /** Keys sorted so the committed file diffs cleanly. */

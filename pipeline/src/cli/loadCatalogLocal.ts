@@ -14,23 +14,29 @@
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assignNumbers, emptyNumberFile, serializeNumberFile, type NumberFile } from '../load/catalogNumbers';
+import { assignNumbers, emptyNumberFile, parseNumberFile, serializeNumberFile, type NumberFile } from '../load/catalogNumbers';
 import { catalogSql } from '../load/sql';
 import { OUT_DIR, PIPELINE_DIR } from '../paths';
 import type { Catalog } from '../types';
 
-// Every Pull Tab resource starts with pull-tab- (CLAUDE.md: never touch bagspec-*).
+// Fixed to the API's own database (CLAUDE.md: never touch bagspec-*); every wrangler call below is forced to --local.
 const DATABASE = 'pull-tab-db';
 const API_DIR = join(PIPELINE_DIR, '..', 'apps', 'api');
 const NUMBERS_PATH = join(PIPELINE_DIR, 'catalog-numbers.json');
 const SQL_PATH = join(OUT_DIR, 'catalog-load.sql');
 
-if (!DATABASE.startsWith('pull-tab-')) throw new Error(`Refusing to touch ${DATABASE}`);
+/** The committed numbers file, or an empty one only when it doesn't exist yet. Anything malformed stops the load. */
+async function readNumberFile(): Promise<NumberFile> {
+  try {
+    return parseNumberFile(await readFile(NUMBERS_PATH, 'utf8'));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return emptyNumberFile();
+    throw err;
+  }
+}
 
 const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf8')) as Catalog & { meta: { region: string } };
-const existing = await readFile(NUMBERS_PATH, 'utf8')
-  .then((text) => JSON.parse(text) as NumberFile)
-  .catch(() => emptyNumberFile());
+const existing = await readNumberFile();
 const numbers = assignNumbers(existing, catalog.brands, catalog.drinks);
 await writeFile(NUMBERS_PATH, serializeNumberFile(numbers));
 

@@ -12,7 +12,6 @@
  */
 import { createHash } from 'node:crypto';
 import type { CatalogBrand, CatalogDrink, CatalogVariant } from '../types';
-import { slugify } from '../normalize/text';
 import type { NumberFile } from './catalogNumbers';
 import { placeholderColors } from './colors';
 
@@ -69,20 +68,6 @@ export interface Catalog {
   variants: CatalogVariant[];
 }
 
-/** One unique slug per brand, stable for a given set of brand names. */
-export function brandSlugs(brands: CatalogBrand[]): Map<string, string> {
-  const taken = new Set<string>();
-  const out = new Map<string, string>();
-  for (const b of [...brands].sort((x, y) => x.key.localeCompare(y.key))) {
-    const base = slugify(b.name) || b.key;
-    let slug = base;
-    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
-    taken.add(slug);
-    out.set(b.key, slug);
-  }
-  return out;
-}
-
 /** The variant's country: the region set when it is sold there (D-05), else its first country. */
 export function variantCountry(v: CatalogVariant, region: string): string | null {
   return v.countries.includes(region) ? region : (v.countries[0] ?? null);
@@ -118,7 +103,6 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
     .map((d) => d.id);
   const brandIds = catalog.brands.map((b) => brandId(b.key));
   const allBrandIds = Object.values(numbers.brands).map((b) => b.id);
-  const slugs = brandSlugs(catalog.brands);
   const statements: string[] = [];
 
   if (opts.replaceOtherCatalog) {
@@ -136,8 +120,9 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
       'brands',
       ['id', 'name', 'slug', 'country', 'updated_at'],
       'id',
-      ['name', 'slug', 'country'],
-      catalog.brands.map((b) => [brandId(b.key), b.name, slugs.get(b.key)!, null, now]),
+      // The slug is fixed when the brand is first numbered (catalog-numbers.json), so it isn't updated.
+      ['name', 'country'],
+      catalog.brands.map((b) => [brandId(b.key), b.name, numbers.brands[b.key]!.slug, null, now]),
       now,
     ),
   );
@@ -196,7 +181,8 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
     ),
   );
   statements.push(
-    `DELETE FROM variants WHERE drink_id IN ${list(allNumberedIds)} AND gtin NOT IN ${list(catalog.variants.map((v) => v.gtin))};`,
+    // Only active drinks: a retired drink kept for its collectors keeps its barcodes, so old cans still scan.
+    `DELETE FROM variants WHERE drink_id IN ${list(drinkIds)} AND gtin NOT IN ${list(catalog.variants.map((v) => v.gtin))};`,
   );
 
   // Drinks that left the catalog: keep (as discontinued) any that users logged, delete the rest (D-22).

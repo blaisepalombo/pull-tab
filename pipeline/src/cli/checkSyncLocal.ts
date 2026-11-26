@@ -6,7 +6,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { OUT_DIR } from '../paths';
+import { parseNumberFile } from '../load/catalogNumbers';
+import { OUT_DIR, PIPELINE_DIR } from '../paths';
 import type { Catalog } from '../types';
 
 const base = process.argv[2] ?? 'http://localhost:8787';
@@ -47,12 +48,18 @@ do {
 } while (pages < 10_000);
 
 const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf8')) as Catalog;
-const expected = { brands: catalog.brands.length, drinks: catalog.drinks.length, variants: catalog.variants.length };
-const got = { brands: brands.size, drinks: drinks.size, variants: variants.size };
-console.log(`Synced ${pages} pages: ${got.drinks} drinks, ${got.brands} brands, ${got.variants} variants.`);
-const missingGtins = catalog.variants.filter((v) => !variants.has(v.gtin)).length;
-if (got.brands !== expected.brands || got.drinks !== expected.drinks || got.variants !== expected.variants || missingGtins > 0) {
-  console.error(`Expected ${JSON.stringify(expected)}; ${missingGtins} catalog barcodes missing from sync.`);
+const numbers = parseNumberFile(await readFile(join(PIPELINE_DIR, 'catalog-numbers.json'), 'utf8'));
+console.log(`Synced ${pages} pages: ${drinks.size} drinks, ${brands.size} brands, ${variants.size} variants.`);
+
+// Every catalog entry must arrive. Extras are allowed: retired drinks kept for their collectors still sync.
+const missing = {
+  brands: catalog.brands.filter((b) => !brands.has(numbers.brands[b.key]?.id ?? '')).length,
+  drinks: catalog.drinks.filter((d) => !drinks.has(numbers.drinks[d.key]?.id ?? '')).length,
+  variants: catalog.variants.filter((v) => !variants.has(v.gtin)).length,
+};
+if (missing.brands + missing.drinks + missing.variants > 0) {
+  console.error(`Missing from sync: ${JSON.stringify(missing)}`);
   process.exit(1);
 }
-console.log('OK: /catalog/sync returns the whole catalog.');
+const extra = drinks.size - catalog.drinks.length;
+console.log(`OK: /catalog/sync returns all ${catalog.drinks.length} catalog drinks${extra > 0 ? ` (plus ${extra} retired drinks kept for collectors)` : ''}.`);
