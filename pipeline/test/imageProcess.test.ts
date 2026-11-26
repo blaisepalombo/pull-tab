@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { CARD_TEMPLATE } from '../src/images/framing';
-import type { Gray } from '../src/images/mask';
+import { components, type Gray } from '../src/images/mask';
+import { outline } from '../src/images/outline';
 import { processPhoto } from '../src/images/process';
 import { MODEL_SIZE } from '../src/images/segment';
 
@@ -56,6 +57,31 @@ describe('processPhoto', () => {
 
     expect((await pixel(webp!, 20, 20))[3]).toBe(0); // canvas corner: transparent
     expect((await pixel(webp!, 300, canTop - 20))[3]).toBe(0); // above the can: transparent
+  });
+
+  it('straightens a slightly leaning can', async () => {
+    // A 200 × 600 red can leaning so its bottom is 48 px right of its top (lean 0.08, ~4.6°).
+    const lean = 0.08;
+    const raw = Buffer.alloc(600 * 900 * 3, 128);
+    const inCan = (x: number, y: number) => y >= 150 && y < 750 && x >= 200 + lean * (y - 150) && x < 400 + lean * (y - 150);
+    for (let y = 0; y < 900; y++) for (let x = 0; x < 600; x++) if (inCan(x, y)) raw.set([208, 32, 32], (y * 600 + x) * 3);
+    const leaning = await sharp(raw, { raw: { width: 600, height: 900, channels: 3 } }).png().toBuffer();
+    const segment = async (): Promise<Gray> => {
+      const data = new Uint8Array(MODEL_SIZE * MODEL_SIZE);
+      for (let y = 0; y < MODEL_SIZE; y++) {
+        for (let x = 0; x < MODEL_SIZE; x++) if (inCan((x * 600) / MODEL_SIZE, (y * 900) / MODEL_SIZE)) data[y * MODEL_SIZE + x] = 255;
+      }
+      return { width: MODEL_SIZE, height: MODEL_SIZE, data };
+    };
+    const { gate, webp } = await processPhoto(leaning, segment);
+    expect(gate.metrics!.tilt).toBeGreaterThan(0.05);
+    expect(gate.reasons).not.toContain('not_upright');
+
+    const { data, info } = await sharp(webp!).extractChannel(3).raw().toBuffer({ resolveWithObject: true });
+    const alpha: Gray = { width: info.width, height: info.height, data: new Uint8Array(data) };
+    const main = components(alpha)[0]!;
+    expect(outline(alpha, main.box).tilt).toBeLessThan(0.02);
+    expect(main.box.h).toBeGreaterThanOrEqual(CARD_TEMPLATE.canHeight - 2);
   });
 
   it('reports no card when the mask is empty', async () => {

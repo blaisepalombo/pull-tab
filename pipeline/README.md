@@ -31,9 +31,11 @@ Import `@app/shared` through its subpaths (`@app/shared/gtin`, `@app/shared/type
 ```
 npm run images:fetch -w pipeline     # OFF front photos → data/images/original (1 request/s, cached)
 npm run images:process -w pipeline   # background removal + gate + framing → data/images/processed, review.html, data/out/images-us.json
-npm run images:upload -w pipeline    # dry run; add -- --reviewed only after the owner approves review.html
+npm run images:approve -w pipeline   # after the owner reviews review.html: records this manifest's SHA-256
+npm run images:upload -w pipeline    # dry run; -- --reviewed uploads, only if the manifest is the approved one
 ```
 - **Background removal:** IS-Net (`isnet-general-use.onnx`, Apache-2.0, 179 MB) on `onnxruntime-node` (MIT). Put the model at `data/models/isnet-general-use.onnx` and check its MD5 against rembg's published `fc16ebd8b0c10d971d3513d564d01e29`.
-- **Gate** (`src/images/gate.ts`): photo and can size, sharpness, cut off by the frame (real edge contact), upright can shape, outline fill and a single product. Every rejection records its reasons.
-- **Framing** (`src/images/framing.ts`): 600×900 transparent canvas; every can is 780 px tall, centered and standing on the same baseline. Output is WebP.
-- **Manifest:** keyed by drink, with author, license (CC BY-SA, a derivative), source URL, source, quality and the R2 key `drinks/<drinkId>.webp`. Upload goes only to `pull-tab-images`.
+- **Gate** (`src/images/gate.ts`): photo and can size, sharpness, cut off by the frame (real edge contact), upright can shape, tilt, outline fill, packaging (multipack barcode or a box-shaped cutout), a hand in frame (skin-colored protrusions past the can's sides, or an off-center rim) and a single product. Every rejection records its reasons, and the measurements are kept in the manifest.
+- **Owner review** (`image-review.json`, committed): list drinks under `rejected` to veto them (`owner_rejected`), rerun `images:process`, then `images:approve`. Upload refuses any manifest other than the approved one.
+- **Framing** (`src/images/framing.ts`): 600×900 transparent canvas; every can is 780 px tall, centered and standing on the same baseline. Slight leans (up to ~10°) are rotated upright first. Output is WebP.
+- **Manifest:** keyed by drink, with author, license (CC BY-SA, a derivative), source URL, source, quality and the R2 key `drinks/<drinkId>-<sha256 prefix>.webp`. Upload goes only to `pull-tab-images`.

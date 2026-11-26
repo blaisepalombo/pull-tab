@@ -13,7 +13,8 @@
     "check-sync:local": "tsx src/cli/checkSyncLocal.ts",
     "images:fetch": "tsx src/cli/fetchImages.ts",
     "images:process": "tsx src/cli/processImages.ts",
-    "images:upload": "tsx src/cli/uploadImages.ts"
+    "images:upload": "tsx src/cli/uploadImages.ts",
+    "images:approve": "tsx src/cli/approveImages.ts"
   },
   "dependencies": {
     "@app/shared": "*",

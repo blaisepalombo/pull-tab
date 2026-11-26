@@ -103,9 +103,9 @@ describe('manifest', () => {
     expect(summarize(manifest)).toEqual({ total: 4, passed: 1, rejected: 2, errors: 1, byReason: { blurry: 2, cropped: 1 } });
   });
 
-  it('keys R2 objects by drink id', () => {
-    expect(r2KeyFor('abc')).toBe('drinks/abc.webp');
-    expect(r2KeyFor(null)).toBeNull();
+  it('keys R2 objects by drink id and content hash', () => {
+    expect(r2KeyFor('abc', '0123456789abcdef')).toBe('drinks/abc-0123456789ab.webp');
+    expect(r2KeyFor(null, '0123')).toBeNull();
   });
 });
 

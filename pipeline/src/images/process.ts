@@ -5,12 +5,43 @@
 import sharp from 'sharp';
 import { CARD_TEMPLATE, place, type Template } from './framing';
 import { evaluate, type GateResult } from './gate';
-import { components, edgeContact, laplacianVariance, type Gray } from './mask';
+import { components, edgeContact, laplacianVariance, mainComponentMask, type Box, type Gray } from './mask';
 import { outline, skinShare } from './outline';
 import { MODEL_SIZE } from './segment';
 
 /** Long side of the grayscale copy the sharpness check runs on, so scores compare across photo sizes. */
 export const SHARPNESS_SIDE = 512;
+
+/** Leans below this (dx per dy, ~0.6°) are left alone: rotating would only soften the image. */
+export const MIN_DESKEW_LEAN = 0.01;
+
+/**
+ * Clockwise rotation in degrees that makes a can with this lean upright. In image coordinates
+ * (y down) a side running x = a + lean·y turns vertical after rotating clockwise by atan(lean).
+ */
+export function deskewAngle(lean: number): number {
+  return Math.abs(lean) < MIN_DESKEW_LEAN ? 0 : (Math.atan(lean) * 180) / Math.PI;
+}
+
+/** Bounding box of the opaque (alpha ≥ 128) pixels of a PNG, with the image size. */
+async function alphaBox(png: Buffer): Promise<{ box: Box; width: number; height: number } | null> {
+  const { data, info } = await sharp(png).extractChannel(3).raw().toBuffer({ resolveWithObject: true });
+  let minX = info.width;
+  let minY = info.height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (data[y * info.width + x]! < 128) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0) return null;
+  return { box: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 }, width: info.width, height: info.height };
+}
 
 export interface Processed {
   gate: GateResult;
@@ -44,8 +75,13 @@ export async function processPhoto(
     : undefined;
   const sharpness = laplacianVariance(gray, region);
 
-  // Outline and skin checks at the model's resolution, where the mask and RGB line up pixel for pixel.
-  const shape = main ? outline(mask, main.box) : { protrusion: 0, protruding: [] as number[], oneSided: 0 };
+  // Edge, outline and skin checks, and the cutout itself, use only the main component, at the
+  // model's resolution where the mask and RGB line up pixel for pixel.
+  const can = mainComponentMask(mask);
+  const rgb = new Uint8Array(modelRgb);
+  const shape = main ? outline(can, main.box) : { protrusion: 0, protruding: [] as number[], oneSided: 0, tilt: 0, lean: 0, caps: [] as number[], capOffset: 0 };
+  // The mask is the photo squashed to a square, so a lean measured on it is scaled by height ÷ width.
+  const lean = shape.lean * (width / height);
   const gate = evaluate({
     width,
     height,
@@ -53,31 +89,45 @@ export async function processPhoto(
     maskWidth: MODEL_SIZE,
     maskHeight: MODEL_SIZE,
     sharpness,
-    edges: edgeContact(mask),
+    edges: edgeContact(can),
     protrusion: shape.protrusion,
-    protrusionSkin: skinShare(new Uint8Array(modelRgb), shape.protruding),
+    protrusionSkin: skinShare(rgb, shape.protruding),
     protrusionOneSided: shape.oneSided,
+    tilt: Math.abs(lean),
+    capSkin: skinShare(rgb, shape.caps),
+    capOffset: shape.capOffset,
     packCount,
   });
   if (!gate.subject) return { gate, webp: null };
 
-  // Full-size alpha from the mask, joined to the photo, then cropped and placed on the card.
+  // Full-size alpha from the main component, joined to the photo, then cropped and placed on the card.
   // extractChannel keeps the output single-channel: sharp would otherwise widen it to sRGB,
   // and joinChannel would read 3-byte pixels as 1-byte ones (striped, shifted cutouts).
-  const alpha = await sharp(Buffer.from(mask.data), { raw: { width: MODEL_SIZE, height: MODEL_SIZE, channels: 1 } })
+  const alpha = await sharp(Buffer.from(can.data), { raw: { width: MODEL_SIZE, height: MODEL_SIZE, channels: 1 } })
     .resize(width, height, { fit: 'fill', kernel: 'lanczos3' })
     .extractChannel(0)
     .raw()
     .toBuffer();
   if (alpha.length !== width * height) throw new Error(`Alpha size ${alpha.length} does not match ${width}×${height}`);
-  const p = place(gate.subject, width, height, template);
   // Separate passes: inside one pipeline sharp runs extract before joinChannel and resize, which
   // would lay the full-size mask over the already-cropped photo.
-  const rgba = await sharp(upright).joinChannel(alpha, { raw: { width, height, channels: 1 } }).png().toBuffer();
+  let rgba = await sharp(upright).joinChannel(alpha, { raw: { width, height, channels: 1 } }).png().toBuffer();
+  let subject = gate.subject;
+  let frameW = width;
+  let frameH = height;
+  const angle = deskewAngle(lean);
+  if (angle !== 0) {
+    // Straighten a slightly leaning can, then find it again in the rotated (larger) frame.
+    rgba = await sharp(rgba).rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+    const rotated = await alphaBox(rgba);
+    if (!rotated) return { gate, webp: null };
+    ({ box: subject, width: frameW, height: frameH } = rotated);
+  }
+  const p = place(subject, frameW, frameH, template);
   const cropped = await sharp(rgba).extract({ left: p.crop.x, top: p.crop.y, width: p.crop.w, height: p.crop.h }).png().toBuffer();
-  const can = await sharp(cropped).resize(p.outWidth, p.outHeight, { fit: 'fill', kernel: 'lanczos3' }).png().toBuffer();
+  const sized = await sharp(cropped).resize(p.outWidth, p.outHeight, { fit: 'fill', kernel: 'lanczos3' }).png().toBuffer();
   const webp = await sharp({ create: { width: template.width, height: template.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite([{ input: can, left: p.left, top: p.top }])
+    .composite([{ input: sized, left: p.left, top: p.top }])
     .webp({ quality: 88, alphaQuality: 100 })
     .toBuffer();
   return { gate, webp };

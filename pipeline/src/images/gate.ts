@@ -35,6 +35,17 @@ export const GATE = {
   minHandProtrusion: 0.0008,
   /** Share of the protrusion on one side for it to count as a hand rather than a curved bottle. */
   minHandOneSided: 0.75,
+  /**
+   * Lean (dx per dy) above which the can is too tilted to straighten: ~10°. Smaller leans are
+   * rotated upright when the card is made (see `process.ts`).
+   */
+  maxTilt: 0.18,
+  /**
+   * A finger over the rim or under the base: the cap rows are this skin-colored AND their centroid is
+   * this far off the can's center line (a lid is centered; aluminum under warm light can read as skin).
+   */
+  minCapSkin: 0.3,
+  minCapOffset: 0.08,
   /** Share of those protruding pixels that are skin-colored for the protrusion to count as a hand. */
   minHandSkin: 0.3,
 } as const;
@@ -50,7 +61,8 @@ export type RejectReason =
   | 'irregular_shape'
   | 'several_products'
   | 'packaging'
-  | 'hand_in_frame';
+  | 'hand_in_frame'
+  | 'owner_rejected';
 
 export const REASON_TEXT: Record<RejectReason, string> = {
   too_small: `photo under ${GATE.minSidePx} px on its short side`,
@@ -59,11 +71,12 @@ export const REASON_TEXT: Record<RejectReason, string> = {
   no_subject: 'no can found after background removal',
   too_close: 'can fills almost the whole frame (close-up crop)',
   cropped: 'can is cut off by the edge of the photo',
-  not_upright: 'shape is not an upright can (lying down, angled or a pack)',
+  not_upright: 'not an upright can seen straight on (lying down, tilted, or too wide for a can)',
   irregular_shape: 'outline is not can-shaped (tilted, partly hidden or something beside it)',
   several_products: 'more than one product in the photo',
   packaging: 'shows packaging, not the single drink (multipack barcode, or a box-shaped cutout)',
   hand_in_frame: 'a hand or fingers are part of the cutout',
+  owner_rejected: 'rejected in the owner review (pipeline/image-review.json)',
 };
 
 export interface GateInput {
@@ -85,6 +98,12 @@ export interface GateInput {
   protrusionSkin: number;
   /** Share of the protrusion on its larger side (see `outline`). */
   protrusionOneSided: number;
+  /** Mean side slope of the can (see `outline`). */
+  tilt: number;
+  /** Share of the rim or base pixels that are skin-colored. */
+  capSkin: number;
+  /** Off-center shift of the rim or base (see `outline`). */
+  capOffset: number;
   /** Pack count of the barcode the photo belongs to; above 1 is a multipack (D-02). */
   packCount: number;
 }
@@ -99,6 +118,9 @@ export interface GateMetrics {
   protrusion: number;
   protrusionSkin: number;
   protrusionOneSided: number;
+  tilt: number;
+  capSkin: number;
+  capOffset: number;
   sharpness: number;
   subjectHeight: number;
   packCount: number;
@@ -141,7 +163,7 @@ export function evaluate(input: GateInput): GateResult {
 
   const subject = scaleBox(box, input.width / input.maskWidth, input.height / input.maskHeight);
   const aspect = subject.h / subject.w;
-  if (aspect < GATE.minAspect || aspect > GATE.maxAspect) reasons.push('not_upright');
+  if (aspect < GATE.minAspect || aspect > GATE.maxAspect || input.tilt > GATE.maxTilt) reasons.push('not_upright');
 
   const fill = main.area / (box.w * box.h);
   if (fill < GATE.minFill) reasons.push('irregular_shape');
@@ -149,7 +171,8 @@ export function evaluate(input: GateInput): GateResult {
 
   const hand =
     input.protrusion > GATE.minHandProtrusion && input.protrusionSkin >= GATE.minHandSkin && input.protrusionOneSided >= GATE.minHandOneSided;
-  if (hand) reasons.push('hand_in_frame');
+  const fingerOverRim = input.capSkin >= GATE.minCapSkin && input.capOffset >= GATE.minCapOffset;
+  if (hand || fingerOverRim) reasons.push('hand_in_frame');
   else if (input.protrusion > GATE.maxProtrusion) reasons.push('irregular_shape');
 
   const second = input.components[1];
@@ -173,9 +196,12 @@ export function evaluate(input: GateInput): GateResult {
       fill: round(fill),
       edgeContact: round(edgeContact),
       secondProduct: round(secondProduct),
-      protrusion: round(input.protrusion),
+      protrusion: round(input.protrusion, 4),
       protrusionSkin: round(input.protrusionSkin),
       protrusionOneSided: round(input.protrusionOneSided),
+      tilt: round(input.tilt),
+      capSkin: round(input.capSkin),
+      capOffset: round(input.capOffset),
       sharpness: Math.round(input.sharpness),
       subjectHeight: Math.round(subject.h),
       packCount: input.packCount,

@@ -42,7 +42,8 @@ export async function downloadImage(url: string, opts: DownloadOptions): Promise
     if (attempt > 0) await sleep(Math.min(60_000, 5_000 * 2 ** (attempt - 1)));
     await opts.limiter.wait();
     try {
-      const res = await fetchFn(url, { headers: { 'User-Agent': USER_AGENT } });
+      // No redirects: a redirect could lead off the allowed host.
+      const res = await fetchFn(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'error' });
       if (res.ok) {
         const type = res.headers.get('content-type') ?? '';
         if (!type.startsWith('image/')) throw new Error(`not an image (${type || 'no content type'})`);

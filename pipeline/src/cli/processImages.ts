@@ -6,13 +6,14 @@
  * Nothing is uploaded; see images:upload.
  */
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 import { renderContactSheet } from '../images/contactSheet';
 import { cachePath } from '../images/download';
 import { CARD_TEMPLATE } from '../images/framing';
 import { MODIFICATIONS, r2KeyFor, summarize, type ImageEntry, type ImageManifest } from '../images/manifest';
-import { IMAGES_DIR, MANIFEST_PATH, MODELS_DIR, ORIGINALS_DIR, PROCESSED_DIR, SHEET_PATH } from '../images/paths';
+import { IMAGES_DIR, MANIFEST_PATH, MODELS_DIR, ORIGINALS_DIR, PROCESSED_DIR, REVIEW_PATH, SHEET_PATH } from '../images/paths';
+import { applyReview, EMPTY_REVIEW, parseReview } from '../images/review';
 import { processPhoto } from '../images/process';
 import { createSegmenter, MODEL_NAME } from '../images/segment';
 import { parseNumberFile } from '../load/catalogNumbers';
@@ -22,6 +23,7 @@ import type { Catalog } from '../types';
 const REVIEW_DIR = join(IMAGES_DIR, 'review');
 const limitArg = process.argv.indexOf('--limit');
 const limit = limitArg > 0 ? Number(process.argv[limitArg + 1]) : Infinity;
+if (!(limit > 0)) throw new Error('--limit needs a positive number');
 
 const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf8')) as Catalog;
 const numbers = parseNumberFile(await readFile(join(PIPELINE_DIR, 'catalog-numbers.json'), 'utf8'));
@@ -31,8 +33,12 @@ const names = new Map(catalog.drinks.map((d) => [d.key, `${brandName.get(d.brand
 const packByCode = new Map(catalog.variants.map((v) => [v.offCode, v.packCount]));
 const packCountFor = (sourceUrl: string) => packByCode.get(sourceUrl.split('/').pop() ?? '') ?? 1;
 const segment = await createSegmenter(join(MODELS_DIR, 'isnet-general-use.onnx'));
+// Start clean, so files from an earlier run can't sit next to this run's results.
+await rm(PROCESSED_DIR, { recursive: true, force: true });
+await rm(REVIEW_DIR, { recursive: true, force: true });
 await mkdir(PROCESSED_DIR, { recursive: true });
 await mkdir(REVIEW_DIR, { recursive: true });
+const review = await readFile(REVIEW_PATH, 'utf8').then(parseReview).catch(() => EMPTY_REVIEW);
 
 const drinks = catalog.drinks.filter((d) => d.image !== null).slice(0, limit);
 const entries: Record<string, ImageEntry> = {};
@@ -61,17 +67,19 @@ for (const [i, d] of drinks.entries()) {
   };
   try {
     const { gate, webp } = await processPhoto(await readFile(cachePath(ORIGINALS_DIR, image.url)), segment, packCountFor(image.sourceUrl ?? ''));
+    const vetoed = d.key in review.rejected;
     const entry: ImageEntry = { ...base, status: gate.pass ? 'passed' : 'rejected', reasons: gate.reasons, quality: gate.quality, metrics: gate.metrics };
-    if (webp && gate.pass) {
+    if (webp && gate.pass && !vetoed) {
       const file = `processed/${fileStem}.webp`;
       await writeFile(join(IMAGES_DIR, file), webp);
-      Object.assign(entry, { file, sha256: createHash('sha256').update(webp).digest('hex'), r2Key: r2KeyFor(drinkId) });
+      const hash = createHash('sha256').update(webp).digest('hex');
+      Object.assign(entry, { file, sha256: hash, r2Key: r2KeyFor(drinkId, hash) });
     } else if (webp) {
       const file = `review/${fileStem}.webp`;
       await writeFile(join(IMAGES_DIR, file), webp);
       reviewFiles.set(d.key, file);
     }
-    entries[d.key] = entry;
+    entries[d.key] = applyReview(entry, review);
   } catch (err) {
     entries[d.key] = { ...base, error: err instanceof Error ? err.message : String(err) };
   }

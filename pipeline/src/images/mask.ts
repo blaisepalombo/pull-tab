@@ -58,6 +58,59 @@ export function components(mask: Gray, threshold = 128): Component[] {
   return out.sort((a, b) => b.area - a.area);
 }
 
+/**
+ * The mask with only its largest 4-connected component kept (soft edge values preserved inside it).
+ * Checks and the cutout use this, so a background object can't make a can look cut off and a
+ * stray blob doesn't end up on the card.
+ */
+export function mainComponentMask(mask: Gray, threshold = 128): Gray {
+  const { width, height, data } = mask;
+  const label = new Int32Array(width * height);
+  const stack: number[] = [];
+  let next = 0;
+  let best = 0;
+  let bestArea = 0;
+  for (let start = 0; start < data.length; start++) {
+    if (label[start] || data[start]! < threshold) continue;
+    next++;
+    let area = 0;
+    label[start] = next;
+    stack.push(start);
+    while (stack.length > 0) {
+      const i = stack.pop()!;
+      area++;
+      const x = i % width;
+      const y = (i - x) / width;
+      const neighbors = [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, y > 0 ? i - width : -1, y < height - 1 ? i + width : -1];
+      for (const n of neighbors) {
+        if (n >= 0 && !label[n] && data[n]! >= threshold) {
+          label[n] = next;
+          stack.push(n);
+        }
+      }
+    }
+    if (area > bestArea) {
+      bestArea = area;
+      best = next;
+    }
+  }
+  // Keep the main component's pixels, plus the soft edge just outside it (below threshold) that
+  // touches it, so the cutout keeps its anti-aliased outline.
+  const out = new Uint8Array(width * height);
+  for (let i = 0; i < data.length; i++) {
+    if (label[i] === best && best > 0) {
+      out[i] = data[i]!;
+      continue;
+    }
+    if (data[i]! >= threshold || data[i] === 0) continue;
+    const x = i % width;
+    const near =
+      (x > 0 && label[i - 1] === best) || (x < width - 1 && label[i + 1] === best) || (i >= width && label[i - width] === best) || (i + width < data.length && label[i + width] === best);
+    if (near && best > 0) out[i] = data[i]!;
+  }
+  return { width, height, data: out };
+}
+
 export interface EdgeContact {
   top: number;
   bottom: number;

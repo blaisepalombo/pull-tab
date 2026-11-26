@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_TEMPLATE, place } from '../src/images/framing';
 import { evaluate, GATE, type GateInput } from '../src/images/gate';
-import { components, edgeContact, laplacianVariance, type Gray } from '../src/images/mask';
+import { components, edgeContact, laplacianVariance, mainComponentMask, type Gray } from '../src/images/mask';
 import { isSkin, outline, skinShare } from '../src/images/outline';
 
 type Rect = [number, number, number, number];
@@ -27,7 +27,7 @@ function mask(width: number, height: number, rects: [number, number, number, num
 function canInput(overrides: Partial<GateInput> = {}, rects: Rect[] = can(35, 10)): GateInput {
   const m = mask(100, 100, rects);
   const parts = components(m);
-  const shape = parts[0] ? outline(m, parts[0].box) : { protrusion: 0, oneSided: 0 };
+  const shape = parts[0] ? outline(m, parts[0].box) : { protrusion: 0, oneSided: 0, tilt: 0, capOffset: 0 };
   return {
     width: 1000,
     height: 1000,
@@ -39,6 +39,9 @@ function canInput(overrides: Partial<GateInput> = {}, rects: Rect[] = can(35, 10
     protrusion: shape.protrusion,
     protrusionSkin: 0,
     protrusionOneSided: shape.oneSided,
+    tilt: shape.tilt,
+    capSkin: 0,
+    capOffset: shape.capOffset,
     packCount: 1,
     ...overrides,
   };
@@ -154,6 +157,28 @@ describe('quality gate', () => {
     expect(r.reasons).not.toContain('hand_in_frame');
   });
 
+  it('rejects a can photographed at an angle', () => {
+    // A parallelogram: each row shifts right by 1 px per 4 rows (slope 0.25), both sides alike.
+    const tilted: Rect[] = Array.from({ length: 70 }, (_, i) => [20 + Math.floor(i / 4), 10 + i, 30, 1] as Rect);
+    const r = evaluate(canInput({}, tilted));
+    expect(r.metrics!.tilt).toBeGreaterThan(0.2);
+    expect(r.reasons).toContain('not_upright');
+    expect(evaluate(canInput({}, roundedCan)).metrics!.tilt).toBe(0);
+    // Perspective: the sides lean in opposite directions (a trapezoid), which is not tilt.
+    const trapezoid: Rect[] = Array.from({ length: 70 }, (_, i) => [35 - Math.floor(i / 10), 10 + i, 30 + 2 * Math.floor(i / 10), 1] as Rect);
+    expect(evaluate(canInput({}, trapezoid)).metrics!.tilt).toBeLessThan(0.01);
+  });
+
+  it('catches skin above the rim or below the base', () => {
+    // A fingertip resting on one side of the lid pulls the top cap off-center.
+    const fingerOnLid: Rect[] = [...roundedCan, [56, 6, 6, 4]];
+    const r = evaluate(canInput({ capSkin: 0.4 }, fingerOnLid));
+    expect(r.metrics!.capOffset).toBeGreaterThan(0.08);
+    expect(r.reasons).toContain('hand_in_frame');
+    // A centered lid under warm light reads as skin but isn't a finger.
+    expect(evaluate(canInput({ capSkin: 0.6 }, roundedCan)).pass).toBe(true);
+  });
+
   it('reports the measurements behind the verdict', () => {
     const r = evaluate(canInput({}, roundedCan));
     expect(r.metrics).toMatchObject({ packCount: 1, edgeContact: 0, secondProduct: 0, protrusion: 0 });
@@ -185,6 +210,24 @@ describe('outline and skin', () => {
     const rgb = new Uint8Array([224, 172, 140, 30, 60, 200]);
     expect(skinShare(rgb, [0, 1])).toBe(0.5);
     expect(skinShare(rgb, [])).toBe(0);
+  });
+});
+
+describe('main component mask', () => {
+  it('keeps only the largest component, with its soft edge', () => {
+    const m = mask(20, 10, [[1, 1, 3, 3], [10, 2, 5, 6]]);
+    m.data[2 * 20 + 9] = 60; // soft edge touching the big component
+    m.data[0] = 60; // soft pixel away from it
+    const main = mainComponentMask(m);
+    expect(components(main).map((c) => c.area)).toEqual([30]);
+    expect(main.data[2 * 20 + 9]).toBe(60);
+    expect(main.data[0]).toBe(0);
+  });
+
+  it('measures edge contact on the can only, not a background object', () => {
+    const m = mask(100, 100, [...roundedCan, [0, 85, 20, 15]]);
+    expect(edgeContact(m).bottom).toBeGreaterThan(0);
+    expect(edgeContact(mainComponentMask(m))).toEqual({ top: 0, bottom: 0, left: 0, right: 0 });
   });
 });
 

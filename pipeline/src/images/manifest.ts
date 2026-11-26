@@ -46,9 +46,12 @@ export interface ImageManifest {
 
 export const MODIFICATIONS = 'Background removed, cropped, scaled and centered on a transparent canvas';
 
-/** Stable object key: one image per drink id. */
-export function r2KeyFor(drinkId: string | null): string | null {
-  return drinkId === null ? null : `drinks/${drinkId}.webp`;
+/**
+ * Object key: the drink id plus the start of the image's SHA-256, so a replaced image gets a new
+ * URL and can't be served stale from the CDN.
+ */
+export function r2KeyFor(drinkId: string | null, sha256: string): string | null {
+  return drinkId === null ? null : `drinks/${drinkId}-${sha256.slice(0, 12)}.webp`;
 }
 
 export function summarize(manifest: ImageManifest): { total: number; passed: number; rejected: number; errors: number; byReason: Record<string, number> } {

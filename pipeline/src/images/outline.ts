@@ -17,7 +17,19 @@ export interface Outline {
    * curved shoulders stick out on both about equally.
    */
   oneSided: number;
+  /** |lean|: 0 for an upright can, whatever the perspective. */
+  tilt: number;
+  /** Mean signed dx/dy of the two fitted sides; positive when the bottom sits right of the top. */
+  lean: number;
+  /** Foreground pixels of the rim or base rows (whichever is more off-center), where a finger over the can would be. */
+  caps: number[];
+  /** How far those cap pixels' centroid sits from the can's center line, as a share of body width. */
+  capOffset: number;
 }
+
+/** Share of the subject's height, at the top and at the bottom, that counts as rim and base. */
+export const CAP_TOP = 0.06;
+export const CAP_BOTTOM = 0.04;
 
 /** Pixels this far past a fitted side (as a share of body width, plus 2 px) count as protruding. */
 export const SIDE_TOLERANCE = 0.015;
@@ -92,20 +104,46 @@ export function outline(mask: Gray, box: Box, threshold = 128): Outline {
   const protruding: number[] = [];
   let area = 0;
   let onLeft = 0;
+  const capTop = box.y + Math.ceil(CAP_TOP * box.h);
+  const capBottom = box.y + box.h - Math.ceil(CAP_BOTTOM * box.h);
+  const top = { pixels: [] as number[], offset: 0 };
+  const bottom = { pixels: [] as number[], offset: 0 };
   for (let y = box.y; y < box.y + box.h; y++) {
     const lo = left.a + left.b * y - tol;
     const hi = right.a + right.b * y + tol;
+    const mid = (lo + hi) / 2;
+    const cap = y < capTop ? top : y >= capBottom ? bottom : null;
     for (let x = box.x; x < box.x + box.w; x++) {
       const i = y * width + x;
       if (data[i]! < threshold) continue;
       area++;
+      if (cap) {
+        cap.pixels.push(i);
+        cap.offset += x - mid;
+      }
       if (x < lo) onLeft++;
       if (x < lo || x > hi) protruding.push(i);
     }
   }
   const onRight = protruding.length - onLeft;
   const oneSided = protruding.length === 0 ? 0 : Math.max(onLeft, onRight) / protruding.length;
-  return { bodyWidth, protrusion: area === 0 ? 0 : protruding.length / area, protruding, oneSided };
+  // Signed mean: perspective leans the two sides in opposite directions and cancels out; a can
+  // that is actually tilted leans both sides the same way.
+  const lean = (left.b + right.b) / 2;
+  const tilt = Math.abs(lean);
+  // A lid or base is centered on the can. A finger over the rim pulls the cap's centroid sideways.
+  const offsetOf = (c: typeof top) => (c.pixels.length === 0 || bodyWidth === 0 ? 0 : Math.abs(c.offset / c.pixels.length) / bodyWidth);
+  const worst = offsetOf(top) >= offsetOf(bottom) ? top : bottom;
+  return {
+    bodyWidth,
+    protrusion: area === 0 ? 0 : protruding.length / area,
+    protruding,
+    oneSided,
+    tilt,
+    lean,
+    caps: worst.pixels,
+    capOffset: offsetOf(worst),
+  };
 }
 
 /**
