@@ -119,6 +119,12 @@ export interface CatalogSyncResponse {
   cursor: string;
   /** True when more changes are waiting; request again right away with `cursor`. */
   hasMore: boolean;
+  /**
+   * Identifies the catalog database (D-22 addendum). A different value from the one stored
+   * with the local catalog means a different database: drop it and sync from the start.
+   * Optional so the bundled seed source can omit it.
+   */
+  catalogId?: string;
 }
 
 // ---------------------------------------------------------------- Users and auth (D-06)

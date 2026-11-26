@@ -16,6 +16,8 @@ export interface TextProps extends RNTextProps {
   color?: keyof ColorTokens;
   /** Forces uppercase on variants that don't set it (button labels). */
   uppercase?: boolean;
+  /** Shrinks the token size, e.g. so a heading's longest word fits (WholeWordHeading). 1 = token size. */
+  sizeScale?: number;
 }
 
 /**
@@ -24,13 +26,13 @@ export interface TextProps extends RNTextProps {
  * inside another: a line takes the smallest line height on it and clips on Android.
  * System text size is followed up to each variant's cap (D-25).
  */
-export function Text({ variant = 'body', color = 'text', uppercase, style, maxFontSizeMultiplier, ...rest }: TextProps) {
+export function Text({ variant = 'body', color = 'text', uppercase, sizeScale = 1, style, maxFontSizeMultiplier, ...rest }: TextProps) {
   const { colors } = useTheme();
   const fontScale = useFontScale();
   const token = text[variant];
   // Phones scale text natively; the web dev override has to do it by hand.
   const cap = maxFontSizeMultiplier ?? maxScaleFor(variant);
-  const s = simulatesFontScale() ? Math.min(effectiveScale(variant, fontScale), cap) : 1;
+  const s = (simulatesFontScale() ? Math.min(effectiveScale(variant, fontScale), cap) : 1) * sizeScale;
   const base: TextStyle = {
     ...token,
     fontSize: token.fontSize * s,

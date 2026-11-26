@@ -16,6 +16,7 @@ import { RatingMarks } from '../../src/ui/RatingMarks';
 import { RuledTable, type Row } from '../../src/ui/RuledTable';
 import { Stamp } from '../../src/ui/Stamp';
 import { platformText, Text } from '../../src/ui/Text';
+import { WholeWordHeading } from '../../src/ui/WholeWordHeading';
 
 export default function DrinkScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -106,9 +107,6 @@ export default function DrinkScreen() {
               <Text variant="monoLabel" color="textMuted">
                 {brandName}
               </Text>
-              <Text variant={longestWord(drink.flavor) > DISPLAY_WORD_FIT ? 'displaySmall' : 'display'} accessibilityRole="header">
-                {drink.flavor}
-              </Text>
               <Text variant="label">{facts.rarity}</Text>
               {!entry ? (
                 <Text variant="dataSmall" color="textMuted">
@@ -117,6 +115,10 @@ export default function DrinkScreen() {
               ) : null}
             </View>
           </View>
+          {/* Full width under the can, so long names have room; words never break (D-25). */}
+          <WholeWordHeading variant="display" accessibilityRole="header">
+            {drink.flavor}
+          </WholeWordHeading>
           <RuledTable rows={rows} />
           {entry ? <Notes drink={drink} entry={entry} /> : null}
         </View>
@@ -126,13 +128,6 @@ export default function DrinkScreen() {
       </ScrollView>
     </View>
   );
-}
-
-/** Longest word (in characters) that fits the name column at the `display` size without breaking. */
-const DISPLAY_WORD_FIT = 8;
-
-function longestWord(s: string): number {
-  return Math.max(...s.split(/\s+/).map((w) => w.length));
 }
 
 function Notes({ drink, entry }: { drink: Drink; entry: CollectionEntry }) {

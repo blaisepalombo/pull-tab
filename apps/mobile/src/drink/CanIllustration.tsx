@@ -3,6 +3,7 @@ import type { DrinkColors } from '@app/shared/types';
 import { fontFamily } from '@app/shared/tokens';
 import { can, stroke, useTheme } from '../theme';
 import { canPalette } from './canColors';
+import { BAND, layoutMark } from './canMark';
 
 /**
  * Can geometry in the 64×128 viewBox from the approved mockup. These are drawing
@@ -14,14 +15,13 @@ const G = {
   body: { x: 4, y: 6, width: 56, height: 118, rx: 7 },
   band: { x: 4, y: 46, width: 56, height: 40 },
   highlight: { x: 11, y: 12, width: 4, height: 106, rx: 2 },
-  mark: { x: 32, y: 69.5, size: 8, letterSpacing: 1 },
   /** Half a stroke in, so the outline sits inside the shape. */
   inset: 0.5,
 } as const;
 
 interface Props {
   colors: DrinkColors;
-  /** Printed on the band, uppercase. */
+  /** The brand, printed on the band in uppercase and fitted to it (see canMark). */
   mark: string;
   width: number;
   height: number;
@@ -31,23 +31,28 @@ interface Props {
 export function CanIllustration({ colors, mark, width, height }: Props) {
   const theme = useTheme();
   const p = canPalette(colors);
+  const layout = layoutMark(mark);
   return (
     <Svg viewBox={G.viewBox} width={width} height={height}>
       <Rect {...G.lid} fill={p.rim} />
       <Rect {...G.body} fill={p.body} stroke={theme.colors.line} strokeWidth={stroke.hairline} />
-      <Rect {...G.band} fill={p.band} />
-      <SvgText
-        x={G.mark.x}
-        y={G.mark.y}
-        textAnchor="middle"
-        fontSize={G.mark.size}
-        letterSpacing={G.mark.letterSpacing}
-        fontFamily={fontFamily.uiSemiBold}
-        fill={p.mark}
-      >
-        {mark.toUpperCase()}
-      </SvgText>
+      {/* The highlight runs under the band, so it never washes out the brand mark. */}
       <Rect {...G.highlight} fill={p.highlight} fillOpacity={can.highlightOpacity} />
+      <Rect {...G.band} fill={p.band} />
+      {layout.lines.map((line) => (
+        <SvgText
+          key={line.y}
+          x={BAND.centerX}
+          y={line.y}
+          textAnchor="middle"
+          fontSize={layout.fontSize}
+          letterSpacing={layout.letterSpacing}
+          fontFamily={fontFamily.uiSemiBold}
+          fill={p.mark}
+        >
+          {line.text}
+        </SvgText>
+      ))}
     </Svg>
   );
 }

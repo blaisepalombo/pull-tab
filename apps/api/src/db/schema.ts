@@ -121,6 +121,20 @@ export const catalogChanges = sqliteTable(
   (t) => [uniqueIndex('catalog_changes_entity_idx').on(t.entity, t.entityId)],
 );
 
+/**
+ * One row: a random id set once when the database is created (D-22 addendum). The app keeps it
+ * with its stored catalog, so a sync against a different database starts over instead of
+ * applying this database's changes on top of another one's.
+ */
+export const catalogMeta = sqliteTable(
+  'catalog_meta',
+  {
+    id: integer('id').primaryKey(),
+    catalogId: text('catalog_id').notNull(),
+  },
+  (t) => [check('catalog_meta_single_row', sql`${t.id} = 1`)],
+);
+
 // ---------------------------------------------------------------- Users and auth (D-06)
 
 export const users = sqliteTable('users', {

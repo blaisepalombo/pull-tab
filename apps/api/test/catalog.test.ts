@@ -41,6 +41,17 @@ describe('GET /catalog/sync', () => {
     });
   });
 
+  it('returns the stored catalogId, the same on every page (D-22)', async () => {
+    const first = await call<CatalogSyncResponse>('GET', '/catalog/sync?limit=1');
+    const next = await call<CatalogSyncResponse>('GET', `/catalog/sync?since=${first.body.cursor}`);
+    expect(first.body.catalogId).toMatch(/^[0-9a-f]{32}$/);
+    expect(next.body.catalogId).toBe(first.body.catalogId);
+    const row = await env.DB.prepare('SELECT catalog_id FROM catalog_meta').first<{ catalog_id: string }>();
+    expect(row?.catalog_id).toBe(first.body.catalogId);
+    // The table holds exactly one row.
+    await expect(env.DB.prepare("INSERT INTO catalog_meta (id, catalog_id) VALUES (2, 'x')").run()).rejects.toThrow();
+  });
+
   it('handles a page that ends exactly at the last change', async () => {
     const total = demoBrands.length + demoDrinks.length + demoVariants.length;
     const first = await call<CatalogSyncResponse>('GET', `/catalog/sync?limit=${total}`);

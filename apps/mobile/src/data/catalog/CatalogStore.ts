@@ -13,6 +13,8 @@ interface Persisted {
   drinks: Drink[];
   variants: Variant[];
   cursor: string | null;
+  /** The server database the snapshot came from (D-22 addendum). Missing in older saves. */
+  catalogId?: string | null;
 }
 
 /** Read-only view of the stored catalog. A new object after every change. */
@@ -78,6 +80,7 @@ export class CatalogStore extends Emitter {
   private drinks = new Map<Id, Drink>();
   private variants = new Map<Gtin14, Variant>();
   private cursor: string | null = null;
+  private catalogId: string | null = null;
   private view = new CatalogView(new Map(), new Map(), new Map(), false);
 
   private readonly storageKey: string;
@@ -110,6 +113,7 @@ export class CatalogStore extends Emitter {
       this.drinks = drinks;
       this.variants = variants;
       this.cursor = typeof saved.cursor === 'string' ? saved.cursor : null;
+      this.catalogId = typeof saved.catalogId === 'string' ? saved.catalogId : null;
       // A stored catalog is usable before any sync (D-11).
       if (drinks.size > 0) this.publish(true);
     } catch {
@@ -136,17 +140,40 @@ export class CatalogStore extends Emitter {
     try {
       let restarted = false;
       let more = true;
+      // Starting over keeps the stored catalog on screen until the first fresh page arrives,
+      // so a restart that fails (offline) never leaves the phone with an empty catalog (D-11).
+      let clearBeforeApply = false;
+      const restart = () => {
+        if (restarted) throw new ResyncRequired('The catalog changed again during a resync.');
+        restarted = true;
+        this.cursor = null;
+        clearBeforeApply = true;
+      };
       while (more) {
         let page: CatalogSyncResponse;
+        const sentCursor = this.cursor;
         try {
-          page = await source.sync(this.cursor);
+          page = await source.sync(sentCursor);
         } catch (e) {
-          // The server rebuilt its catalog: drop ours and page through it again, once.
-          if (!(e instanceof ResyncRequired) || restarted) throw e;
-          restarted = true;
-          this.reset();
+          // The server rebuilt its catalog: page through it again from the start, once.
+          if (!(e instanceof ResyncRequired)) throw e;
+          restart();
           continue;
         }
+        // A different catalog database (or an older save that didn't record one): our cursor
+        // means nothing there, so page through it from the start.
+        if (page.catalogId !== undefined && page.catalogId !== this.catalogId) {
+          if (sentCursor !== null) {
+            restart();
+            continue;
+          }
+          clearBeforeApply = true;
+        }
+        if (clearBeforeApply) {
+          this.reset();
+          clearBeforeApply = false;
+        }
+        if (page.catalogId !== undefined) this.catalogId = page.catalogId;
         this.apply(page);
         this.cursor = page.cursor;
         more = page.hasMore;
@@ -164,6 +191,7 @@ export class CatalogStore extends Emitter {
     this.drinks = new Map();
     this.variants = new Map();
     this.cursor = null;
+    this.catalogId = null;
   }
 
   private apply(page: CatalogSyncResponse): void {
@@ -184,6 +212,7 @@ export class CatalogStore extends Emitter {
       drinks: [...this.drinks.values()],
       variants: [...this.variants.values()],
       cursor: this.cursor,
+      catalogId: this.catalogId,
     };
     await this.storage.set(this.storageKey, JSON.stringify(data));
   }

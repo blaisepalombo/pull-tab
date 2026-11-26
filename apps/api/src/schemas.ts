@@ -91,6 +91,7 @@ export const CatalogSyncResponseSchema = z
     removed: z.object({ brandIds: z.array(uuid), drinkIds: z.array(uuid), gtins: z.array(gtin14) }),
     cursor: z.string(),
     hasMore: z.boolean(),
+    catalogId: z.string().openapi({ description: 'Set once per database. If it changes, drop the stored catalog and sync from the start.' }),
   })
   .openapi('CatalogSyncResponse');
 
