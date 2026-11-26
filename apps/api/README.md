@@ -8,6 +8,7 @@ cp apps/api/.dev.vars.example apps/api/.dev.vars   # then set a long random JWT_
 npm run seed:local -w @app/api                       # applies migrations to the LOCAL D1 and loads invented demo drinks
 npm run dev -w @app/api                              # wrangler dev, http://localhost:8787
 ```
+- To use the real US catalog instead of the demo drinks: `npm run build-catalog -w pipeline && npm run load-catalog:local -w pipeline`. It replaces the demo catalog in the local D1 (and local logs of demo drinks); `npm run seed:local -w @app/api` puts the demo back. Tests always use the demo catalog. With `npm run dev` running, `npm run check-sync:local -w pipeline` checks that `/catalog/sync` returns every drink.
 - API docs: `/docs` (Swagger UI) and `/openapi.json`.
 - Sign-in stays off until `GOOGLE_CLIENT_IDS` / `APPLE_AUDIENCES` are set in `wrangler.jsonc` (an empty list rejects every token).
 - `npm test -w @app/api` runs Vitest inside the Workers runtime against a local D1 with all migrations applied. No network access is needed: tests sign their own ID tokens with local keys (D-24).

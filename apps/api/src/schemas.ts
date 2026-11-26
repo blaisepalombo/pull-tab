@@ -69,7 +69,7 @@ export const VariantSchema = z
   .object({
     gtin: gtin14,
     drinkId: uuid,
-    sizeMl: z.number().int(),
+    sizeMl: z.number().int().nullable(),
     packCount: z.number().int(),
     country: z.string().nullable(),
     caffeineMg: z.number().nullable(),

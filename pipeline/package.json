@@ -8,7 +8,9 @@
     "fetch": "tsx src/cli/fetch.ts",
     "build-catalog": "tsx src/cli/buildCatalog.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "load-catalog:local": "tsx src/cli/loadCatalogLocal.ts",
+    "check-sync:local": "tsx src/cli/checkSyncLocal.ts"
   },
   "dependencies": {
     "@app/shared": "*",

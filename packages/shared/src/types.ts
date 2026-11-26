@@ -91,7 +91,8 @@ export interface Drink {
 export interface Variant {
   gtin: Gtin14;
   drinkId: Id;
-  sizeMl: number;
+  /** Null when the size isn't known. Never guessed (D-30). */
+  sizeMl: number | null;
   /** 1 for a single can; multipacks map to the single-can drink. */
   packCount: number;
   country: RegionCode | null;

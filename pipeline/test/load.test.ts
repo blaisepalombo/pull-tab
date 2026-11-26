@@ -1,0 +1,192 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import { normalizeAll, toCatalog } from '../src/build';
+import { assignNumbers, emptyNumberFile, serializeNumberFile } from '../src/load/catalogNumbers';
+import { placeholderColors } from '../src/load/colors';
+import { brandSlugs, catalogSql, nameUuid, sqlValue, variantCountry } from '../src/load/sql';
+import type { CatalogDrink } from '../src/types';
+
+const MIGRATIONS = join(__dirname, '..', '..', 'apps', 'api', 'migrations');
+const fixture = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'off-sample.json'), 'utf8')) as { products: unknown[] };
+const catalog = toCatalog(normalizeAll(fixture.products).groups);
+
+let counter = 0;
+const testId = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
+
+function freshDb(): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
+    db.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
+  }
+  return db;
+}
+
+const count = (db: DatabaseSync, sql: string) => (db.prepare(sql).get() as { n: number }).n;
+const maxSeq = (db: DatabaseSync) => count(db, 'SELECT coalesce(max(seq), 0) AS n FROM catalog_changes');
+const run = (db: DatabaseSync, statements: string[]) => {
+  for (const s of statements) db.exec(s);
+};
+const opts = { now: '2026-11-25T00:00:00.000Z', region: 'US', replaceOtherCatalog: true };
+
+describe('assignNumbers', () => {
+  it('numbers drinks by brand name, then flavor, regular before sugar-free', () => {
+    counter = 0;
+    const numbers = assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId);
+    const order = Object.entries(numbers.drinks)
+      .sort(([, a], [, b]) => a.catalogNumber - b.catalogNumber)
+      .map(([key]) => key);
+    expect(order).toEqual([
+      'brightwake|frost-limited|sf',
+      'halden|citrus-rush|reg',
+      'halden|citrus-rush|sf',
+      'voltfern|drift-mango|reg',
+      'voltfern|old-recipe|reg',
+    ]);
+    expect(numbers.next).toBe(6);
+  });
+
+  it('keeps existing numbers, appends new drinks and never reuses a retired number', () => {
+    counter = 0;
+    const first = assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId);
+    const withoutVoltfern = catalog.drinks.filter((d) => d.brandKey !== 'voltfern');
+    const added: CatalogDrink = { ...catalog.drinks[0]!, key: 'aardvark|new|reg', brandKey: 'aardvark', flavor: 'New' };
+    const second = assignNumbers(first, [...catalog.brands, { key: 'aardvark', name: 'Aardvark', drinkCount: 1 }], [...withoutVoltfern, added], testId);
+    expect(second.drinks['halden|citrus-rush|reg']).toEqual(first.drinks['halden|citrus-rush|reg']);
+    expect(second.drinks['voltfern|drift-mango|reg']).toMatchObject({ catalogNumber: 4, retired: true });
+    expect(second.drinks['aardvark|new|reg']?.catalogNumber).toBe(6);
+    expect(second.next).toBe(7);
+
+    const third = assignNumbers(second, catalog.brands, catalog.drinks, testId);
+    expect(third.drinks['voltfern|drift-mango|reg']).toEqual({ id: first.drinks['voltfern|drift-mango|reg']!.id, catalogNumber: 4 });
+  });
+
+  it('serializes with sorted keys', () => {
+    counter = 0;
+    const text = serializeNumberFile(assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId));
+    const parsed = JSON.parse(text) as { drinks: Record<string, unknown> };
+    expect(Object.keys(parsed.drinks)).toEqual([...Object.keys(parsed.drinks)].sort());
+    expect(text.endsWith('\n')).toBe(true);
+  });
+});
+
+describe('catalogSql against the API migrations', () => {
+  counter = 0;
+  const numbers = assignNumbers(emptyNumberFile(), catalog.brands, catalog.drinks, testId);
+
+  it('loads brands, drinks, regions, variants and one unverified rarity review per drink', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    expect(count(db, 'SELECT count(*) AS n FROM brands')).toBe(3);
+    expect(count(db, 'SELECT count(*) AS n FROM drinks')).toBe(5);
+    expect(count(db, 'SELECT count(*) AS n FROM variants')).toBe(catalog.variants.length);
+    expect(count(db, 'SELECT count(*) AS n FROM drink_regions')).toBe(catalog.drinks.reduce((n, d) => n + d.regions.length, 0));
+    expect(count(db, "SELECT count(*) AS n FROM rarity_reviews WHERE pass = 'data' AND reviewer = 'pipeline'")).toBe(5);
+    // Every brand, drink and variant reached the change log through the triggers.
+    expect(count(db, 'SELECT count(*) AS n FROM catalog_changes WHERE deleted = 0')).toBe(3 + 5 + catalog.variants.length);
+  });
+
+  it('stores no image or credits yet and keeps the discontinued tier in status', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    expect(count(db, 'SELECT count(*) AS n FROM drinks WHERE image_url IS NOT NULL OR first_logged_by_name IS NOT NULL OR photo_credit_name IS NOT NULL')).toBe(0);
+    const old = db.prepare("SELECT status, rarity FROM drinks WHERE flavor = 'Old Recipe'").get() as { status: string; rarity: string };
+    expect(old).toEqual({ status: 'discontinued', rarity: 'discontinued' });
+  });
+
+  it('is a no-op for the change log when re-run with the same data', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    const before = maxSeq(db);
+    run(db, catalogSql(catalog, numbers, { ...opts, now: '2026-11-26T00:00:00.000Z' }));
+    expect(maxSeq(db)).toBe(before);
+    expect(count(db, 'SELECT count(*) AS n FROM rarity_reviews')).toBe(5);
+  });
+
+  it('moves only the changed drink to the end of the change log', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    const before = maxSeq(db);
+    const renamed = { ...catalog, drinks: catalog.drinks.map((d) => (d.key === 'halden|citrus-rush|reg' ? { ...d, flavor: 'Citrus Rush Classic' } : d)) };
+    run(db, catalogSql(renamed, numbers, opts));
+    const moved = db.prepare('SELECT entity, entity_id FROM catalog_changes WHERE seq > ?').all(before);
+    expect(moved).toEqual([{ entity: 'drink', entity_id: numbers.drinks['halden|citrus-rush|reg']!.id }]);
+  });
+
+  it('clears the demo catalog and the local logs that point at it', () => {
+    const db = freshDb();
+    db.exec(`
+      INSERT INTO brands (id, name, slug, country, updated_at) VALUES ('demo-brand', 'Demo', 'demo', 'US', 'x');
+      INSERT INTO drinks (id, catalog_number, brand_id, flavor, rarity, color_primary, color_secondary, color_accent, source, updated_at)
+        VALUES ('demo-drink', 1, 'demo-brand', 'Demo', 'common', '#000000', '#000000', '#000000', 'manual', 'x');
+      INSERT INTO users (id, display_name, created_at) VALUES ('u1', 'Someone', 'x');
+      INSERT INTO collection (user_id, drink_id, first_logged_at, first_variant_gtin, updated_at) VALUES ('u1', 'demo-drink', 'x', '00000000000000', 'x');
+    `);
+    run(db, catalogSql(catalog, numbers, opts));
+    expect(count(db, "SELECT count(*) AS n FROM drinks WHERE id = 'demo-drink'")).toBe(0);
+    expect(count(db, "SELECT count(*) AS n FROM brands WHERE id = 'demo-brand'")).toBe(0);
+    expect(count(db, 'SELECT count(*) AS n FROM collection')).toBe(0);
+    expect(count(db, 'SELECT min(catalog_number) AS n FROM drinks')).toBe(1);
+  });
+
+  it('keeps a retired drink that users logged as discontinued and deletes one nobody logged', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    const halden = numbers.drinks['halden|citrus-rush|reg']!.id;
+    db.exec(`
+      INSERT INTO users (id, display_name, created_at) VALUES ('u1', 'Someone', 'x');
+      INSERT INTO collection (user_id, drink_id, first_logged_at, first_variant_gtin, updated_at) VALUES ('u1', '${halden}', 'x', '00081234000011', 'x');
+    `);
+    const remaining = catalog.drinks.filter((d) => d.key !== 'halden|citrus-rush|reg' && d.key !== 'brightwake|frost-limited|sf');
+    const next = {
+      brands: catalog.brands.filter((b) => b.key !== 'brightwake'),
+      drinks: remaining,
+      variants: catalog.variants.filter((v) => remaining.some((d) => d.key === v.drinkKey)),
+    };
+    const nextNumbers = assignNumbers(numbers, next.brands, next.drinks);
+    run(db, catalogSql(next, nextNumbers, opts));
+    expect(db.prepare('SELECT status FROM drinks WHERE id = ?').get(halden)).toEqual({ status: 'discontinued' });
+    expect(count(db, `SELECT count(*) AS n FROM drinks WHERE id = '${numbers.drinks['brightwake|frost-limited|sf']!.id}'`)).toBe(0);
+    expect(count(db, "SELECT count(*) AS n FROM brands WHERE slug = 'brightwake'")).toBe(0);
+    expect(count(db, 'SELECT count(*) AS n FROM catalog_changes WHERE deleted = 1')).toBeGreaterThan(0);
+  });
+});
+
+describe('sql helpers', () => {
+  it('escapes quotes and rejects non-finite numbers', () => {
+    expect(sqlValue("Witch's Brew")).toBe("'Witch''s Brew'");
+    expect(sqlValue(null)).toBe('NULL');
+    expect(sqlValue(true)).toBe('1');
+    expect(() => sqlValue(Number.NaN)).toThrow();
+  });
+
+  it('derives stable UUIDs', () => {
+    expect(nameUuid('a')).toBe(nameUuid('a'));
+    expect(nameUuid('a')).not.toBe(nameUuid('b'));
+    expect(nameUuid('a')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it('makes brand slugs unique', () => {
+    const slugs = brandSlugs([
+      { key: 'gorillamind', name: 'Gorilla Mind', drinkCount: 1 },
+      { key: 'gorillamind2', name: 'Gorilla Mind', drinkCount: 1 },
+    ]);
+    expect([...slugs.values()]).toEqual(['gorilla-mind', 'gorilla-mind-2']);
+  });
+
+  it('picks the region as the variant country when it is sold there', () => {
+    const v = catalog.variants[0]!;
+    expect(variantCountry({ ...v, countries: ['CA', 'US'] }, 'US')).toBe('US');
+    expect(variantCountry({ ...v, countries: ['FR'] }, 'US')).toBe('FR');
+    expect(variantCountry({ ...v, countries: [] }, 'US')).toBeNull();
+  });
+
+  it('gives a brand one palette and swaps it for the sugar-free can', () => {
+    const reg = placeholderColors({ brandKey: 'halden', sugarFree: false });
+    const sf = placeholderColors({ brandKey: 'halden', sugarFree: true });
+    expect(sf).toEqual({ primary: reg.secondary, secondary: reg.primary, accent: reg.accent });
+    expect(reg.primary).toMatch(/^#[0-9A-F]{6}$/);
+  });
+});
