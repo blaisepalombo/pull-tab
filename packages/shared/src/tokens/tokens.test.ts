@@ -3,6 +3,7 @@ import {
   fontFamily,
   fontFiles,
   fontSize,
+  minLineHeightRatio,
   ink,
   paper,
   parseHex,
@@ -75,6 +76,13 @@ describe('typography', () => {
       expect(fontSize).toContain(style.fontSize);
       expect(families).toContain(style.fontFamily);
       expect(style.lineHeight).toBeGreaterThanOrEqual(style.fontSize * 0.95);
+    }
+  });
+
+  it('UI and mono line heights clear the font height, so Android does not clip them', () => {
+    for (const [name, style] of Object.entries(text)) {
+      if (style.fontFamily === fontFamily.display) continue;
+      expect([name, style.lineHeight >= style.fontSize * minLineHeightRatio]).toEqual([name, true]);
     }
   });
 

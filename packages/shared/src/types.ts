@@ -240,11 +240,22 @@ export interface FeedEntry {
   rating: number | null;
   /** Length-limited and filtered before it appears. */
   note: string | null;
+  /** Optional photo of the drink (D-20). EXIF, including location, is stripped before upload. */
+  photo?: FeedPhoto | null;
+}
+
+/** A user's photo on a feed entry, served from R2 (D-20). */
+export interface FeedPhoto {
+  url: string;
+  width: number;
+  height: number;
 }
 
 /** POST /feed/:entryId/report */
 export interface ReportRequest {
   reason: 'spam' | 'offensive' | 'other';
+  /** What is being reported. Defaults to the whole entry. */
+  target?: 'entry' | 'note' | 'photo';
   comment?: string;
 }
 

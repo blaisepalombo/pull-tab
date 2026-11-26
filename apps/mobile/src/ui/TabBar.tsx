@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { maxFontScale } from '@app/shared/tokens';
 import { minTapTarget, opacity, radius, size, space, stroke, useTheme } from '../theme';
 import { ScanIcon } from './Icons';
 import { Text } from './Text';
@@ -55,7 +56,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                 })}
               >
                 <ScanIcon color="onPrimary" />
-                <Text variant="label" color="onPrimary" uppercase>
+                <Text variant="label" color="onPrimary" uppercase maxFontSizeMultiplier={maxFontScale.label} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>
@@ -76,7 +77,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               opacity: pressed ? opacity.pressed : 1,
             })}
           >
-            <Text variant="label" color={focused ? 'text' : 'textMuted'}>
+            <Text variant="label" color={focused ? 'text' : 'textMuted'} maxFontSizeMultiplier={maxFontScale.label} numberOfLines={1}>
               {label}
             </Text>
           </Pressable>

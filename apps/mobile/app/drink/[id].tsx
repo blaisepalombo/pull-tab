@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CollectionEntry, Drink } from '@app/shared/types';
@@ -9,14 +9,13 @@ import { CanIllustration } from '../../src/drink/CanIllustration';
 import { creditLine } from '../../src/drink/credit';
 import { drinkFacts } from '../../src/drink/drinkFacts';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
-import { DEMO_LOGGING, logDrink } from '../../src/log/logDrink';
-import { minTapTarget, opacity, radius, size, space, stroke, text, useTheme } from '../../src/theme';
+import { radius, size, space, stroke, text, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
-import { BackIcon } from '../../src/ui/Icons';
+import { BackButton } from '../../src/ui/BackButton';
 import { RatingMarks } from '../../src/ui/RatingMarks';
 import { RuledTable, type Row } from '../../src/ui/RuledTable';
 import { Stamp } from '../../src/ui/Stamp';
-import { Text } from '../../src/ui/Text';
+import { platformText, Text } from '../../src/ui/Text';
 
 export default function DrinkScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,18 +25,15 @@ export default function DrinkScreen() {
   const services = useServices();
   const catalog = useCatalog();
   const { entries } = useCollection();
-  const [logging, setLogging] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const drink = id ? catalog.drink(id) : undefined;
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   if (!drink) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter, gap: space.md }}>
-        <BackButton onPress={back} />
+        <BackButton />
         <Text variant="title">This drink isn't in the catalog.</Text>
-        <Button kind="outline" label="Go to collection" onPress={() => router.replace('/')} />
+        <Button kind="outline" label="Go to collection" onPress={() => router.replace('/collection')} />
       </View>
     );
   }
@@ -46,23 +42,6 @@ export default function DrinkScreen() {
   const variants = catalog.variantsFor(drink.id);
   const facts = drinkFacts(drink, variants);
   const entry = entries.get(drink.id);
-
-  const onLog = async () => {
-    if (logging) return;
-    setLogging(true);
-    setNotice(null);
-    try {
-      const outcome = await logDrink(services, drink.id, new Date());
-      if (outcome === 'needsSignIn') router.push({ pathname: '/sign-in', params: { logDrinkId: drink.id } });
-      else if (outcome === 'added') router.push(`/added/${drink.id}`);
-      else if (outcome === 'alreadyLogged') setNotice('Already in your collection.');
-      else setNotice("This drink can't be logged yet.");
-    } catch {
-      setNotice("Couldn't log this drink. Try again.");
-    } finally {
-      setLogging(false);
-    }
-  };
 
   const rows: Row[] = [
     ...(drink.line ? [{ label: 'Line', value: drink.line }] : []),
@@ -95,7 +74,7 @@ export default function DrinkScreen() {
           justifyContent: 'space-between',
         }}
       >
-        <BackButton onPress={back} />
+        <BackButton />
         <Text variant="dataSmall" color="textMuted">
           {formatCatalogNumber(drink.catalogNumber)}
         </Text>
@@ -141,16 +120,6 @@ export default function DrinkScreen() {
           <RuledTable rows={rows} />
           {entry ? <Notes drink={drink} entry={entry} /> : null}
         </View>
-        {!entry && DEMO_LOGGING ? (
-          <View style={{ gap: space.xs }}>
-            <Button label="Log this drink" disabled={logging} onPress={() => void onLog()} />
-            {notice ? (
-              <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
-                {notice}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
         <Text variant="caption" color="textMuted">
           {creditLine(drink)}
         </Text>
@@ -164,27 +133,6 @@ const DISPLAY_WORD_FIT = 8;
 
 function longestWord(s: string): number {
   return Math.max(...s.split(/\s+/).map((w) => w.length));
-}
-
-function BackButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      onPress={onPress}
-      hitSlop={space.xs}
-      style={({ pressed }) => ({
-        minHeight: minTapTarget,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.xxs,
-        opacity: pressed ? opacity.pressed : 1,
-      })}
-    >
-      <BackIcon small />
-      <Text variant="body">Back</Text>
-    </Pressable>
-  );
 }
 
 function Notes({ drink, entry }: { drink: Drink; entry: CollectionEntry }) {
@@ -241,6 +189,7 @@ function Notes({ drink, entry }: { drink: Drink; entry: CollectionEntry }) {
         multiline
         style={{
           ...text.body,
+          ...platformText,
           color: colors.text,
           minHeight: size.notesMinHeight,
           textAlignVertical: 'top',

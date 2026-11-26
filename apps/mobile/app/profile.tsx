@@ -1,17 +1,18 @@
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SignInButtons } from '../../src/auth/SignInButtons';
-import { completion } from '../../src/collection/filters';
-import { useCatalog, useCollection, useServices, useSession } from '../../src/data/services';
-import { demoDrinkId } from '../../src/data/seed/demoCatalog';
-import { formatPercent } from '../../src/format/format';
-import { DEMO_LOGGING } from '../../src/log/logDrink';
-import { space } from '../../src/theme';
-import { Button } from '../../src/ui/Button';
-import { RuledTable } from '../../src/ui/RuledTable';
-import { Screen } from '../../src/ui/Screen';
-import { ScreenHeader } from '../../src/ui/ScreenHeader';
-import { Text } from '../../src/ui/Text';
+import { SignInButtons } from '../src/auth/SignInButtons';
+import { completion } from '../src/collection/filters';
+import { useCatalog, useCollection, useServices, useSession } from '../src/data/services';
+import { demoDrinkId } from '../src/data/seed/demoCatalog';
+import { formatPercent } from '../src/format/format';
+import { DEMO_LOGGING } from '../src/log/logDrink';
+import { space } from '../src/theme';
+import { Button } from '../src/ui/Button';
+import { RuledTable } from '../src/ui/RuledTable';
+import { Screen } from '../src/ui/Screen';
+import { BackButton } from '../src/ui/BackButton';
+import { ScreenHeader } from '../src/ui/ScreenHeader';
+import { Text } from '../src/ui/Text';
 
 const REGION = 'US';
 /** Drinks the demo collection fills in, with how many days ago each was logged. */
@@ -19,7 +20,7 @@ const DEMO_COLLECTION: [catalogNumber: number, daysAgo: number][] = [
   [88, 40], [156, 33], [207, 30], [391, 21], [412, 9], [533, 6], [117, 5], [420, 3], [547, 2], [612, 1],
 ];
 
-/** Placeholder profile: sign-in for guests, collection totals once signed in (D-12: no consumption stats). */
+/** Profile, opened from the avatar on each tab (D-29). Collection totals only, never consumption (D-12). */
 export default function ProfileScreen() {
   const services = useServices();
   const router = useRouter();
@@ -41,12 +42,13 @@ export default function ProfileScreen() {
       const seenAt = new Date(now - daysAgo * 86400000).toISOString();
       await services.collection.log({ drinkId: id, gtin: variant.gtin, seenAt });
     }
-    router.navigate('/');
+    router.navigate('/collection');
   };
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
+      <BackButton />
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingTop: space.xs, paddingBottom: space.xl }}>
         <ScreenHeader title="Profile" />
         {session ? (
           <>
@@ -58,7 +60,7 @@ export default function ProfileScreen() {
             </View>
             <RuledTable
               rows={[
-                { label: 'Collection', value: `${logged} of ${total}` },
+                { label: 'Collection', value: `${logged} / ${total} collected` },
                 { label: 'Complete', value: formatPercent(logged, total) },
                 { label: 'Brands', value: `${brandsStarted} started` },
                 { label: 'Rated', value: `${rated} of ${logged}` },

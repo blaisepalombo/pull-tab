@@ -5,15 +5,27 @@ import { Emitter, type KeyValueStorage } from '../storage';
 /** Matches the API's limit for notes. */
 export const NOTES_MAX_LENGTH = 500;
 
+/**
+ * Your own log history for one drink. Private (D-12 exception): it only orders your
+ * Collection by "Most logged" and "Recently logged". It is never shown as a number,
+ * never totalled, never earns a badge and never reaches the feed.
+ */
+export interface LogHistory {
+  count: number;
+  lastLoggedAt: IsoDateTime;
+}
+
 export interface CollectionSnapshot {
   /** Null for guests: nothing is logged. */
   userId: Id | null;
   entries: ReadonlyMap<Id, CollectionEntry>;
+  history: ReadonlyMap<Id, LogHistory>;
 }
 
 interface Persisted {
   entries: CollectionEntry[];
   outbox: LogRequest[];
+  history?: (LogHistory & { drinkId: Id })[];
 }
 
 export interface LogInput {
@@ -24,7 +36,7 @@ export interface LogInput {
 
 export class CollectionError extends Error {}
 
-const EMPTY: CollectionSnapshot = { userId: null, entries: new Map() };
+const EMPTY: CollectionSnapshot = { userId: null, entries: new Map(), history: new Map() };
 
 /**
  * The signed-in user's collection, kept on the phone (D-04, D-11). Every log is queued
@@ -66,15 +78,23 @@ export class CollectionStore extends Emitter {
     if (generation !== this.generation) return;
     this.outboxItems = saved?.outbox ?? [];
     const entries = saved?.entries ?? [];
-    this.publish({ userId, entries: new Map(entries.map((e) => [e.drinkId, e])) });
+    // Collections saved before history existed count each entry as one log.
+    const history = saved?.history ?? entries.map((e) => ({ drinkId: e.drinkId, count: 1, lastLoggedAt: e.firstLoggedAt }));
+    this.publish({
+      userId,
+      entries: new Map(entries.map((e) => [e.drinkId, e])),
+      history: new Map(history.map(({ drinkId, count, lastLoggedAt }) => [drinkId, { count, lastLoggedAt }])),
+    });
   }
 
   /** Logs a drink. `addedToCollection` is true only the first time (it triggers the stamp moment). */
   async log(input: LogInput): Promise<{ addedToCollection: boolean; entry: CollectionEntry }> {
     const userId = this.requireUser();
     this.outboxItems = [...this.outboxItems, { clientLogId: this.newId(), barcode: input.gtin, format: 'gtin14', seenAt: input.seenAt }];
+    const history = this.withLog(input.drinkId, input.seenAt);
     const existing = this.snapshot.entries.get(input.drinkId);
     if (existing) {
+      this.publish({ ...this.snapshot, history });
       await this.save(userId);
       return { addedToCollection: false, entry: existing };
     }
@@ -86,9 +106,15 @@ export class CollectionStore extends Emitter {
       notes: null,
       updatedAt: input.seenAt,
     };
-    this.publish({ userId, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry) });
+    this.publish({ userId, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), history });
     await this.save(userId);
     return { addedToCollection: true, entry };
+  }
+
+  private withLog(drinkId: Id, seenAt: IsoDateTime): Map<Id, LogHistory> {
+    const prev = this.snapshot.history.get(drinkId);
+    const lastLoggedAt = prev && Date.parse(prev.lastLoggedAt) > Date.parse(seenAt) ? prev.lastLoggedAt : seenAt;
+    return new Map(this.snapshot.history).set(drinkId, { count: (prev?.count ?? 0) + 1, lastLoggedAt });
   }
 
   /** Sets rating (whole number 1–5, or null) and notes (trimmed, empty clears them). */
@@ -107,7 +133,7 @@ export class CollectionStore extends Emitter {
       if (notes.length > NOTES_MAX_LENGTH) throw new CollectionError(`Notes can be up to ${NOTES_MAX_LENGTH} characters.`);
       next.notes = notes === '' ? null : notes;
     }
-    this.publish({ userId, entries: new Map(this.snapshot.entries).set(drinkId, next) });
+    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(drinkId, next) });
     await this.save(userId);
     return next;
   }
@@ -122,7 +148,11 @@ export class CollectionStore extends Emitter {
   }
 
   private async save(userId: Id): Promise<void> {
-    const data: Persisted = { entries: [...this.snapshot.entries.values()], outbox: this.outboxItems };
+    const data: Persisted = {
+      entries: [...this.snapshot.entries.values()],
+      outbox: this.outboxItems,
+      history: [...this.snapshot.history].map(([drinkId, h]) => ({ drinkId, ...h })),
+    };
     await this.storage.set(key(userId), JSON.stringify(data));
   }
 
@@ -138,12 +168,25 @@ function parsePersisted(raw: string | null): Persisted | null {
   try {
     const data: unknown = JSON.parse(raw);
     if (typeof data !== 'object' || data === null) return null;
-    const { entries, outbox } = data as Record<string, unknown>;
+    const { entries, outbox, history } = data as Record<string, unknown>;
     if (!Array.isArray(entries) || !Array.isArray(outbox)) return null;
     const validEntry = (e: unknown) =>
       typeof e === 'object' && e !== null && typeof (e as CollectionEntry).drinkId === 'string' && typeof (e as CollectionEntry).firstLoggedAt === 'string';
     if (!entries.every(validEntry)) return null;
-    return { entries: entries as CollectionEntry[], outbox: outbox as LogRequest[] };
+    const validHistory = (h: unknown) =>
+      typeof h === 'object' &&
+      h !== null &&
+      typeof (h as { drinkId: unknown }).drinkId === 'string' &&
+      Number.isInteger((h as LogHistory).count) &&
+      typeof (h as LogHistory).lastLoggedAt === 'string';
+    // History only orders the grid, so a bad one is rebuilt from the entries rather than
+    // costing the user their collection or unsent logs.
+    const historyOk = Array.isArray(history) && history.every(validHistory);
+    return {
+      entries: entries as CollectionEntry[],
+      outbox: outbox as LogRequest[],
+      ...(historyOk ? { history: history as NonNullable<Persisted['history']> } : null),
+    };
   } catch {
     return null;
   }

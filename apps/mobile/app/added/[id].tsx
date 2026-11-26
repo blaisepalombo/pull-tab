@@ -99,7 +99,7 @@ export default function AddedScreen() {
       </View>
       <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>
         <Button label="Rate it" onPress={() => router.dismissTo(`/drink/${drink.id}`)} />
-        <Button kind="plain" label="Back to collection" onPress={() => router.dismissTo('/')} />
+        <Button kind="plain" label="Back to collection" onPress={() => router.dismissTo('/collection')} />
       </View>
     </View>
   );

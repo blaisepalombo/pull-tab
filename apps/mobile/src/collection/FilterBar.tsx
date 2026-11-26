@@ -1,10 +1,12 @@
-import { Pressable, View } from 'react-native';
+import { useRef, type ComponentRef } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { minTapTarget, opacity, radius, space, useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import type { CollectionFilter, StatusFilter } from './filters';
 
 const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
+  { value: 'logged', label: 'Logged' },
   { value: 'missing', label: 'Missing' },
   { value: 'rare', label: 'Rare' },
 ];
@@ -16,10 +18,27 @@ interface Props {
   onBrands: () => void;
 }
 
-/** All / Missing / Rare, plus Brands at the right. The active option is filled ink. */
+/**
+ * All / Logged / Missing / Rare, plus Brands at the right. The active option is filled ink.
+ * At normal text sizes it fits the width; at large text it scrolls sideways instead of
+ * running off the screen.
+ */
 export function FilterBar({ filter, brandName, onStatus, onBrands }: Props) {
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xxs }}>
+    // Runs to the screen edges, so when it scrolls the options slide off the edge, not the gutter.
+    <ScrollView
+      ref={scroller}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="tablist"
+      style={{ marginHorizontal: -space.gutter }}
+      // A chosen brand sits at the end; keep it in view when the bar overflows.
+      onContentSizeChange={() => {
+        if (brandName) scroller.current?.scrollToEnd({ animated: false });
+      }}
+      contentContainerStyle={{ flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xxs, paddingHorizontal: space.gutter }}
+    >
       {STATUSES.map((s) => (
         <FilterOption
           key={s.value}
@@ -35,7 +54,7 @@ export function FilterBar({ filter, brandName, onStatus, onBrands }: Props) {
         onPress={onBrands}
         hint="Choose a brand"
       />
-    </View>
+    </ScrollView>
   );
 }
 
