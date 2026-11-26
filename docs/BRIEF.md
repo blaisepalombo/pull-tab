@@ -30,7 +30,7 @@ It's a drink log first. Collecting is the goal, but nothing about it is a game: 
 **Later:** friends and follows, leaderboards, a "spotted here" map built from sightings, trading, voting to replace bad photos, more regions.
 
 ## Platforms
-iOS and Android launch together from one Expo codebase. This needs an Apple Developer account ($99/yr) and a Google Play account ($25 once).
+**iOS launches first** on the App Store, with TestFlight for beta (D-32). Android follows from the same Expo codebase once there's a Google Play account. EAS builds run under the Expo account `blaise6`, and the app ID is `app.pulltab`.
 
 ## Tech stack (D-19)
 | Part | Choice |
@@ -97,12 +97,12 @@ Target: beat 530 drinks / 48 brands in the US set.
 4. **Scanning:** scan to log, the stamp moment, sightings
 5. **Badges, rarity display, completion stats, profile**
 6. **Feed + submissions + admin page**
-7. **Polish:** privacy policy, attribution screen, store assets → TestFlight and Play internal testing
+7. **Polish:** privacy policy, attribution screen, store assets → TestFlight → App Store (Android later, D-32)
 
 Milestones 1, 2 and 3 can run in parallel.
 
 ## Accounts the owner needs to set up
-- Apple Developer ($99/yr) and Google Play Console ($25)
+- Apple Developer ($99/yr): has it. Google Play Console ($25): later, for Android (D-32)
 - Google Cloud project for the Google sign-in OAuth clients (free)
 - Enable R2 in the Cloudflare dashboard (free tier; covered by the existing plan)
 - Expo account for EAS builds (free tier)
