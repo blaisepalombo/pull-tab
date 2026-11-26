@@ -11,7 +11,7 @@
 - `docs/workflow.md`: how features move from spec to merge, and which agent does what.
 
 ## Stack (D-19)
-- **App (`apps/mobile`):** Expo (React Native) + TypeScript (strict), Expo Router, Reanimated, expo-camera, expo-haptics, expo-secure-store. EAS dev builds (native sign-in won't run in Expo Go). iOS and Android together.
+- **App (`apps/mobile`):** Expo (React Native) + TypeScript (strict), Expo Router, Reanimated, expo-camera, expo-haptics, expo-secure-store. EAS dev builds (native sign-in won't run in Expo Go). iOS first, Android later (D-32). Expo account: `blaise6`. App ID: `app.pulltab`.
 - **API (`apps/api`):** a Cloudflare Worker using Hono + TypeScript and zod, with OpenAPI docs generated from the zod schemas. Tests use Vitest with `@cloudflare/vitest-pool-workers`.
 - **Database:** Cloudflare D1 (SQLite) with Drizzle ORM. Schema changes only through migrations.
 - **Images:** Cloudflare R2 + CDN.
