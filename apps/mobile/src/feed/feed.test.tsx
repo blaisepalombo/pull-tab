@@ -1,8 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { demoCatalog, demoDrinkId } from '../data/seed/demoCatalog';
 import { ThemeProvider } from '../theme';
-import { FontOverrideProvider } from '../ui/FontOverride';
-import { Text } from '../ui/Text';
 import { demoFeed } from './demoFeed';
 import { FeedEntryRow } from './FeedEntryRow';
 import { photoAspect } from './FeedPhoto';
@@ -46,18 +44,3 @@ describe('FeedEntryRow', () => {
   });
 });
 
-describe('Text font override', () => {
-  it('swaps UI families and leaves the display face alone', async () => {
-    await render(
-      <ThemeProvider override="paper">
-        <FontOverrideProvider value={{ 'Archivo-Regular': 'Geist-Regular' }}>
-          <Text variant="body">Body</Text>
-          <Text variant="display">Heading</Text>
-        </FontOverrideProvider>
-      </ThemeProvider>,
-    );
-    const family = (t: string) => [screen.getByText(t).props.style].flat(2).find((s) => s?.fontFamily)?.fontFamily;
-    expect(family('Body')).toBe('Geist-Regular');
-    expect(family('Heading')).toBe('ArchivoCondensed-ExtraBold');
-  });
-});

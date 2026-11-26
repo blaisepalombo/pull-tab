@@ -17,6 +17,8 @@ export const size = {
   gridCardHeight: 156,
   /** Grid columns in the collection. */
   gridColumns: 3,
+  /** Grid columns once system text is larger than `largeTextScale`. */
+  gridColumnsLargeText: 2,
   /** One rating square (filled squares are this size; empty ones draw a hairline inside it). */
   ratingMark: 14,
   /** Rating squares on the drink page are tappable, so each sits in a tap target this wide. */

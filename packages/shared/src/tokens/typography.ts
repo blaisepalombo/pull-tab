@@ -74,7 +74,13 @@ export const minLineHeightRatio = 1.33;
 
 /**
  * Largest system text-size multiplier each kind of text follows. Body text scales far
- * for accessibility; the condensed display headings stop earlier so they don't wrap
- * or overflow the screen.
+ * for accessibility; the condensed display headings and the tiny card labels (catalog
+ * number, brand tag) stop earlier so they don't crowd a card or overflow the screen.
  */
-export const maxFontScale = { display: 1.2, text: 1.6 } as const;
+export const maxFontScale = { display: 1.2, label: 1.3, text: 1.6 } as const;
+
+/** Variants capped at `maxFontScale.label`. */
+export const smallLabelVariants = ['catalogNumber', 'brandTag'] as const satisfies readonly TextVariant[];
+
+/** System text size above which the Collection grid drops from 3 columns to 2. */
+export const largeTextScale = 1.2;

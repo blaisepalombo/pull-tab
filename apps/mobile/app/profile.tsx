@@ -82,7 +82,6 @@ export default function ProfileScreen() {
             <SignInButtons />
           </>
         )}
-        {__DEV__ ? <Button kind="plain" label="Type specimens" onPress={() => router.push('/type-specimens')} /> : null}
         <Text variant="caption" color="textMuted">
           Unofficial. Not affiliated with any brand.
         </Text>
