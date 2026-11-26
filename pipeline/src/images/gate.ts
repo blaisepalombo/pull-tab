@@ -3,7 +3,7 @@
  * photo and its background-removal mask. Every failed check adds a reason; an image passes
  * only with no reasons. Thresholds are named so the review sheet can show why.
  */
-import type { Box, Component } from './mask';
+import type { Box, Component, EdgeContact } from './mask';
 
 export const GATE = {
   /** Shortest side of the original photo, px. */
@@ -15,15 +15,28 @@ export const GATE = {
   /** Foreground share of the frame: below means nothing was found, above means a close-up crop. */
   minCoverage: 0.03,
   maxCoverage: 0.85,
-  /** Subject box within this share of an edge counts as touching it (cut off by the frame). */
-  edgeMargin: 0.01,
-  /** Height ÷ width of an upright can, from a short wide can (~1.3) to a slim one (~3.4). */
-  minAspect: 1.3,
+  /**
+   * Share of a border strip the mask may cover before the can counts as cut off by the frame.
+   * Measured on actual contact, not the box, so a can that only comes close still passes.
+   */
+  maxEdgeContact: 0.02,
+  /** Height ÷ width of an upright can: a 7.5 oz can is ~1.6, a slim can ~3.4. Retail boxes and multipacks are wider. */
+  minAspect: 1.5,
   maxAspect: 3.6,
   /** Mask area ÷ box area. An upright can fills its box; a tilted or hand-held one doesn't. */
   minFill: 0.7,
+  /** Above this the outline is a near-perfect rectangle: a box or carton, since a can has rounded rims and shoulders. */
+  maxFillForCan: 0.97,
   /** A second component this large relative to the main one means more than one product. */
   secondProductRatio: 0.25,
+  /** Share of the cutout sticking out past the can's straight sides that counts as something else in frame. */
+  maxProtrusion: 0.03,
+  /** A fingertip is small: this much protrusion, if mostly skin and on one side, is a hand. */
+  minHandProtrusion: 0.0008,
+  /** Share of the protrusion on one side for it to count as a hand rather than a curved bottle. */
+  minHandOneSided: 0.75,
+  /** Share of those protruding pixels that are skin-colored for the protrusion to count as a hand. */
+  minHandSkin: 0.3,
 } as const;
 
 export type RejectReason =
@@ -35,7 +48,9 @@ export type RejectReason =
   | 'cropped'
   | 'not_upright'
   | 'irregular_shape'
-  | 'several_products';
+  | 'several_products'
+  | 'packaging'
+  | 'hand_in_frame';
 
 export const REASON_TEXT: Record<RejectReason, string> = {
   too_small: `photo under ${GATE.minSidePx} px on its short side`,
@@ -45,8 +60,10 @@ export const REASON_TEXT: Record<RejectReason, string> = {
   too_close: 'can fills almost the whole frame (close-up crop)',
   cropped: 'can is cut off by the edge of the photo',
   not_upright: 'shape is not an upright can (lying down, angled or a pack)',
-  irregular_shape: 'outline is not can-shaped (tilted, held in a hand or partly hidden)',
+  irregular_shape: 'outline is not can-shaped (tilted, partly hidden or something beside it)',
   several_products: 'more than one product in the photo',
+  packaging: 'shows packaging, not the single drink (multipack barcode, or a box-shaped cutout)',
+  hand_in_frame: 'a hand or fingers are part of the cutout',
 };
 
 export interface GateInput {
@@ -60,6 +77,31 @@ export interface GateInput {
   maskHeight: number;
   /** Laplacian variance of the subject on the 512 px copy. */
   sharpness: number;
+  /** Mask contact with each border (see `edgeContact`). */
+  edges: EdgeContact;
+  /** Share of the cutout outside the can's straight sides (see `outline`). */
+  protrusion: number;
+  /** Share of the protruding pixels that are skin-colored (see `skinShare`). */
+  protrusionSkin: number;
+  /** Share of the protrusion on its larger side (see `outline`). */
+  protrusionOneSided: number;
+  /** Pack count of the barcode the photo belongs to; above 1 is a multipack (D-02). */
+  packCount: number;
+}
+
+/** The measurements behind the verdict, kept in the manifest and shown on the review sheet. */
+export interface GateMetrics {
+  coverage: number;
+  aspect: number;
+  fill: number;
+  edgeContact: number;
+  secondProduct: number;
+  protrusion: number;
+  protrusionSkin: number;
+  protrusionOneSided: number;
+  sharpness: number;
+  subjectHeight: number;
+  packCount: number;
 }
 
 export interface GateResult {
@@ -69,9 +111,11 @@ export interface GateResult {
   quality: number;
   /** The main subject's box in original-photo pixels, or null when there is none. */
   subject: Box | null;
+  metrics: GateMetrics | null;
 }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const round = (n: number, places = 3) => Math.round(n * 10 ** places) / 10 ** places;
 
 export function scaleBox(box: Box, sx: number, sy: number): Box {
   return { x: box.x * sx, y: box.y * sy, w: box.w * sx, h: box.h * sy };
@@ -80,9 +124,10 @@ export function scaleBox(box: Box, sx: number, sy: number): Box {
 export function evaluate(input: GateInput): GateResult {
   const reasons: RejectReason[] = [];
   if (Math.min(input.width, input.height) < GATE.minSidePx) reasons.push('too_small');
+  if (input.packCount > 1) reasons.push('packaging');
 
   const main = input.components[0];
-  if (!main) return { pass: false, reasons: [...reasons, 'no_subject'], quality: 0, subject: null };
+  if (!main) return { pass: false, reasons: [...reasons, 'no_subject'], quality: 0, subject: null, metrics: null };
 
   const maskArea = input.maskWidth * input.maskHeight;
   const coverage = input.components.reduce((n, c) => n + c.area, 0) / maskArea;
@@ -90,10 +135,9 @@ export function evaluate(input: GateInput): GateResult {
   if (coverage > GATE.maxCoverage) reasons.push('too_close');
 
   const { box } = main;
-  const mx = GATE.edgeMargin * input.maskWidth;
-  const my = GATE.edgeMargin * input.maskHeight;
-  const touches = box.x <= mx || box.y <= my || box.x + box.w >= input.maskWidth - mx || box.y + box.h >= input.maskHeight - my;
-  if (touches) reasons.push('cropped');
+  const { top, bottom, left, right } = input.edges;
+  const edgeContact = Math.max(top, bottom, left, right);
+  if (edgeContact > GATE.maxEdgeContact) reasons.push('cropped');
 
   const subject = scaleBox(box, input.width / input.maskWidth, input.height / input.maskHeight);
   const aspect = subject.h / subject.w;
@@ -101,9 +145,16 @@ export function evaluate(input: GateInput): GateResult {
 
   const fill = main.area / (box.w * box.h);
   if (fill < GATE.minFill) reasons.push('irregular_shape');
+  if (fill > GATE.maxFillForCan) reasons.push('packaging');
+
+  const hand =
+    input.protrusion > GATE.minHandProtrusion && input.protrusionSkin >= GATE.minHandSkin && input.protrusionOneSided >= GATE.minHandOneSided;
+  if (hand) reasons.push('hand_in_frame');
+  else if (input.protrusion > GATE.maxProtrusion) reasons.push('irregular_shape');
 
   const second = input.components[1];
-  if (second && second.area >= GATE.secondProductRatio * main.area) reasons.push('several_products');
+  const secondProduct = second ? second.area / main.area : 0;
+  if (secondProduct >= GATE.secondProductRatio) reasons.push('several_products');
 
   if (subject.h < GATE.minSubjectHeightPx) reasons.push('subject_too_small');
   if (input.sharpness < GATE.minSharpness) reasons.push('blurry');
@@ -111,5 +162,23 @@ export function evaluate(input: GateInput): GateResult {
   const quality =
     0.4 * clamp01(input.sharpness / (GATE.minSharpness * 4)) + 0.3 * clamp01(subject.h / 1200) + 0.3 * clamp01((fill - 0.5) / 0.45);
   const unique = [...new Set(reasons)];
-  return { pass: unique.length === 0, reasons: unique, quality: Math.round(quality * 100) / 100, subject };
+  return {
+    pass: unique.length === 0,
+    reasons: unique,
+    quality: Math.round(quality * 100) / 100,
+    subject,
+    metrics: {
+      coverage: round(coverage),
+      aspect: round(aspect, 2),
+      fill: round(fill),
+      edgeContact: round(edgeContact),
+      secondProduct: round(secondProduct),
+      protrusion: round(input.protrusion),
+      protrusionSkin: round(input.protrusionSkin),
+      protrusionOneSided: round(input.protrusionOneSided),
+      sharpness: Math.round(input.sharpness),
+      subjectHeight: Math.round(subject.h),
+      packCount: input.packCount,
+    },
+  };
 }

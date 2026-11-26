@@ -25,6 +25,7 @@ function row(e: ImageEntry, names: Map<string, string>, paths: SheetPaths): stri
         : `<b class="fail">Rejected</b>: ${e.reasons.map((r) => esc(REASON_TEXT[r])).join('; ')}`;
   return `<tr class="${e.status}">
   <td><div class="name">${esc(names.get(e.drinkKey) ?? e.drinkKey)}</div><div class="meta">${verdict}</div>
+    ${e.metrics ? `<div class="meta">${esc(Object.entries(e.metrics).map(([k, v]) => `${k} ${v}`).join(' · '))}</div>` : ''}
     <div class="meta">Photo: ${esc(e.author)} · ${esc(e.license)} · <a href="${esc(e.sourceUrl)}">Open Food Facts</a></div></td>
   <td><img loading="lazy" src="${esc(paths.original(e))}" alt="Original photo"></td>
   <td class="card">${processed ? `<img loading="lazy" src="${esc(processed)}" alt="Processed card image">` : '—'}</td>

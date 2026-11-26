@@ -76,6 +76,7 @@ function entry(overrides: Partial<ImageEntry>): ImageEntry {
     reasons: [],
     error: null,
     quality: 0.8,
+    metrics: null,
     file: 'processed/a.webp',
     sha256: 'x',
     r2Key: 'drinks/00000000-0000-4000-8000-000000000001.webp',

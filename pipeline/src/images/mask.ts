@@ -58,6 +58,48 @@ export function components(mask: Gray, threshold = 128): Component[] {
   return out.sort((a, b) => b.area - a.area);
 }
 
+export interface EdgeContact {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * Share (0-1) of each border strip, `band` px deep, that is foreground. A can cut off by the
+ * frame covers a real stretch of the border; one that only comes close covers none of it.
+ */
+export function edgeContact(mask: Gray, band = 2, threshold = 128): EdgeContact {
+  const { width, height, data } = mask;
+  const on = (x: number, y: number) => data[y * width + x]! >= threshold;
+  const share = (count: number, total: number) => (total === 0 ? 0 : count / total);
+  let top = 0;
+  let bottom = 0;
+  let left = 0;
+  let right = 0;
+  for (let x = 0; x < width; x++) {
+    let t = false;
+    let b = false;
+    for (let d = 0; d < band; d++) {
+      t ||= on(x, d);
+      b ||= on(x, height - 1 - d);
+    }
+    if (t) top++;
+    if (b) bottom++;
+  }
+  for (let y = 0; y < height; y++) {
+    let l = false;
+    let r = false;
+    for (let d = 0; d < band; d++) {
+      l ||= on(d, y);
+      r ||= on(width - 1 - d, y);
+    }
+    if (l) left++;
+    if (r) right++;
+  }
+  return { top: share(top, width), bottom: share(bottom, width), left: share(left, height), right: share(right, height) };
+}
+
 /**
  * Sharpness: variance of the 4-neighbor Laplacian, over pixels inside `region` (or the whole
  * image). Blurry photos have few strong edges, so a low variance.

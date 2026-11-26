@@ -27,6 +27,9 @@ const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf
 const numbers = parseNumberFile(await readFile(join(PIPELINE_DIR, 'catalog-numbers.json'), 'utf8'));
 const brandName = new Map(catalog.brands.map((b) => [b.key, b.name]));
 const names = new Map(catalog.drinks.map((d) => [d.key, `${brandName.get(d.brandKey) ?? d.brandKey} ${d.flavor}${d.sugarFree ? ' (sugar-free)' : ''}`]));
+// The photo's own barcode (its OFF product page) tells whether it shows a multipack (D-02).
+const packByCode = new Map(catalog.variants.map((v) => [v.offCode, v.packCount]));
+const packCountFor = (sourceUrl: string) => packByCode.get(sourceUrl.split('/').pop() ?? '') ?? 1;
 const segment = await createSegmenter(join(MODELS_DIR, 'isnet-general-use.onnx'));
 await mkdir(PROCESSED_DIR, { recursive: true });
 await mkdir(REVIEW_DIR, { recursive: true });
@@ -50,14 +53,15 @@ for (const [i, d] of drinks.entries()) {
     reasons: [],
     error: null,
     quality: 0,
+    metrics: null,
     file: null,
     sha256: null,
     r2Key: null,
     modifications: MODIFICATIONS,
   };
   try {
-    const { gate, webp } = await processPhoto(await readFile(cachePath(ORIGINALS_DIR, image.url)), segment);
-    const entry: ImageEntry = { ...base, status: gate.pass ? 'passed' : 'rejected', reasons: gate.reasons, quality: gate.quality };
+    const { gate, webp } = await processPhoto(await readFile(cachePath(ORIGINALS_DIR, image.url)), segment, packCountFor(image.sourceUrl ?? ''));
+    const entry: ImageEntry = { ...base, status: gate.pass ? 'passed' : 'rejected', reasons: gate.reasons, quality: gate.quality, metrics: gate.metrics };
     if (webp && gate.pass) {
       const file = `processed/${fileStem}.webp`;
       await writeFile(join(IMAGES_DIR, file), webp);

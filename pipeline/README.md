@@ -21,8 +21,19 @@ npm test -w pipeline
 - **Normalize**: barcodes through `normalizeGtin` (ambiguous 8-digit codes go to `ambiguous-gtins.json`), brand cleanup and aliases (`src/normalize/brandAliases.ts`), flavor and sugar-free, can size and pack count, caffeine and sugar per 100 ml.
 - **Group** (D-02): one drink per brand + flavor + sugar-free. Sizes and multipacks are variants.
 - **Rarity** (D-09): first data pass only, always `verified: false`.
-- **Images** (D-07): only OFF front-image URLs with uploader, license and source URL. Nothing is downloaded.
+- **Images** (D-07): the catalog records only OFF front-image URLs with uploader, license and source URL. The image steps below download and process them.
 
 `data/` is gitignored. Tests use the invented fixture in `test/fixtures/`.
 
 Import `@app/shared` through its subpaths (`@app/shared/gtin`, `@app/shared/types`): under tsx the package's `export *` barrel doesn't expose named exports.
+
+**Images (issue #7, D-07, D-10):**
+```
+npm run images:fetch -w pipeline     # OFF front photos → data/images/original (1 request/s, cached)
+npm run images:process -w pipeline   # background removal + gate + framing → data/images/processed, review.html, data/out/images-us.json
+npm run images:upload -w pipeline    # dry run; add -- --reviewed only after the owner approves review.html
+```
+- **Background removal:** IS-Net (`isnet-general-use.onnx`, Apache-2.0, 179 MB) on `onnxruntime-node` (MIT). Put the model at `data/models/isnet-general-use.onnx` and check its MD5 against rembg's published `fc16ebd8b0c10d971d3513d564d01e29`.
+- **Gate** (`src/images/gate.ts`): photo and can size, sharpness, cut off by the frame (real edge contact), upright can shape, outline fill and a single product. Every rejection records its reasons.
+- **Framing** (`src/images/framing.ts`): 600×900 transparent canvas; every can is 780 px tall, centered and standing on the same baseline. Output is WebP.
+- **Manifest:** keyed by drink, with author, license (CC BY-SA, a derivative), source URL, source, quality and the R2 key `drinks/<drinkId>.webp`. Upload goes only to `pull-tab-images`.

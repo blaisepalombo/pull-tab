@@ -3,7 +3,7 @@
  * credited Open Food Facts front photo. Processed images are derivatives of CC BY-SA photos
  * and keep that license and the original credit (D-07).
  */
-import type { RejectReason } from './gate';
+import type { GateMetrics, RejectReason } from './gate';
 
 export type ImageStatus = 'passed' | 'rejected' | 'error';
 
@@ -25,6 +25,8 @@ export interface ImageEntry {
   error: string | null;
   /** 0-1 from the gate; 0 when rejected before scoring. */
   quality: number;
+  /** The gate's measurements, so a verdict can be checked; null when the photo couldn't be read. */
+  metrics: GateMetrics | null;
   /** Processed WebP, relative to the images folder; null unless passed. */
   file: string | null;
   sha256: string | null;
