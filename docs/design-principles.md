@@ -36,7 +36,7 @@ The standard every screen is judged against. The design critic agent cites these
 Your collection is a catalogue of specimen cards. It's cool paper, ink and narrow uppercase headings, with every number in monospace. Cobalt ink is the only accent, used for the stamp. Source mockup: `design/canvas/project/Archive.dc.html`.
 
 ### Signature elements
-- **Specimen card:** a 1px hairline border, 2px radius, `No.0412` and the rarity letter (C/U/R/L/D) across the top, a hairline above the name.
+- **Specimen card:** a 1px hairline border, 2px radius, `No.0412` across the top, a hairline above the name. No rarity letter (D-33).
 - **Not-yet-found card:** no fill, a dashed can outline, "Not yet found" in muted text.
 - **Stamp:** a cobalt border with cobalt text, rotated −8°, uppercase. Says "LOGGED" plus the date and a coarse area if location is on. It appears on the drink page and in the "added to your collection" moment, and nowhere else.
 - **Ruled tables:** a 1px ink rule at the top and bottom, hairlines between rows, labels muted, values in mono.

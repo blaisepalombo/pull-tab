@@ -5,7 +5,6 @@ import { groupsInRegion, normalizeAll, toCatalog } from '../src/build';
 import { findCaffeineSpread, findNearDuplicates, groupDrinks, mergeDuplicates, resolveUnknownSugar, type DrinkGroup } from '../src/group';
 import { imageFolder, selectFrontImage } from '../src/images';
 import { OffProduct } from '../src/off/schema';
-import { firstPassRarity, percentile } from '../src/rarity';
 import { computeStats } from '../src/stats';
 import type { ProductRecord } from '../src/types';
 
@@ -76,11 +75,11 @@ describe('toCatalog', () => {
     });
   });
 
-  it('assigns unverified first-pass rarity', () => {
-    const tiers = Object.fromEntries(catalog.drinks.map((d) => [d.key, d.rarity.tier]));
-    expect(tiers['voltfern|old-recipe|reg']).toBe('discontinued');
-    expect(tiers['brightwake|frost-limited|sf']).toBe('limited');
-    expect(catalog.drinks.every((d) => d.rarity.verified === false)).toBe(true);
+  it('tags only facts from the data (D-33)', () => {
+    const byKey = Object.fromEntries(catalog.drinks.map((d) => [d.key, d]));
+    expect(byKey['voltfern|old-recipe|reg']).toMatchObject({ status: 'discontinued', limitedEdition: false });
+    expect(byKey['brightwake|frost-limited|sf']).toMatchObject({ status: 'active', limitedEdition: true });
+    expect(catalog.drinks.filter((d) => d.limitedEdition).map((d) => d.key)).toEqual(['brightwake|frost-limited|sf']);
   });
 });
 
@@ -114,7 +113,7 @@ function record(overrides: Partial<ProductRecord>): ProductRecord {
     caffeineImplausible: false,
     image: null,
     uniqueScans: 1,
-    limitedSignal: false,
+    limitedEdition: false,
     obsolete: false,
     ...overrides,
   };
@@ -147,28 +146,22 @@ describe('grouping problem detectors', () => {
   });
 });
 
-describe('rarity rules', () => {
-  const t = { scansMedian: 10, scansP80: 50 };
-
-  it('rates a widely sold, often scanned drink common', () => {
-    const g = group('g', 'Citrus Rush', [record({ countryCount: 4, uniqueScans: 60 }), record({})]);
-    expect(firstPassRarity(g, t)).toMatchObject({ tier: 'common', nearBoundary: false });
+describe('factual tags (D-33)', () => {
+  it('marks a drink discontinued only when every barcode is obsolete', () => {
+    const all = toCatalog([group('a', 'A', [record({ obsolete: true }), record({ gtin: '00081234000028' as ProductRecord['gtin'], obsolete: true })])]);
+    const some = toCatalog([group('b', 'B', [record({ obsolete: true }), record({ gtin: '00081234000028' as ProductRecord['gtin'] })])]);
+    expect(all.drinks[0]?.status).toBe('discontinued');
+    expect(some.drinks[0]?.status).toBe('active');
   });
 
-  it('rates a single-barcode, rarely scanned drink uncommon', () => {
-    const g = group('g', 'Citrus Rush', [record({ uniqueScans: 1 })]);
-    expect(firstPassRarity(g, t)).toMatchObject({ tier: 'uncommon', nearBoundary: false });
+  it('marks a limited edition when any barcode says so outright', () => {
+    const c = toCatalog([group('c', 'C', [record({}), record({ gtin: '00081234000028' as ProductRecord['gtin'], limitedEdition: true })])]);
+    expect(c.drinks[0]?.limitedEdition).toBe(true);
+    expect(toCatalog([group('d', 'D', [record({})])]).drinks[0]?.limitedEdition).toBe(false);
   });
 
-  it('marks drinks at the common/uncommon line as near a boundary', () => {
-    const g = group('g', 'Citrus Rush', [record({ uniqueScans: 12 })]);
-    expect(firstPassRarity(g, t)).toMatchObject({ tier: 'uncommon', nearBoundary: true });
-  });
-
-  it('computes percentiles', () => {
-    expect(percentile([1, 2, 3, 4, 5], 0.5)).toBe(3);
-    expect(percentile([1, 2, 3, 4, 5], 0.8)).toBe(4);
-    expect(percentile([], 0.5)).toBe(0);
+  it('never carries a rarity tier', () => {
+    expect(toCatalog([group('e', 'E', [record({})])]).drinks[0]).not.toHaveProperty('rarity');
   });
 });
 

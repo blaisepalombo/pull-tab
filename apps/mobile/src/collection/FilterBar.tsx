@@ -8,7 +8,6 @@ const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'logged', label: 'Logged' },
   { value: 'missing', label: 'Missing' },
-  { value: 'rare', label: 'Rare' },
 ];
 
 interface Props {
@@ -19,7 +18,7 @@ interface Props {
 }
 
 /**
- * All / Logged / Missing / Rare, plus Brands at the right. The active option is filled ink.
+ * All / Logged / Missing, plus Brands at the right. The active option is filled ink.
  * At normal text sizes it fits the width; at large text it scrolls sideways instead of
  * running off the screen.
  */

@@ -78,9 +78,15 @@ export function flavorKey(flavor: string): string {
 /** Words that don't distinguish flavors: "The Pink Edition" and "Pink Edition" are one drink. */
 const KEY_STOPWORDS = new Set(['the', 'edition', 'a', 'of']);
 
-/** "Edition" alone names permanent lines (a color series, a "Vibe" series), so it only counts next to a season. */
-const LIMITED = /\b(limited|seasonal|holiday|special release|(spring|summer|autumn|fall|winter|christmas|halloween) edition)\b/i;
+/**
+ * A limited edition only when the product says so outright (D-33): "limited edition" or
+ * "limited release" in the name, or that exact OFF label. "Edition" alone names permanent
+ * lines (a color series, a "Vibe" series), and "seasonal" or "winter edition" is a guess.
+ */
+// Not preceded by a letter or hyphen, so "Non-Limited Edition" doesn't count.
+const LIMITED_EDITION = /(?<![\p{L}-])limited[\s-]+(edition|release)s?\b/iu;
+const LIMITED_EDITION_TAG = /(^|:)limited-(edition|release)s?$/;
 
-export function hasLimitedSignal(name: string, labelsTags: string[] = []): boolean {
-  return LIMITED.test(fold(name)) || labelsTags.some((t) => /limited|seasonal/.test(t));
+export function isLimitedEdition(name: string, labelsTags: string[] = []): boolean {
+  return LIMITED_EDITION.test(fold(name)) || labelsTags.some((t) => LIMITED_EDITION_TAG.test(t));
 }

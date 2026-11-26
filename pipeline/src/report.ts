@@ -2,7 +2,6 @@
  * Renders the numbers half of docs/catalog-report.md. The generated block sits
  * between markers so the hand-written analysis around it survives reruns.
  */
-import { RARITIES } from '@app/shared/types';
 import type { ScopeStats } from './stats';
 
 export const START = '<!-- generated:start (npm run build-catalog -w pipeline) -->';
@@ -104,14 +103,18 @@ function problems(s: ScopeStats): string {
   ].join('\n');
 }
 
-function rarity(s: ScopeStats): string {
+function tags(s: ScopeStats): string {
+  const share = (n: number) => pctCell(Math.round((n / Math.max(1, s.drinks)) * 1000) / 10);
   return [
     table(
-      ['Tier', 'Drinks', 'Share'],
-      RARITIES.map((t) => [t, s.rarity[t], pctCell(Math.round((s.rarity[t] / Math.max(1, s.drinks)) * 1000) / 10)]),
+      ['Tag', 'Drinks', 'Share', 'From'],
+      [
+        ['Discontinued', s.tags.discontinued, share(s.tags.discontinued), 'every barcode marked obsolete in OFF'],
+        ['Limited edition', s.tags.limitedEdition, share(s.tags.limitedEdition), '"limited edition" / "limited release" in the name or labels'],
+      ],
     ),
     '',
-    `${fmt(s.rarityNearBoundary)} drinks sit near a tier boundary and go to the second pass first.`,
+    'There are no rarity tiers: they were guesses (D-33). A real "share of collectors" figure comes later, once there are users.',
   ].join('\n');
 }
 
@@ -137,10 +140,8 @@ export function renderGenerated(all: ScopeStats | null, us: ScopeStats, coverage
     '### Duplicates and grouping problems (US)',
     problems(us),
     '',
-    '### First-pass rarity (US) — UNVERIFIED',
-    'Data pass only (D-09). Not reviewed by the second or third pass; do not apply.',
-    '',
-    rarity(us),
+    '### Factual tags (US)',
+    tags(us),
     '',
     '### Who took the front images (US drinks)',
     table(['OFF uploader', 'Drinks'], us.imageUploaders.map((u) => [u.name, u.drinks])),

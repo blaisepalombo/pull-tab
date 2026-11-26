@@ -20,12 +20,12 @@ export const demoBrands = [
 const [halden, voltline, northpine] = demoBrands;
 
 export const demoDrinks = [
-  { id: '1d000000-0000-4000-8000-000000000001', catalogNumber: 1, brandId: halden.id, line: 'Original', flavor: 'Glacier Citrus', sugarFree: false, rarity: 'common', colors: ['#2E5E8C', '#F2EFE6', '#E8B04A'] },
-  { id: '1d000000-0000-4000-8000-000000000002', catalogNumber: 2, brandId: halden.id, line: 'Original', flavor: 'Glacier Citrus Zero', sugarFree: true, rarity: 'common', colors: ['#F2EFE6', '#2E5E8C', '#E8B04A'] },
-  { id: '1d000000-0000-4000-8000-000000000003', catalogNumber: 3, brandId: halden.id, line: 'Reserve', flavor: 'Night Plum', sugarFree: false, rarity: 'limited', colors: ['#3B2140', '#C9A6C7', '#E8D9A8'] },
-  { id: '1d000000-0000-4000-8000-000000000004', catalogNumber: 4, brandId: voltline.id, line: null, flavor: 'Static Mango', sugarFree: false, rarity: 'uncommon', colors: ['#E8792B', '#1F1F1F', '#F5D547'] },
-  { id: '1d000000-0000-4000-8000-000000000005', catalogNumber: 5, brandId: voltline.id, line: null, flavor: 'Cold Front', sugarFree: true, rarity: 'regional', colors: ['#9CC9D9', '#1F1F1F', '#FFFFFF'] },
-  { id: '1d000000-0000-4000-8000-000000000006', catalogNumber: 6, brandId: northpine.id, line: null, flavor: 'Cedar Lime', sugarFree: false, rarity: 'common', colors: ['#3F5E3A', '#E9E4D4', '#B7C95A'] },
+  { id: '1d000000-0000-4000-8000-000000000001', catalogNumber: 1, brandId: halden.id, line: 'Original', flavor: 'Glacier Citrus', sugarFree: false, limitedEdition: false, colors: ['#2E5E8C', '#F2EFE6', '#E8B04A'] },
+  { id: '1d000000-0000-4000-8000-000000000002', catalogNumber: 2, brandId: halden.id, line: 'Original', flavor: 'Glacier Citrus Zero', sugarFree: true, limitedEdition: false, colors: ['#F2EFE6', '#2E5E8C', '#E8B04A'] },
+  { id: '1d000000-0000-4000-8000-000000000003', catalogNumber: 3, brandId: halden.id, line: 'Reserve', flavor: 'Night Plum', sugarFree: false, limitedEdition: true, colors: ['#3B2140', '#C9A6C7', '#E8D9A8'] },
+  { id: '1d000000-0000-4000-8000-000000000004', catalogNumber: 4, brandId: voltline.id, line: null, flavor: 'Static Mango', sugarFree: false, limitedEdition: false, colors: ['#E8792B', '#1F1F1F', '#F5D547'] },
+  { id: '1d000000-0000-4000-8000-000000000005', catalogNumber: 5, brandId: voltline.id, line: null, flavor: 'Cold Front', sugarFree: true, limitedEdition: false, colors: ['#9CC9D9', '#1F1F1F', '#FFFFFF'] },
+  { id: '1d000000-0000-4000-8000-000000000006', catalogNumber: 6, brandId: northpine.id, line: null, flavor: 'Cedar Lime', sugarFree: false, limitedEdition: false, colors: ['#3F5E3A', '#E9E4D4', '#B7C95A'] },
 ] as const;
 
 const d = demoDrinks;
@@ -61,9 +61,9 @@ export function demoCatalogSql(): string[] {
     `INSERT INTO brands (id, name, slug, country, updated_at) VALUES ${demoBrands
       .map((b) => row([b.id, b.name, b.slug, b.country, DEMO_UPDATED_AT]))
       .join(', ')};`,
-    `INSERT INTO drinks (id, catalog_number, brand_id, line, flavor, sugar_free, rarity, status, color_primary, color_secondary, color_accent, source, updated_at) VALUES ${demoDrinks
+    `INSERT INTO drinks (id, catalog_number, brand_id, line, flavor, sugar_free, limited_edition, status, color_primary, color_secondary, color_accent, source, updated_at) VALUES ${demoDrinks
       .map((x) =>
-        row([x.id, x.catalogNumber, x.brandId, x.line, x.flavor, x.sugarFree, x.rarity, 'active', ...x.colors, 'manual', DEMO_UPDATED_AT]),
+        row([x.id, x.catalogNumber, x.brandId, x.line, x.flavor, x.sugarFree, x.limitedEdition, 'active', ...x.colors, 'manual', DEMO_UPDATED_AT]),
       )
       .join(', ')};`,
     `INSERT INTO drink_regions (drink_id, region) VALUES ${demoRegions.map((r) => row([r.drinkId, r.region])).join(', ')};`,

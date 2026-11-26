@@ -6,9 +6,9 @@
  * change-log triggers and clients don't re-download them. The loader never writes
  * `catalog_changes` itself; the triggers do.
  *
- * Columns the pipeline doesn't own are set on insert and then left alone: rarity
- * (later D-09 passes and admin change it), image (D-10: null until a photo passes the
- * quality check) and the first-logged / photo credits (D-08).
+ * Columns the pipeline doesn't own are set on insert and then left alone: image (D-10: null
+ * until a photo passes the quality check) and the first-logged / photo credits (D-08). The
+ * factual tags (status, limited_edition, D-33) come from the data, so the pipeline owns them.
  */
 import { createHash } from 'node:crypto';
 import type { CatalogBrand, CatalogDrink, CatalogVariant } from '../types';
@@ -137,7 +137,7 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
         'line',
         'flavor',
         'sugar_free',
-        'rarity',
+        'limited_edition',
         'status',
         'color_primary',
         'color_secondary',
@@ -146,12 +146,11 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
         'updated_at',
       ],
       'id',
-      ['brand_id', 'line', 'flavor', 'sugar_free', 'status', 'color_primary', 'color_secondary', 'color_accent', 'source'],
+      ['brand_id', 'line', 'flavor', 'sugar_free', 'limited_edition', 'status', 'color_primary', 'color_secondary', 'color_accent', 'source'],
       catalog.drinks.map((d) => {
         const n = drinkNumber(d.key);
         const c = placeholderColors(d);
-        const status = d.rarity.tier === 'discontinued' ? 'discontinued' : 'active';
-        return [n.id, n.catalogNumber, brandId(d.brandKey), d.line, d.flavor, d.sugarFree, d.rarity.tier, status, c.primary, c.secondary, c.accent, d.source, now];
+        return [n.id, n.catalogNumber, brandId(d.brandKey), d.line, d.flavor, d.sugarFree, d.limitedEdition, d.status, c.primary, c.secondary, c.accent, d.source, now];
       }),
       now,
     ),
@@ -197,23 +196,5 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
     `DELETE FROM brands WHERE id IN ${list(allBrandIds)} AND id NOT IN ${list(brandIds)} AND id NOT IN (SELECT brand_id FROM drinks);`,
   );
 
-  // D-09 audit log: the first-pass tier is recorded once per drink as an unverified data pass.
-  const reviews = catalog.drinks.map((d) => [
-    nameUuid(`rarity-data-pass:${drinkNumber(d.key).id}`),
-    drinkNumber(d.key).id,
-    'data',
-    null,
-    d.rarity.tier,
-    `Unverified first data pass (D-09): ${d.rarity.reasons.join('; ')}.${d.rarity.nearBoundary ? ' Near a tier boundary.' : ''}`,
-    'pipeline',
-    now,
-  ]);
-  for (const part of chunks(reviews)) {
-    statements.push(
-      `INSERT INTO rarity_reviews (id, drink_id, pass, from_rarity, to_rarity, reasoning, reviewer, created_at) ` +
-        `SELECT * FROM (VALUES ${part.map(row).join(', ')}) AS v ` +
-        `WHERE NOT EXISTS (SELECT 1 FROM rarity_reviews r WHERE r.drink_id = v.column2 AND r.pass = 'data');`,
-    );
-  }
   return statements;
 }

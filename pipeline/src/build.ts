@@ -1,7 +1,6 @@
 /** Raw OFF products → normalized, grouped catalog. Pure: no I/O. */
 import { groupDrinks, mergeDuplicates, toVariant, type DrinkGroup } from './group';
 import { toProductRecord, type ProductResult } from './product';
-import { firstPassRarity, thresholdsFor } from './rarity';
 import type { Catalog, CatalogBrand, ProductRecord } from './types';
 
 export type Ambiguous = Extract<ProductResult, { kind: 'ambiguous' }>;
@@ -47,9 +46,8 @@ export function groupsInRegion(groups: DrinkGroup[], region: string | null): Dri
   return region === null ? groups : groups.filter((g) => g.regions.includes(region));
 }
 
-/** Catalog for a set of drinks, with first-pass rarity computed within that set. */
+/** Catalog for a set of drinks. Tags are facts from the data only, never guessed (D-33). */
 export function toCatalog(groups: DrinkGroup[]): Catalog {
-  const thresholds = thresholdsFor(groups);
   const brandCounts = new Map<string, CatalogBrand>();
   for (const g of groups) {
     const b = brandCounts.get(g.brand.key) ?? { key: g.brand.key, name: g.brand.name, drinkCount: 0 };
@@ -65,7 +63,8 @@ export function toCatalog(groups: DrinkGroup[]): Catalog {
       flavor: g.flavor,
       sugarFree: g.sugarFree,
       regions: g.regions,
-      rarity: firstPassRarity(g, thresholds),
+      status: g.records.every((r) => r.obsolete) ? ('discontinued' as const) : ('active' as const),
+      limitedEdition: g.records.some((r) => r.limitedEdition),
       image: g.image,
       source: 'openfoodfacts' as const,
     })),

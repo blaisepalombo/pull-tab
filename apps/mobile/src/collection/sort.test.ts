@@ -36,12 +36,6 @@ describe('sortDrinks', () => {
     expect(numbers(sortDrinks(drinks, 'mostLogged', ctx)).slice(0, 3)).toEqual([412, 533, 88]);
   });
 
-  it('Rarity: rarest tier first, catalog number breaks ties', () => {
-    const sorted = sortDrinks(drinks, 'rarity', ctx);
-    expect(sorted[0]?.rarity).toBe('discontinued');
-    expect(sorted[sorted.length - 1]?.rarity).toBe('common');
-  });
-
   it('Name: by brand then flavor', () => {
     const names = sortDrinks(drinks, 'name', ctx).map((d) => `${brandOf(d.brandId)?.name} ${d.flavor}`.toLowerCase());
     expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y)));

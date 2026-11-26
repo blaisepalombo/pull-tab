@@ -1,6 +1,6 @@
 import type { CollectionEntry, Drink } from '@app/shared/types';
 import { demoCatalog } from '../data/seed/demoCatalog';
-import { applyFilter, completion, isRare } from './filters';
+import { applyFilter, completion, SORTS } from './filters';
 
 const drinks: Drink[] = demoCatalog.drinks.filter((d) => d.regions.includes('US'));
 const [a, b] = drinks as [Drink, Drink];
@@ -21,11 +21,9 @@ describe('collection filters', () => {
     expect(missing.some((d) => entries.has(d.id))).toBe(false);
   });
 
-  it('Rare is every tier above common', () => {
-    const rare = applyFilter(drinks, entries, { status: 'rare', brandId: null });
-    expect(rare.length).toBeGreaterThan(0);
-    expect(rare.every((d) => d.rarity !== 'common')).toBe(true);
-    expect(rare.every(isRare)).toBe(true);
+  it('has no rarity filter or sort (D-33)', () => {
+    expect(SORTS.map((s) => s.value)).toEqual(['recent', 'rating', 'name', 'mostLogged']);
+    expect(drinks.some((d) => 'rarity' in d)).toBe(false);
   });
 
   it('combines a brand with a status', () => {

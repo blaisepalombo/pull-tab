@@ -1,14 +1,13 @@
-import { RARITIES, type Brand, type CollectionEntry, type Drink, type Id } from '@app/shared/types';
+import type { Brand, CollectionEntry, Drink, Id } from '@app/shared/types';
 import type { LogHistory } from '../data/collection/CollectionStore';
 
-export type StatusFilter = 'all' | 'logged' | 'missing' | 'rare';
+export type StatusFilter = 'all' | 'logged' | 'missing';
 
-export type SortOrder = 'recent' | 'rating' | 'rarity' | 'name' | 'mostLogged';
+export type SortOrder = 'recent' | 'rating' | 'name' | 'mostLogged';
 
 export const SORTS: { value: SortOrder; label: string }[] = [
   { value: 'recent', label: 'Recently logged' },
   { value: 'rating', label: 'Top rated' },
-  { value: 'rarity', label: 'Rarity' },
   { value: 'name', label: 'Name' },
   { value: 'mostLogged', label: 'Most logged' },
 ];
@@ -22,11 +21,6 @@ export interface CollectionFilter {
 
 export const defaultFilter: CollectionFilter = { status: 'all', brandId: null, sort: 'recent' };
 
-/** "Rare" is every tier above common (D-09). */
-export function isRare(drink: Drink): boolean {
-  return drink.rarity !== 'common';
-}
-
 export function applyFilter(
   drinks: readonly Drink[],
   entries: ReadonlyMap<Id, CollectionEntry>,
@@ -36,7 +30,6 @@ export function applyFilter(
     if (filter.brandId && d.brandId !== filter.brandId) return false;
     if (filter.status === 'logged') return entries.has(d.id);
     if (filter.status === 'missing') return !entries.has(d.id);
-    if (filter.status === 'rare') return isRare(d);
     return true;
   });
 }
@@ -59,7 +52,6 @@ export function sortDrinks(drinks: readonly Drink[], sort: SortOrder, ctx: SortC
   const compare: Record<SortOrder, (a: Drink, b: Drink) => number> = {
     recent: (a, b) => loggedFirst(a, b) || lastLogged(b, ctx) - lastLogged(a, ctx),
     rating: (a, b) => loggedFirst(a, b) || (ctx.entries.get(b.id)?.rating ?? 0) - (ctx.entries.get(a.id)?.rating ?? 0),
-    rarity: (a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity),
     name: (a, b) => displayName(a, ctx).localeCompare(displayName(b, ctx)),
     mostLogged: (a, b) => loggedFirst(a, b) || (ctx.history.get(b.id)?.count ?? 0) - (ctx.history.get(a.id)?.count ?? 0),
   };
