@@ -70,7 +70,7 @@ Goal: the full US catalog at launch, for about $0.
 3. **Normalize:** GTIN-14 (8-digit codes are flagged when ambiguous, D-03), group barcodes into drinks, clean up brand names, mark multipacks, extract can colors.
 4. **Factual tags:** discontinued from Open Food Facts' obsolete flag, limited edition only from an explicit "limited edition" / "limited release" (D-33).
 5. **Images:** quality gate → background removal (`rembg`) → crop and center to the card template. Provenance and the CC BY-SA license are kept (D-07).
-6. **Illustrated can as the default**, with photos as an upgrade (D-10).
+6. **Illustrated can as the default**, with photos as an upgrade (D-10). For now illustrated only (D-34): photos are used to sample each can's colors, not shown.
 7. **Load into D1**, and publish the normalized catalog under ODbL (D-07).
 
 Target: beat 530 drinks / 48 brands in the US set.

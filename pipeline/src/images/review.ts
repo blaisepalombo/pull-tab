@@ -21,7 +21,9 @@ export function parseReview(text: string): ImageReview {
   const sha = raw.approvedManifestSha256 ?? null;
   if (sha !== null && !/^[0-9a-f]{64}$/.test(sha)) throw new Error('image-review.json: approvedManifestSha256 must be a SHA-256 hex string or null');
   const rejected = raw.rejected ?? {};
-  if (typeof rejected !== 'object' || Array.isArray(rejected)) throw new Error('image-review.json: rejected must map drink keys to notes');
+  if (typeof rejected !== 'object' || Array.isArray(rejected) || !Object.values(rejected).every((v) => typeof v === 'string')) {
+    throw new Error('image-review.json: rejected must map drink keys to notes');
+  }
   return { approvedManifestSha256: sha, rejected };
 }
 

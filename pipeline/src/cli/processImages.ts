@@ -39,7 +39,13 @@ await rm(PROCESSED_DIR, { recursive: true, force: true });
 await rm(REVIEW_DIR, { recursive: true, force: true });
 await mkdir(PROCESSED_DIR, { recursive: true });
 await mkdir(REVIEW_DIR, { recursive: true });
-const review = await readFile(REVIEW_PATH, 'utf8').then(parseReview).catch(() => EMPTY_REVIEW);
+// Only a missing file means no review yet; a malformed one must stop the run, or vetoes would be dropped.
+const review = await readFile(REVIEW_PATH, 'utf8')
+  .then(parseReview)
+  .catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return EMPTY_REVIEW;
+    throw err;
+  });
 
 const drinks = catalog.drinks.filter((d) => d.image !== null).slice(0, limit);
 const entries: Record<string, ImageEntry> = {};

@@ -59,5 +59,6 @@ describe('owner review', () => {
     expect(parseReview('{}')).toEqual(EMPTY_REVIEW);
     expect(() => parseReview('{"approvedManifestSha256":"nope"}')).toThrow(/SHA-256/);
     expect(() => parseReview('{"rejected":[]}')).toThrow(/rejected/);
+    expect(() => parseReview('{"rejected":{"x":true}}')).toThrow(/rejected/);
   });
 });
