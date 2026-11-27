@@ -5,6 +5,7 @@ import type { FeedEntry } from '@app/shared/types';
 import { useCatalog } from '../../src/data/services';
 import { demoFeed } from '../../src/feed/demoFeed';
 import { FeedEntryRow } from '../../src/feed/FeedEntryRow';
+import { canShapeFor } from '../../src/drink/canShape';
 import { space } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
 import { TabHeader } from '../../src/ui/TabHeader';
@@ -48,6 +49,7 @@ export default function FeedScreen() {
               now={now}
               onOpenDrink={openDrink}
               onReport={report}
+              shape={canShapeFor(catalog, drink.id)}
             />
           );
         }}

@@ -9,6 +9,7 @@ import { largeTextScale } from '@app/shared/tokens';
 import { applyFilter, completion, SORTS, sortDrinks } from '../../src/collection/filters';
 import { setFilter, useFilter } from '../../src/collection/filterStore';
 import { useCatalog, useCollection, useSession } from '../../src/data/services';
+import { canShapeFor } from '../../src/drink/canShape';
 import { SpecimenCard } from '../../src/drink/SpecimenCard';
 import { formatPercent } from '../../src/format/format';
 import { minTapTarget, opacity, space } from '../../src/theme';
@@ -103,6 +104,7 @@ export default function CollectionScreen() {
           ) : (
             <SpecimenCard
               drink={item}
+              shape={canShapeFor(catalog, item.id)}
               brandName={catalog.brand(item.brandId)?.name ?? ''}
               logged={entries.has(item.id)}
               width={cardWidth}

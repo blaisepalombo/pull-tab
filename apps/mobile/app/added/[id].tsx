@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useCatalog, useCollection } from '../../src/data/services';
 import { CanIllustration } from '../../src/drink/CanIllustration';
+import { canShapeFor } from '../../src/drink/canShape';
 import { drinkTags } from '../../src/drink/tags';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
 import { SetProgress } from '../../src/log/SetProgress';
@@ -66,7 +67,7 @@ export default function AddedScreen() {
             {formatCatalogNumber(drink.catalogNumber)}
           </Text>
           <View style={{ height: size.canHeroWellHeight, backgroundColor: colors.well, alignItems: 'center', justifyContent: 'center' }}>
-            <CanIllustration colors={drink.colors} mark={brandName} {...size.canHero} />
+            <CanIllustration colors={drink.colors} mark={brandName} flavor={drink.flavor} brandId={drink.brandId} shape={canShapeFor(catalog, drink.id)} {...size.canHero} />
           </View>
           <View style={{ borderTopWidth: stroke.hairline, borderTopColor: colors.line, paddingTop: space.xs, gap: space.xxs }}>
             <Text variant="monoLabel" color="textMuted">

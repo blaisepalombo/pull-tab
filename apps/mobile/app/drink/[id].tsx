@@ -6,6 +6,7 @@ import type { CollectionEntry, Drink } from '@app/shared/types';
 import { NOTES_MAX_LENGTH } from '../../src/data/collection/CollectionStore';
 import { useCatalog, useCollection, useServices } from '../../src/data/services';
 import { CanIllustration } from '../../src/drink/CanIllustration';
+import { canShapeFor } from '../../src/drink/canShape';
 import { creditLine } from '../../src/drink/credit';
 import { drinkFacts } from '../../src/drink/drinkFacts';
 import { drinkTags } from '../../src/drink/tags';
@@ -97,8 +98,8 @@ export default function DrinkScreen() {
           }}
         >
           <View style={{ flexDirection: 'row', gap: space.gutter, alignItems: 'flex-end' }}>
-            <View style={{ ...size.canDetailWell, backgroundColor: colors.well, alignItems: 'center', justifyContent: 'flex-end' }}>
-              <CanIllustration colors={drink.colors} mark={brandName} {...size.canDetail} />
+            <View style={{ ...size.canDetailWell, backgroundColor: colors.well, alignItems: 'center', justifyContent: 'center' }}>
+              <CanIllustration colors={drink.colors} mark={brandName} flavor={drink.flavor} brandId={drink.brandId} shape={canShapeFor(catalog, drink.id)} {...size.canDetail} />
             </View>
             <View style={{ flex: 1, gap: space.xs, minWidth: 0 }}>
               {entry ? (

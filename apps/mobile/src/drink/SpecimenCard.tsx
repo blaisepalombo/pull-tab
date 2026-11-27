@@ -5,6 +5,7 @@ import { formatCatalogNumber } from '../format/format';
 import { opacity, radius, size, space, stroke, useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { CanIllustration, MissingCan } from './CanIllustration';
+import type { CanShape } from './canShape';
 import { drinkTags } from './tags';
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   can?: { width: number; height: number };
   /** Reserved height for the two-line flavor (see `gridLayout`). */
   flavorHeight?: number;
+  /** The can's silhouette, from the drink's sizes (canShape). */
+  shape?: CanShape;
   onPress: (drinkId: string) => void;
 }
 
@@ -25,7 +28,7 @@ interface Props {
  * A catalogue card in the collection grid. Every card names its flavor; a drink not yet found
  * shows it muted, and the dashed outline is what says "not found" (principle 5).
  */
-export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logged, width, height = size.gridCardHeight, can = size.canGrid, flavorHeight, onPress }: Props) {
+export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logged, width, height = size.gridCardHeight, can = size.canGrid, flavorHeight, shape, onPress }: Props) {
   const { colors } = useTheme();
   const number = formatCatalogNumber(drink.catalogNumber);
   return (
@@ -48,11 +51,12 @@ export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logge
       <Text variant="catalogNumber" color="textMuted" numberOfLines={1}>
         {number}
       </Text>
+      {/* No flavor on the can at grid size: it would be unreadable, and the card prints it below. */}
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {logged ? (
-          <CanIllustration colors={drink.colors} mark={brandName} {...can} />
+          <CanIllustration colors={drink.colors} mark={brandName} brandId={drink.brandId} {...(shape ? { shape } : null)} {...can} />
         ) : (
-          <MissingCan {...can} />
+          <MissingCan {...(shape ? { shape } : null)} {...can} />
         )}
       </View>
       <View style={{ borderTopWidth: stroke.hairline, borderTopColor: colors.line, paddingTop: space.xxs }}>
