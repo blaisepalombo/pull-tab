@@ -30,7 +30,7 @@ export const GATE = {
   /** ...with this little color is a nutrition or ingredient panel, not a front label. */
   maxBackSaturation: 0.25,
   /** Luma spread (2nd-98th percentile) below which the photo is washed out or hazy. */
-  minLumaRange: 110,
+  minLumaRange: 140,
   /** Height ÷ width of an upright can: a 7.5 oz can is ~1.6, a slim can ~3.4. Retail boxes and multipacks are wider. */
   minAspect: 1.5,
   maxAspect: 3.6,
