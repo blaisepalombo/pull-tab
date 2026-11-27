@@ -11,6 +11,7 @@ import { Button } from '../src/ui/Button';
 import { RuledTable } from '../src/ui/RuledTable';
 import { Screen } from '../src/ui/Screen';
 import { BackButton } from '../src/ui/BackButton';
+import { LinkRow } from '../src/ui/LinkRow';
 import { ScreenHeader } from '../src/ui/ScreenHeader';
 import { Text } from '../src/ui/Text';
 
@@ -102,6 +103,7 @@ export default function ProfileScreen() {
             <SignInButtons />
           </>
         )}
+        <LinkRow label="About & credits" onPress={() => router.push('/about')} />
         <Text variant="caption" color="textMuted">
           Unofficial. Not affiliated with any brand.
         </Text>
