@@ -18,8 +18,8 @@ import type { Catalog } from '../types';
 
 const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf8')) as Catalog;
 const segment = await createSegmenter(join(MODELS_DIR, 'isnet-general-use.onnx'));
-// The gate's verdicts (images:process) and the owner's vetoes say which photos show something
-// other than the can's front; those aren't sampled. Without them, every cached photo is used.
+// The owner's vetoes (committed) and the gate's verdicts (images:process) say which photos show
+// something other than the can's front; those aren't sampled. Vetoes apply even before the gate has run.
 const orNothing = <T>(fallback: T) => (err: NodeJS.ErrnoException): T => {
   if (err.code === 'ENOENT') return fallback;
   throw err;
@@ -28,13 +28,13 @@ const gate = await readFile(MANIFEST_PATH, 'utf8')
   .then((t) => (JSON.parse(t) as ImageManifest).entries)
   .catch(orNothing<ImageManifest['entries']>({}));
 const review = await readFile(REVIEW_PATH, 'utf8').then(parseReview).catch(orNothing(EMPTY_REVIEW));
-if (Object.keys(gate).length === 0) console.log('No images-us.json: sampling every photo (run images:process to skip back labels and packs).');
+if (Object.keys(gate).length === 0) console.log('No images-us.json: only owner vetoes are applied (run images:process to also skip back labels and packs).');
 const colors: Record<string, SampledEntry> = {};
 const skipped: Record<string, string> = {};
 const drinks = catalog.drinks.filter((d) => d.image !== null);
 
 for (const [i, d] of drinks.entries()) {
-  const skip = colorSkipReason(gate[d.key], review);
+  const skip = colorSkipReason(d.key, d.image!.url, gate[d.key], review);
   if (skip) {
     skipped[d.key] = skip;
     continue;

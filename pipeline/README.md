@@ -39,3 +39,18 @@ npm run images:upload -w pipeline    # dry run; -- --reviewed uploads, only if t
 - **Owner review** (`image-review.json`, committed): list drinks under `rejected` to veto them (`owner_rejected`), rerun `images:process`, then `images:approve`. Upload refuses any manifest other than the approved one.
 - **Framing** (`src/images/framing.ts`): 600×900 transparent canvas; every can is 780 px tall, centered and standing on the same baseline. Slight leans (up to ~10°) are rotated upright first. Output is WebP.
 - **Manifest:** keyed by drink, with author, license (CC BY-SA, a derivative), source URL, source, quality and the R2 key `drinks/<drinkId>-<sha256 prefix>.webp`. Upload goes only to `pull-tab-images`.
+
+**Can colors (issue #28):** every illustrated can gets `primary` (body), `secondary` (the band behind the name; the app's `readableTextOn` keeps text readable on it) and `accent`.
+```
+npm run images:fetch -w pipeline     # once: cache the OFF front photos
+npm run images:process -w pipeline   # optional: gate verdicts, so back labels and packs aren't sampled
+npm run colors:sample -w pipeline    # photo colors → data/out/colors-us.json
+npm run colors:preview -w pipeline   # before/after sheet → data/colors-preview.png
+npm run load-catalog:local -w pipeline
+```
+- **Sources, first match wins:**
+  1. colors sampled from the drink's own photo, using k-means in OKLab on the IS-Net can cutout, with glare ignored. Photos rejected only for how they were taken are still used; back labels, packs, tubs and owner vetoes are not;
+  2. a flavor keyword palette (`src/colors/keywords.ts`);
+  3. the brand palette.
+- **Sugar-free:** a sugar-free drink without photo colors gets a light can.
+- **Refresh:** a re-run only touches drinks whose colors changed, and those reach `/catalog/sync` through the change log.

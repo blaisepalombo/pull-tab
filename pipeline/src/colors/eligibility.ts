@@ -13,12 +13,14 @@ export const WRONG_SUBJECT: ReadonlySet<RejectReason> = new Set(['back_label', '
 /** Owner vetoes whose note says the photo shows something other than the can's front. */
 const WRONG_SUBJECT_NOTE = /\b(back|nutrition|ingredient|not a can|tub|powder|concentrate|packaging|multipack|box)\b/i;
 
-/** Null when the photo may be sampled, else the reason it may not. */
-export function colorSkipReason(entry: ImageEntry | undefined, review: ImageReview): string | null {
-  if (!entry) return null;
-  const wrong = entry.reasons.filter((r) => WRONG_SUBJECT.has(r));
-  if (wrong.length > 0) return `photo is not the can's front (${wrong.join(', ')})`;
-  const note = review.rejected[entry.drinkKey];
+/**
+ * Null when the drink's photo may be sampled, else the reason it may not. Owner vetoes (committed)
+ * apply even before the gate has run; a gate verdict counts only for the photo it judged.
+ */
+export function colorSkipReason(drinkKey: string, photoUrl: string, entry: ImageEntry | undefined, review: ImageReview): string | null {
+  const note = review.rejected[drinkKey];
   if (note !== undefined && WRONG_SUBJECT_NOTE.test(note)) return `owner veto: ${note}`;
-  return null;
+  if (!entry || entry.originalUrl !== photoUrl) return null;
+  const wrong = entry.reasons.filter((r) => WRONG_SUBJECT.has(r));
+  return wrong.length > 0 ? `photo is not the can's front (${wrong.join(', ')})` : null;
 }

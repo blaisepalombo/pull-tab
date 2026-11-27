@@ -175,25 +175,33 @@ describe('drinkColors', () => {
 });
 
 describe('which photos give colors', () => {
+  const URL = 'https://images.openfoodfacts.org/images/products/1/front_en.1.full.jpg';
   const entry = (reasons: RejectReason[], drinkKey = 'k'): ImageEntry =>
-    ({ drinkKey, reasons, status: reasons.length ? 'rejected' : 'passed' }) as unknown as ImageEntry;
+    ({ drinkKey, reasons, originalUrl: URL, status: reasons.length ? 'rejected' : 'passed' }) as unknown as ImageEntry;
+  const skip = (e: ImageEntry | undefined, review = EMPTY_REVIEW, key = e?.drinkKey ?? 'k', url = URL) => colorSkipReason(key, url, e, review);
 
   it('uses photos rejected for how they were taken', () => {
-    expect(colorSkipReason(entry(['cropped', 'hand_in_frame', 'not_upright', 'blurry']), EMPTY_REVIEW)).toBeNull();
-    expect(colorSkipReason(undefined, EMPTY_REVIEW)).toBeNull();
+    expect(skip(entry(['cropped', 'hand_in_frame', 'not_upright', 'blurry']))).toBeNull();
+    expect(skip(undefined)).toBeNull();
   });
 
   it('skips photos of something other than the can front', () => {
     for (const r of ['back_label', 'packaging', 'several_products', 'not_a_can'] as RejectReason[]) {
-      expect(colorSkipReason(entry([r]), EMPTY_REVIEW)).toContain(r);
+      expect(skip(entry([r]))).toContain(r);
     }
   });
 
   it('skips owner vetoes that say the photo is not the can front, but not other vetoes', () => {
     const review = { approvedManifestSha256: null, rejected: { a: 'back of the can: nutrition panel', b: 'powder tub, not a can', c: 'finger beside the can' } };
-    expect(colorSkipReason(entry([], 'a'), review)).toContain('owner veto');
-    expect(colorSkipReason(entry([], 'b'), review)).toContain('owner veto');
-    expect(colorSkipReason(entry([], 'c'), review)).toBeNull();
+    expect(skip(entry([], 'a'), review)).toContain('owner veto');
+    expect(skip(entry([], 'b'), review)).toContain('owner veto');
+    expect(skip(entry([], 'c'), review)).toBeNull();
+    // Vetoes apply before the gate has run (no images-us.json entry).
+    expect(skip(undefined, review, 'a')).toContain('owner veto');
+  });
+
+  it('only trusts a gate verdict about the photo the drink still uses', () => {
+    expect(skip(entry(['back_label']), EMPTY_REVIEW, 'k', URL.replace('.1.', '.2.'))).toBeNull();
   });
 });
 
