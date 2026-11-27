@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { normalizeAll, toCatalog } from '../src/build';
 import { assignNumbers, emptyNumberFile, parseNumberFile, serializeNumberFile } from '../src/load/catalogNumbers';
-import { placeholderColors } from '../src/load/colors';
+import { paleTint, placeholderColors } from '../src/load/colors';
 import { catalogSql, nameUuid, sqlValue, variantCountry } from '../src/load/sql';
 import type { CatalogDrink } from '../src/types';
 
@@ -123,12 +123,29 @@ describe('catalogSql against the API migrations', () => {
   it('writes colors sampled from the photo, and keyword or brand colors for the rest (#28)', () => {
     const db = freshDb();
     const key = 'halden|citrus-rush|reg';
-    run(db, catalogSql(catalog, numbers, { ...opts, colors: { [key]: { primary: '#123456', secondary: '#ABCDEF', accent: '#FEDCBA' } } }));
+    const imageUrl = catalog.drinks.find((d) => d.key === key)!.image!.url;
+    run(db, catalogSql(catalog, numbers, { ...opts, colors: { [key]: { primary: '#123456', secondary: '#ABCDEF', accent: '#FEDCBA', imageUrl } } }));
     const row = (k: string) =>
       db.prepare('SELECT color_primary AS p, color_secondary AS s, color_accent AS a FROM drinks WHERE id = ?').get(numbers.drinks[k]!.id) as Record<string, string>;
     expect(row(key)).toEqual({ p: '#123456', s: '#ABCDEF', a: '#FEDCBA' });
     // No photo colors: the citrus keyword palette, as the light can for sugar-free.
     expect(row('halden|citrus-rush|sf').s).toBe('#F5D531');
+  });
+
+  it('syncs only the drink whose colors change on a re-run, and a repeat is a no-op', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    const before = maxSeq(db);
+    const key = 'halden|citrus-rush|reg';
+    const imageUrl = catalog.drinks.find((d) => d.key === key)!.image!.url;
+    const withColors = { ...opts, colors: { [key]: { primary: '#123456', secondary: '#ABCDEF', accent: '#FEDCBA', imageUrl } } };
+    run(db, catalogSql(catalog, numbers, withColors));
+    expect(db.prepare('SELECT entity, entity_id FROM catalog_changes WHERE seq > ?').all(before)).toEqual([
+      { entity: 'drink', entity_id: numbers.drinks[key]!.id },
+    ]);
+    const after = maxSeq(db);
+    run(db, catalogSql(catalog, numbers, withColors));
+    expect(maxSeq(db)).toBe(after);
   });
 
   it('stores no image or credits yet, and only factual tags (D-33)', () => {
@@ -229,10 +246,10 @@ describe('sql helpers', () => {
     expect(variantCountry({ ...v, countries: [] }, 'US')).toBeNull();
   });
 
-  it('gives a brand one palette and swaps it for the sugar-free can', () => {
+  it('gives a brand one palette and a light can for sugar-free', () => {
     const reg = placeholderColors({ brandKey: 'halden', sugarFree: false });
     const sf = placeholderColors({ brandKey: 'halden', sugarFree: true });
-    expect(sf).toEqual({ primary: reg.secondary, secondary: reg.primary, accent: reg.accent });
+    expect(sf).toEqual({ primary: paleTint(reg.primary), secondary: reg.primary, accent: reg.accent });
     expect(reg.primary).toMatch(/^#[0-9A-F]{6}$/);
   });
 });

@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assignNumbers, emptyNumberFile, parseNumberFile, serializeNumberFile, type NumberFile } from '../load/catalogNumbers';
-import type { ColorManifest } from '../colors/manifest';
+import { parseColorManifest } from '../colors/manifest';
 import { catalogSql } from '../load/sql';
 import { OUT_DIR, PIPELINE_DIR } from '../paths';
 import type { Catalog } from '../types';
@@ -43,7 +43,7 @@ await writeFile(NUMBERS_PATH, serializeNumberFile(numbers));
 
 // Photo-sampled colors when `npm run colors:sample` has run; otherwise keyword and brand palettes.
 const colors = await readFile(join(OUT_DIR, 'colors-us.json'), 'utf8')
-  .then((text) => (JSON.parse(text) as ColorManifest).colors)
+  .then((text) => parseColorManifest(text).colors)
   .catch((err: NodeJS.ErrnoException) => {
     if (err.code === 'ENOENT') return {};
     throw err;

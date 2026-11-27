@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp, { type OverlayOptions } from 'sharp';
-import type { ColorManifest } from '../colors/manifest';
+import { parseColorManifest } from '../colors/manifest';
 import { cachePath } from '../images/download';
 import { ORIGINALS_DIR } from '../images/paths';
 import { drinkColors, placeholderColors, type CanColors } from '../load/colors';
@@ -39,7 +39,7 @@ function labelSvg(text: string, width: number): Buffer {
 }
 
 const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf8')) as Catalog;
-const manifest = JSON.parse(await readFile(join(OUT_DIR, 'colors-us.json'), 'utf8')) as ColorManifest;
+const manifest = parseColorManifest(await readFile(join(OUT_DIR, 'colors-us.json'), 'utf8'));
 const brandName = new Map(catalog.brands.map((b) => [b.key, b.name]));
 const withPhoto = catalog.drinks.filter((d) => d.image !== null && manifest.colors[d.key]);
 const step = Math.max(1, Math.floor(withPhoto.length / count));

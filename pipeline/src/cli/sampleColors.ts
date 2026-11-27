@@ -6,21 +6,39 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { colorsFromPhoto } from '../colors/fromPhoto';
-import type { ColorManifest } from '../colors/manifest';
-import type { CanColors } from '../colors/sample';
+import { colorSkipReason } from '../colors/eligibility';
+import type { ColorManifest, SampledEntry } from '../colors/manifest';
+import type { ImageManifest } from '../images/manifest';
+import { EMPTY_REVIEW, parseReview } from '../images/review';
 import { cachePath } from '../images/download';
-import { MODELS_DIR, ORIGINALS_DIR } from '../images/paths';
+import { MANIFEST_PATH, MODELS_DIR, ORIGINALS_DIR, REVIEW_PATH } from '../images/paths';
 import { createSegmenter, MODEL_NAME } from '../images/segment';
 import { OUT_DIR } from '../paths';
 import type { Catalog } from '../types';
 
 const catalog = JSON.parse(await readFile(join(OUT_DIR, 'catalog-us.json'), 'utf8')) as Catalog;
 const segment = await createSegmenter(join(MODELS_DIR, 'isnet-general-use.onnx'));
-const colors: Record<string, CanColors> = {};
+// The gate's verdicts (images:process) and the owner's vetoes say which photos show something
+// other than the can's front; those aren't sampled. Without them, every cached photo is used.
+const orNothing = <T>(fallback: T) => (err: NodeJS.ErrnoException): T => {
+  if (err.code === 'ENOENT') return fallback;
+  throw err;
+};
+const gate = await readFile(MANIFEST_PATH, 'utf8')
+  .then((t) => (JSON.parse(t) as ImageManifest).entries)
+  .catch(orNothing<ImageManifest['entries']>({}));
+const review = await readFile(REVIEW_PATH, 'utf8').then(parseReview).catch(orNothing(EMPTY_REVIEW));
+if (Object.keys(gate).length === 0) console.log('No images-us.json: sampling every photo (run images:process to skip back labels and packs).');
+const colors: Record<string, SampledEntry> = {};
 const skipped: Record<string, string> = {};
 const drinks = catalog.drinks.filter((d) => d.image !== null);
 
 for (const [i, d] of drinks.entries()) {
+  const skip = colorSkipReason(gate[d.key], review);
+  if (skip) {
+    skipped[d.key] = skip;
+    continue;
+  }
   let bytes: Buffer;
   try {
     bytes = await readFile(cachePath(ORIGINALS_DIR, d.image!.url));
@@ -30,7 +48,7 @@ for (const [i, d] of drinks.entries()) {
   }
   try {
     const sampled = await colorsFromPhoto(bytes, segment);
-    if (sampled) colors[d.key] = sampled;
+    if (sampled) colors[d.key] = { ...sampled, imageUrl: d.image!.url };
     else skipped[d.key] = 'no can found in the photo';
   } catch (err) {
     skipped[d.key] = err instanceof Error ? err.message : String(err);

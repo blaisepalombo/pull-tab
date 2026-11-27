@@ -6,6 +6,11 @@ import { distance, hex, oklabToRgb, rgbToOklab } from '../src/colors/oklab';
 import { kmeans, sampleColors } from '../src/colors/sample';
 import type { Gray } from '../src/images/mask';
 import { MODEL_SIZE } from '../src/images/segment';
+import { colorSkipReason } from '../src/colors/eligibility';
+import { parseColorManifest } from '../src/colors/manifest';
+import type { RejectReason } from '../src/images/gate';
+import type { ImageEntry } from '../src/images/manifest';
+import { EMPTY_REVIEW } from '../src/images/review';
 import { drinkColors, placeholderColors } from '../src/load/colors';
 
 /** Interleaved RGB for a list of [color, count] runs. */
@@ -138,18 +143,65 @@ describe('keyword palettes', () => {
 });
 
 describe('drinkColors', () => {
-  const drink = { key: 'halden|cherry|reg', brandKey: 'halden', flavor: 'Cherry', sugarFree: false };
+  const PHOTO = 'https://images.openfoodfacts.org/images/products/1/front_en.1.full.jpg';
+  const image = { url: PHOTO, source: 'openfoodfacts' as const, author: 'a', license: 'CC-BY-SA-3.0', sourceUrl: null, quality: null, width: 1, height: 1 };
+  const drink = { key: 'halden|cherry|reg', brandKey: 'halden', flavor: 'Cherry', sugarFree: false, image };
 
   it('prefers the photo, then the flavor keyword, then the brand palette', () => {
-    const sampled = { 'halden|cherry|reg': { primary: '#111111', secondary: '#EEEEEE', accent: '#FF0000' } };
+    const sampled = { 'halden|cherry|reg': { primary: '#111111', secondary: '#EEEEEE', accent: '#FF0000', imageUrl: PHOTO } };
     expect(drinkColors(drink, sampled)).toEqual({ primary: '#111111', secondary: '#EEEEEE', accent: '#FF0000', source: 'photo' });
     expect(drinkColors(drink)).toMatchObject({ primary: '#B3122E', source: 'keyword' });
     expect(drinkColors({ ...drink, flavor: 'Original' })).toEqual({ ...placeholderColors(drink), source: 'brand' });
   });
 
-  it('gives sugar-free fallbacks the light can (body and band swapped)', () => {
+  it('ignores photo colors sampled from a photo the drink no longer uses', () => {
+    const stale = { 'halden|cherry|reg': { primary: '#111111', secondary: '#EEEEEE', accent: '#FF0000', imageUrl: PHOTO.replace('.1.', '.2.') } };
+    expect(drinkColors(drink, stale).source).toBe('keyword');
+  });
+
+  it('gives sugar-free fallbacks a light can: a pale body with the flavor color as the band', () => {
+    const lightness = (h: string) => rgbToOklab(...([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number])).L;
     const regular = drinkColors(drink);
     const sf = drinkColors({ ...drink, key: 'halden|cherry|sf', sugarFree: true });
-    expect(sf).toMatchObject({ primary: regular.secondary, secondary: regular.primary, source: 'keyword' });
+    expect(sf).toMatchObject({ secondary: regular.primary, source: 'keyword' });
+    expect(lightness(sf.primary)).toBeGreaterThan(0.9);
+    expect(lightness(sf.primary)).toBeGreaterThan(lightness(regular.primary));
+    // Dark keyword bands (blue raspberry, gold) no longer turn into a dark body.
+    const gold = drinkColors({ ...drink, flavor: 'Gold', sugarFree: true });
+    expect(lightness(gold.primary)).toBeGreaterThan(0.9);
+    const brand = drinkColors({ ...drink, flavor: 'Original', sugarFree: true });
+    expect(lightness(brand.primary)).toBeGreaterThan(0.9);
+  });
+});
+
+describe('which photos give colors', () => {
+  const entry = (reasons: RejectReason[], drinkKey = 'k'): ImageEntry =>
+    ({ drinkKey, reasons, status: reasons.length ? 'rejected' : 'passed' }) as unknown as ImageEntry;
+
+  it('uses photos rejected for how they were taken', () => {
+    expect(colorSkipReason(entry(['cropped', 'hand_in_frame', 'not_upright', 'blurry']), EMPTY_REVIEW)).toBeNull();
+    expect(colorSkipReason(undefined, EMPTY_REVIEW)).toBeNull();
+  });
+
+  it('skips photos of something other than the can front', () => {
+    for (const r of ['back_label', 'packaging', 'several_products', 'not_a_can'] as RejectReason[]) {
+      expect(colorSkipReason(entry([r]), EMPTY_REVIEW)).toContain(r);
+    }
+  });
+
+  it('skips owner vetoes that say the photo is not the can front, but not other vetoes', () => {
+    const review = { approvedManifestSha256: null, rejected: { a: 'back of the can: nutrition panel', b: 'powder tub, not a can', c: 'finger beside the can' } };
+    expect(colorSkipReason(entry([], 'a'), review)).toContain('owner veto');
+    expect(colorSkipReason(entry([], 'b'), review)).toContain('owner veto');
+    expect(colorSkipReason(entry([], 'c'), review)).toBeNull();
+  });
+});
+
+describe('colors manifest', () => {
+  it('accepts hex colors and rejects anything else', () => {
+    const ok = { generatedAt: 'x', model: 'm', colors: { k: { primary: '#112233', secondary: '#AABBCC', accent: '#000000', imageUrl: 'u' } }, skipped: {} };
+    expect(parseColorManifest(JSON.stringify(ok)).colors['k']!.primary).toBe('#112233');
+    const bad = { ...ok, colors: { k: { ...ok.colors.k, primary: 'red' } } };
+    expect(() => parseColorManifest(JSON.stringify(bad))).toThrow(/bad entry/);
   });
 });
