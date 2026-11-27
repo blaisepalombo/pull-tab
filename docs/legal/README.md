@@ -25,14 +25,18 @@ The drafts describe Pull Tab as it will be at launch. Some of what they promise 
 
 1. **Sign in with Apple token revocation on account deletion.** `DELETE /me` (`apps/api/src/services/deleteAccount.ts`) deletes the data but doesn't call Apple. Apple requires apps to revoke the user's tokens through `https://appleid.apple.com/auth/revoke` when the account is deleted. That needs the authorization code from sign-in (exchanged for a refresh token and stored), a client secret signed with the Sign in with Apple key, and the call during deletion. Privacy §7 says we do this.
 2. **The delete button in the app.** The API endpoint exists, but Profile has no "Delete account" action yet. App Store guideline 5.1.1(v) and both drafts say it's in Profile. Deleting should also clear the phone's local collection, unsent logs and tokens.
-3. **Feed, photo upload, submissions, reports, hides and location** (milestones 4 and 6). The drafts describe them as D-20, D-04 and the brief define them: Feed opt-in and off by default, EXIF removed on the phone and checked again on the server, location as a 5-character geohash computed on the phone and never shown in the Feed. Re-read privacy §1 and §3 against the finished code.
+3. **Feed, photo upload, submissions, reports, hides, badges and location** (milestones 4 to 6). The drafts describe them as D-20, D-04 and the brief define them: Feed opt-in and off by default, EXIF removed on the phone and checked again on the server, location as a 5-character geohash computed on the phone and never shown in the Feed. Re-read privacy §1, §3, §6 and §7 against the finished code.
+4. **Photos deleted with the account.** Feed photos and pending submission photos will live in R2 (`pull-tab-images`), but `deleteAccount` only runs D1 statements. `DELETE /me` must also delete the user's R2 objects. Privacy §7 says everything is deleted "from our servers."
+5. **Display name editing in Profile.** `PATCH /me` accepts `displayName`, but the app has no control for it yet. Privacy §1 and §8 say you can change it in the app.
+6. **Google avatars in the Feed.** Avatars are Google-hosted URLs, so every Feed viewer's phone fetches them from Google. Privacy §4 says so. If you'd rather not, copy avatars into R2 at sign-in and drop that sentence.
 
 **Check, and change the wording if they differ:**
 
-4. **Email is not stored.** True today: `verifyIdToken` reads only `sub`, `name` and Google's `picture`. If email is ever stored, update privacy §1 and the App Store answers below.
-5. **No analytics, crash reporting or ad SDKs.** True today (`apps/mobile/package.json`). Adding Sentry or similar means updating privacy §1 and the "Diagnostics" row below.
-6. **IP addresses are not stored by us.** True today: there's no Workers Logs/observability block in `apps/api/wrangler.jsonc`, and the rate limiter is keyed by user id. If you turn on Workers Logs, mention that request logs (which include IP addresses) are kept for Cloudflare's log retention period.
-7. **Size suggestions.** The privacy policy and terms list them as a submission type. The `submissions.type` enum has `newDrink`, `photo` and `correction`. Either keep size suggestions as a kind of correction or drop the phrase.
+7. **Rejected submissions are kept** (anonymized) by `deleteAccount`, including any free-text comment. Privacy §6 says so. If you'd rather delete them, change `deleteAccount` and write a decision that refines D-23.
+8. **Email is not stored.** True today: `verifyIdToken` reads only `sub`, `name` and Google's `picture`. If email is ever stored, update privacy §1 and the App Store answers below.
+9. **No analytics, crash reporting or ad SDKs.** True today (`apps/mobile/package.json`). Adding Sentry or similar means updating privacy §1 and the "Diagnostics" row below.
+10. **IP addresses are not stored by us.** True today: there's no Workers Logs/observability block in `apps/api/wrangler.jsonc`, and the rate limiter is keyed by user id. If you turn on Workers Logs, mention that request logs (which include IP addresses) are kept for Cloudflare's log retention period.
+11. **Size suggestions.** The privacy policy and terms list them as a submission type. The `submissions.type` enum has `newDrink`, `photo` and `correction`. Either keep size suggestions as a kind of correction or drop the phrase.
 
 ## 3. Get a lawyer review (optional, recommended)
 

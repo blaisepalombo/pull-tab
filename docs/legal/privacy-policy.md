@@ -24,7 +24,7 @@ Pull Tab uses Sign in with Apple or Google sign-in. We don't use passwords.
 - **Display name.** We use the name Apple or Google shares with us, or the name you choose. You can change it in the app. If neither is available, your account is called "New user."
 - **Profile picture (Google only).** If your Google account has a profile picture, we store the web address of that picture so it can appear next to your name. Apple doesn't provide one.
 - **Email address.** Apple and Google may include your email address (or, with Apple, a private relay address) in the sign-in information they send. **We don't store it.** We don't send you email unless you write to us first.
-- **Sign-in sessions.** To keep you signed in, the app stores sign-in tokens in your phone's secure storage (the iOS Keychain). Our servers keep only a scrambled (hashed) copy of each token, so they can't be reused if our database is ever exposed. Sessions expire after 60 days without use, and signing out ends the session on our side too.
+- **Sign-in sessions.** To keep you signed in, the app stores sign-in tokens in your phone's secure storage (the iOS Keychain). Our servers keep only a scrambled (hashed) copy of each token, so they can't be reused if our database is ever exposed. Sessions expire after 60 days without use. If you sign out while you're online, the session also ends on our servers straight away.
 
 ### When you use the app
 
@@ -39,7 +39,7 @@ Pull Tab uses Sign in with Apple or Google sign-in. We don't use passwords.
 
 ### Stored only on your phone
 
-The app keeps a copy of the drink catalog, your collection and any logs that haven't been sent yet on your phone, so it works offline. This stays on your phone until it is sent, or until you sign out or delete the app.
+The app keeps a copy of the drink catalog, your collection and any logs that haven't been sent yet on your phone, so it works offline. This stays on your phone after you sign out, so it is there when you sign in again with the same account. Deleting your account or the app removes it.
 
 ### What we don't collect
 
@@ -78,7 +78,7 @@ Separately, if a drink page credits you ("First logged by" or "Photo by"), your 
 We don't sell or rent your information. We share it only:
 
 - **With service providers** that run Pull Tab for us: Cloudflare (servers, database and image storage). They may only use it to provide their service to us.
-- **With Apple and Google, for sign-in.** When you sign in, Apple or Google confirms who you are under their own privacy policies.
+- **With Apple and Google, for sign-in.** When you sign in, Apple or Google confirms who you are under their own privacy policies. Google profile pictures are loaded from Google's servers, so when the app shows one, Google receives the viewer's IP address.
 - **With Open Food Facts, for approved submissions.** Open Food Facts is a free, open database of food products. When we approve a drink, correction or photo you submitted, we may contribute it to Open Food Facts, where it becomes public under their open licenses (see our Terms). We contribute the product information and the photo, not your account details.
 - **When the law requires it**, or to protect the safety, rights or property of our users, the public or us.
 - **If Pull Tab changes hands**, as part of that transfer, under this policy.
@@ -91,7 +91,7 @@ Your information is stored with Cloudflare, in its D1 database and R2 storage se
 
 - **Your account and everything attached to it** (collection, ratings, notes, logs, rough locations, Feed photos, badges, reports you made, hides and sessions) is kept until you delete your account.
 - **Sessions** expire after 60 days without use.
-- **Submissions** waiting for review are deleted with your account. Submissions we already reviewed are kept, without any link to you, because they are part of the catalog.
+- **Submissions** waiting for review are deleted with your account. Submissions we already reviewed are kept without any link to you: approved ones because they are part of the catalog, and rejected ones as a record of our review. Your name is removed from any photo credit in them.
 - **Credits** on drink pages are kept, but your name is replaced with "Deleted user."
 - **Backups.** Our database provider keeps a rolling history for disaster recovery, so deleted information can remain in backups for up to [BACKUP RETENTION, e.g. 30 days] before it is gone for good.
 
@@ -99,7 +99,7 @@ Your information is stored with Cloudflare, in its D1 database and R2 storage se
 
 You can delete your account in the app, under **Profile**. Deletion happens straight away and can't be undone:
 
-- Your account, collection, ratings, notes, logs, rough locations, Feed posts and photos, badges, reports, hides and sessions are permanently deleted from our database. This is a full deletion, not a deactivation.
+- Your account, collection, ratings, notes, logs, rough locations, Feed posts and photos, badges, reports, hides and sessions are permanently deleted from our servers. This is a full deletion, not a deactivation.
 - If you used Sign in with Apple, we also tell Apple to revoke Pull Tab's access to your Apple ID. You can also remove Pull Tab yourself in iOS Settings under your name, then **Sign-In & Security**, then **Sign in with Apple**.
 - If you used Google, you can remove Pull Tab's access at https://myaccount.google.com/connections.
 - Credits and reviewed submissions are kept without your name, as described above.

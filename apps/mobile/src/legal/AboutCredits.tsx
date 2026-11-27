@@ -22,8 +22,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** The body of About & credits: Open Food Facts attribution (D-07), the disclaimer, legal links, version. */
 export function AboutCredits({ links = LEGAL_LINKS, version = appVersion() }: { links?: typeof LEGAL_LINKS; version?: string }) {
   const legal = [
-    { label: 'Privacy policy', url: links.privacyPolicy },
-    { label: 'Terms of service', url: links.terms },
+    { label: 'Privacy policy', url: links.privacyPolicy, missing: 'The privacy policy is not published yet.' },
+    { label: 'Terms of service', url: links.terms, missing: 'The terms of service are not published yet.' },
   ];
   const published = legal.filter((l) => l.url.length > 0);
   return (
@@ -33,8 +33,8 @@ export function AboutCredits({ links = LEGAL_LINKS, version = appVersion() }: { 
       <Section title="Catalog data">
         <Text variant="bodySmall">
           Drink data comes from Open Food Facts, a free database of food products built by its contributors. It is used
-          under the Open Database License (ODbL). Where Pull Tab shows an Open Food Facts photo, the photo is credited on
-          the drink page and used under the Creative Commons Attribution-ShareAlike license (CC BY-SA).
+          under the Open Database License (ODbL). The colors of each illustrated can are sampled from Open Food Facts
+          photos, which are licensed under Creative Commons Attribution-ShareAlike (CC BY-SA).
         </Text>
         <Text variant="bodySmall" color="textMuted">
           Nutrition data may be incomplete or out of date. Check the label on the can.
@@ -58,7 +58,7 @@ export function AboutCredits({ links = LEGAL_LINKS, version = appVersion() }: { 
           <Text variant="bodySmall" color="textMuted">
             {published.length === 0
               ? 'The privacy policy and terms of service are not published yet.'
-              : `The ${legal.find((l) => !l.url)!.label.toLowerCase()} is not published yet.`}
+              : legal.find((l) => !l.url)?.missing}
           </Text>
         ) : null}
       </Section>

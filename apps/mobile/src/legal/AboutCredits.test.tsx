@@ -35,6 +35,6 @@ describe('AboutCredits', () => {
     await renderAbout({ privacyPolicy: 'https://example.test/privacy', terms: '' });
     fireEvent.press(screen.getByRole('link', { name: 'Privacy policy' }));
     expect(Linking.openURL).toHaveBeenCalledWith('https://example.test/privacy');
-    expect(screen.getByText('The terms of service is not published yet.')).toBeTruthy();
+    expect(screen.getByText('The terms of service are not published yet.')).toBeTruthy();
   });
 });
