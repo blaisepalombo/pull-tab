@@ -40,7 +40,7 @@ export function toDrink(row: DrinkRow, regions: string[]): Drink {
     line: row.line,
     flavor: row.flavor,
     sugarFree: row.sugarFree,
-    rarity: row.rarity,
+    limitedEdition: row.limitedEdition,
     regions: [...regions].sort(),
     status: row.status,
     colors: { primary: row.colorPrimary, secondary: row.colorSecondary, accent: row.colorAccent },

@@ -50,7 +50,7 @@ const meta = {
   fetchedAt: us.newest.toISOString(),
   region: US,
   source: 'Open Food Facts (https://world.openfoodfacts.org), ODbL; images CC BY-SA, credited per image (D-07)',
-  rarity: 'first data pass only (D-09); unverified',
+  tags: 'factual only: discontinued from OFF obsolete flags, limited edition only when stated (D-33)',
 };
 await mkdir(OUT_DIR, { recursive: true });
 await writeFile(join(OUT_DIR, 'catalog-us.json'), JSON.stringify({ meta, ...usCatalog }, null, 2));

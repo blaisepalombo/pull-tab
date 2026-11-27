@@ -12,15 +12,15 @@ It's a drink log first. Collecting is the goal, but nothing about it is a game: 
 - Ways to stand out:
   1. **The cleanest, best-looking collection in the category** (`design-principles.md`).
   2. **A complete US catalog at launch**, covering every brand (D-05).
-  3. **Rare, regional and limited drinks matter**, with accurate rarity (D-09).
+  3. **Limited and discontinued drinks matter**, labelled only from facts in the data, never guessed (D-33).
 - It's also a portfolio piece: a mobile app, an edge API, camera scanning and a real data pipeline.
 
 ## v1 features (full scope, D-01)
-1. **Collection:** a grid of every drink in your region, filterable by brand, line and rarity. Drinks not yet found show as outlines with their catalog number. Completion % overall and per brand; the global count is a bonus stat (D-05).
+1. **Collection:** a grid of every drink in your region, filterable by brand and by logged or missing. Drinks not yet found show as outlines with their catalog number. Completion % overall and per brand; the global count is a bonus stat (D-05).
 2. **Scan to log:** scan with the camera → normalize to GTIN-14 → look it up → "Added to your collection" (the card files in and the stamp lands). Works offline against the catalog stored on the phone, with logs queued until there's a connection (D-11). An unknown barcode opens the submit flow.
-3. **Drink page:** brand, flavor, line, sizes, caffeine (mg) and sugar (g) per size, rarity, your rating and notes, your log history (optional coarse location), and image credit.
+3. **Drink page:** brand, flavor, line, sizes, caffeine (mg) and sugar (g) per size, factual tags (Discontinued, Limited edition) when they apply, your rating and notes, your log history (optional coarse location), and image credit.
 4. **Feed:** an opt-in list of what people are drinking (D-20).
-5. **Rarity:** common, uncommon, regional, limited or discontinued, assigned from data and triple-checked (D-09).
+5. **Factual tags:** "Discontinued" (from status) and "Limited edition" (only when the product data says so) (D-33). No guessed rarity tiers. Later, with enough users, a measured "X% of collectors have this".
 6. **Brand sets and badges:** complete a brand, a product line or a region to earn a badge. Badges are rules defined in code.
 7. **Credits:** "first logged by" and "photo by," with an approved photo needed for first-logged credit (D-08).
 8. **Profile and stats:** collection totals, top brands, top rated, completion. **No consumption totals** (D-12).
@@ -41,7 +41,7 @@ It's a drink log first. Collecting is the goal, but nothing about it is a game: 
 | Images | Cloudflare R2 `pull-tab-images` + CDN |
 | Admin | Cloudflare Worker `pull-tab-admin`, behind Cloudflare Access (D-21) |
 | Auth | Google + Apple ID tokens verified in the Worker → our own short-lived access JWT + rotating refresh token (D-06) |
-| Catalog pipeline | Node + tsx scripts in `pipeline/` (Open Food Facts import, normalization, rarity, images) |
+| Catalog pipeline | Node + tsx scripts in `pipeline/` (Open Food Facts import, normalization, factual tags, images) |
 | Shared | `packages/shared`: GTIN normalization, Archive tokens, API types |
 | Tests | Vitest in the Workers runtime for the API; Jest for `packages/shared` |
 
@@ -50,7 +50,7 @@ Everything runs on the owner's existing Workers Paid plan and is kept separate f
 ## Data model (D-02, D-04, D-19)
 SQL tables in D1. Ids are UUID strings, and times are ISO 8601.
 - `brands`: id, name, slug, country, updated_at
-- `drinks`: id, catalog_number (unique, never reused), brand_id, line, flavor, sugar_free, rarity, status, colors (primary/secondary/accent), image (url, source, author, license, source_url, quality), first_logged_by (user_id + display_name), photo_credit (user_id + display_name), source, updated_at
+- `drinks`: id, catalog_number (unique, never reused), brand_id, line, flavor, sugar_free, limited_edition, status, colors (primary/secondary/accent), image (url, source, author, license, source_url, quality), first_logged_by (user_id + display_name), photo_credit (user_id + display_name), source, updated_at
 - `drink_regions`: drink_id, region
 - `variants`: gtin (14 digits, primary key), drink_id, size_ml, pack_count, country, caffeine_mg, sugar_g, updated_at
 - `users`: id, display_name, avatar_url, region, share_logs (default off), created_at (deletion is a hard delete, D-23)
@@ -61,7 +61,6 @@ SQL tables in D1. Ids are UUID strings, and times are ISO 8601.
 - `submissions`: id, type, payload (JSON), status, user_id, reviewer_id, review_note, created_at, reviewed_at
 - `badges` / `user_badges`
 - `reports` (feed), `user_hides`
-- `rarity_reviews`: the audit log of rarity passes (D-09)
 - `catalog_changes`: the change log behind catalog sync, kept by triggers (D-22)
 
 ## Catalog + image pipeline
@@ -69,7 +68,7 @@ Goal: the full US catalog at launch, for about $0.
 1. **Test import first** (D-13): count drinks, brands and barcodes, the share with caffeine data, and the share with usable images.
 2. **Import** energy drinks from Open Food Facts dumps: barcodes, names, brands, caffeine, sugar, images and image authors.
 3. **Normalize:** GTIN-14 (8-digit codes are flagged when ambiguous, D-03), group barcodes into drinks, clean up brand names, mark multipacks, extract can colors.
-4. **Rarity:** a data pass plus two independent checks (D-09).
+4. **Factual tags:** discontinued from Open Food Facts' obsolete flag, limited edition only from an explicit "limited edition" / "limited release" (D-33).
 5. **Images:** quality gate → background removal (`rembg`) → crop and center to the card template. Provenance and the CC BY-SA license are kept (D-07).
 6. **Illustrated can as the default**, with photos as an upgrade (D-10).
 7. **Load into D1**, and publish the normalized catalog under ODbL (D-07).
@@ -92,10 +91,10 @@ Target: beat 530 drinks / 48 brands in the US set.
 ## Milestones
 0. **Foundation:** docs, decisions, agents, design direction, shared package. ✅
 1. **API skeleton:** Worker + Hono, D1 schema and migrations, Google/Apple auth with refresh rotation, account deletion, OpenAPI docs, tests
-2. **Catalog:** test import → full import + normalization + rarity + image pipeline → seeded D1
+2. **Catalog:** test import → full import + normalization + factual tags + image pipeline → seeded D1
 3. **App shell:** Expo app with sign-in and guest mode, Collection grid, drink page, offline catalog sync
 4. **Scanning:** scan to log, the stamp moment, sightings
-5. **Badges, rarity display, completion stats, profile**
+5. **Badges, completion stats, profile**
 6. **Feed + submissions + admin page**
 7. **Polish:** privacy policy, attribution screen, store assets → TestFlight → App Store (Android later, D-32)
 

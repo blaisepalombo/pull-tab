@@ -17,7 +17,7 @@ Expo (React Native) app · Cloudflare Workers API (Hono) · D1 database (Drizzle
 | `apps/api` | Cloudflare Worker API *(next)* |
 | `apps/mobile` | Expo app *(next)* |
 | `apps/admin` | Private admin page *(later)* |
-| `pipeline/` | Open Food Facts import, rarity and image processing *(next)* |
+| `pipeline/` | Open Food Facts import, normalization, factual tags and image processing |
 | `docs/` | Brief, decisions, design principles, workflow |
 | `design/canvas` | Source for the visual direction mockups |
 

@@ -39,18 +39,15 @@ So the target holds only if the tail is real. Most of it looks real: small US br
   5. Never fill gaps from brand or retailer sites.
 - **Credit:** about 40% of the credited images were uploaded by app accounts (Yuka's `kiliweb`, calorie-counter and macro apps) rather than individuals. They're still CC BY-SA, credited to the OFF uploader name per D-07. Note this for the pre-launch legal review.
 
-**Rarity (first pass, unverified):** 28% common, 71% uncommon, 1% limited, 0 regional, 0 discontinued.
-- **Skew to uncommon:** OFF scan counts are sparse, and most US drinks have a single barcode and a single country.
-- **Regional:** can't be derived from OFF data at all.
-- **Discontinued:** none of these products are marked obsolete in OFF.
-- **Limited:** a bare "edition" doesn't count, because it names permanent lines (Red Bull's color Editions, Celsius's Vibe series). Only "limited", "seasonal", "holiday" or a season next to "edition" does. So the 7 limited drinks are a floor: most limited releases are missing from OFF or are only identifiable from public release information, which the second pass checks.
-
-The second and third D-09 passes are required before any tier is applied. 361 drinks sit near a boundary.
+**Factual tags (D-33, replaces the D-09 rarity tiers):** 0 limited edition, 0 discontinued in the US set.
+- **No tiers:** the old first-pass tiers (28% common, 71% uncommon) came from sparse OFF scan counts and country counts. They were guesses, so they are gone.
+- **Limited edition:** only "limited edition" or "limited release" in the name, or that exact OFF label, counts. None of the 571 US drinks say so. The 7 the old rule caught matched looser wording (a bare "limited", "seasonal", "holiday" or a season next to "edition"), which is a guess. Real limited releases can be added by hand or from submissions later, with a source.
+- **Discontinued:** none of these products are marked obsolete in OFF. A drink that leaves the catalog after people logged it becomes discontinued.
 
 ## Numbers
 
 <!-- generated:start (npm run build-catalog -w pipeline) -->
-_Generated from the Open Food Facts search API (D-28), data fetched 2026-11-24. US: OFF reports 867 products in `en:energy-drinks` and all 867 were read. Global numbers are not yet collected: OFF reports 5,573 products worldwide, and the throttled search API hasn't returned them all yet._
+_Generated from the Open Food Facts search API (D-28), data fetched 2026-11-26. US: OFF reports 867 products in `en:energy-drinks` and all 867 were read. Global numbers are not yet collected: OFF reports 5,573 products worldwide, and the throttled search API hasn't returned them all yet._
 
 ### Summary
 |  | All regions | US |
@@ -130,18 +127,13 @@ _Generated from the Open Food Facts search API (D-28), data fetched 2026-11-24. 
 
 **Other data problems:** 12 barcodes had an implausible caffeine value (dropped), 300 have no parseable size, 17 have a size under 100 ml or over 1 l (shots, powders or bulk bottles).
 
-### First-pass rarity (US) — UNVERIFIED
-Data pass only (D-09). Not reviewed by the second or third pass; do not apply.
+### Factual tags (US)
+| Tag | Drinks | Share | From |
+| --- | --- | --- | --- |
+| Discontinued | 0 | 0% | every barcode marked obsolete in OFF |
+| Limited edition | 0 | 0% | "limited edition" / "limited release" in the name or labels |
 
-| Tier | Drinks | Share |
-| --- | --- | --- |
-| common | 161 | 28.2% |
-| uncommon | 403 | 70.6% |
-| regional | 0 | 0% |
-| limited | 7 | 1.2% |
-| discontinued | 0 | 0% |
-
-361 drinks sit near a tier boundary and go to the second pass first.
+There are no rarity tiers: they were guesses (D-33). A real "share of collectors" figure comes later, once there are users.
 
 ### Who took the front images (US drinks)
 | OFF uploader | Drinks |

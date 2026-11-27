@@ -8,6 +8,7 @@ import { useCatalog, useCollection, useServices } from '../../src/data/services'
 import { CanIllustration } from '../../src/drink/CanIllustration';
 import { creditLine } from '../../src/drink/credit';
 import { drinkFacts } from '../../src/drink/drinkFacts';
+import { drinkTags } from '../../src/drink/tags';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
 import { radius, size, space, stroke, text, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
@@ -42,6 +43,7 @@ export default function DrinkScreen() {
   const brandName = catalog.brand(drink.brandId)?.name ?? '';
   const variants = catalog.variantsFor(drink.id);
   const facts = drinkFacts(drink, variants);
+  const tags = drinkTags(drink);
   const entry = entries.get(drink.id);
 
   const rows: Row[] = [
@@ -107,7 +109,16 @@ export default function DrinkScreen() {
               <Text variant="monoLabel" color="textMuted">
                 {brandName}
               </Text>
-              <Text variant="label">{facts.rarity}</Text>
+              {tags.length > 0 ? (
+                // One fact per line, set apart from the brand above (D-33).
+                <View style={{ marginTop: space.xs, gap: space.xxs }}>
+                  {tags.map((tag) => (
+                    <Text key={tag} variant="monoLabel" color="textMuted">
+                      {tag}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
               {!entry ? (
                 <Text variant="dataSmall" color="textMuted">
                   Not yet found

@@ -1,6 +1,6 @@
 import { computeCheckDigit } from '@app/shared/gtin';
 import type { CatalogSyncResponse } from '@app/shared/types';
-import { demoCatalog } from '../seed/demoCatalog';
+import { DEMO_CATALOG_VERSION, demoCatalog } from '../seed/demoCatalog';
 import { memoryStorage } from '../storage';
 import type { CatalogSource } from './CatalogSource';
 import { CatalogStore } from './CatalogStore';
@@ -39,7 +39,7 @@ describe('CatalogStore', () => {
     const spy = jest.spyOn(source, 'sync');
     await restarted.syncAll(source);
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0]?.[0]).toBe('seed-v1:done');
+    expect(spy.mock.calls[0]?.[0]).toBe(`${DEMO_CATALOG_VERSION}:done`);
     expect(restarted.getSnapshot().drinks).toHaveLength(demoCatalog.drinks.length);
   });
 
@@ -60,17 +60,17 @@ describe('CatalogStore', () => {
   });
 
   it('drops a corrupt saved snapshot instead of crashing', async () => {
-    const storage = memoryStorage({ 'catalog:v1': '{not json' });
+    const storage = memoryStorage({ 'catalog:v2': '{not json' });
     const store = new CatalogStore(storage);
     await expect(store.load()).resolves.toBeUndefined();
-    expect(await storage.get('catalog:v1')).toBeNull();
+    expect(await storage.get('catalog:v2')).toBeNull();
   });
 
   it.each(['null', '{}', '{"brands":[],"drinks":"x","variants":[]}'])('drops a saved snapshot with the wrong shape: %s', async (raw) => {
-    const storage = memoryStorage({ 'catalog:v1': raw });
+    const storage = memoryStorage({ 'catalog:v2': raw });
     const store = new CatalogStore(storage);
     await store.load();
-    expect(await storage.get('catalog:v1')).toBeNull();
+    expect(await storage.get('catalog:v2')).toBeNull();
     await store.syncAll(new SeedCatalogSource());
     expect(store.getSnapshot().drinks).toHaveLength(demoCatalog.drinks.length);
   });
@@ -117,5 +117,15 @@ describe('CatalogStore', () => {
       expect(store.getSnapshot().findByBarcode(`${body}${computeCheckDigit(body)}`)).toBeUndefined();
       expect(store.getSnapshot().findByBarcode('not a barcode')).toBeUndefined();
     });
+  });
+});
+
+describe('CatalogStore storage version (D-33)', () => {
+  it('ignores and removes a v1 snapshot, so drinks download again with factual tags', async () => {
+    const storage = memoryStorage({ 'catalog:v1': JSON.stringify({ brands: [], drinks: demoCatalog.drinks, variants: [], cursor: 'seed-v1:done' }) });
+    const store = new CatalogStore(storage);
+    await store.load();
+    expect(store.getSnapshot().drinks).toHaveLength(0);
+    expect(await storage.get('catalog:v1')).toBeNull();
   });
 });

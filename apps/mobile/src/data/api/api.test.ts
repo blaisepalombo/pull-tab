@@ -238,7 +238,7 @@ describe('ApiCatalogSource + CatalogStore', () => {
     });
     const source = new ApiCatalogSource(new ApiClient(BASE, fetch));
     const storage = memoryStorage({
-      [`catalog:v1:${source.key}`]: JSON.stringify({ brands: [], drinks: demoCatalog.drinks, variants: [], cursor: 'stale' }),
+      [`catalog:v2:${source.key}`]: JSON.stringify({ brands: [], drinks: demoCatalog.drinks, variants: [], cursor: 'stale' }),
     });
     const store = new CatalogStore(storage, source.key);
     await store.load();
@@ -251,7 +251,7 @@ describe('ApiCatalogSource + CatalogStore', () => {
     const { fetch } = fakeFetch({ 'GET /catalog/sync': () => 'network-error' });
     const source = new ApiCatalogSource(new ApiClient(BASE, fetch));
     const storage = memoryStorage({
-      [`catalog:v1:${source.key}`]: JSON.stringify({ brands: demoCatalog.brands, drinks: demoCatalog.drinks, variants: [], cursor: 'c2' }),
+      [`catalog:v2:${source.key}`]: JSON.stringify({ brands: demoCatalog.brands, drinks: demoCatalog.drinks, variants: [], cursor: 'c2' }),
     });
     const store = new CatalogStore(storage, source.key);
     await store.load();
@@ -274,7 +274,7 @@ describe('ApiCatalogSource + CatalogStore', () => {
     });
     const source = new ApiCatalogSource(new ApiClient(BASE, fetch));
     const saved = { brands: demoCatalog.brands, drinks: stale, variants: [], cursor: 'demo-6', ...(storedId ? { catalogId: storedId } : null) };
-    const storage = memoryStorage({ [`catalog:v1:${source.key}`]: JSON.stringify(saved) });
+    const storage = memoryStorage({ [`catalog:v2:${source.key}`]: JSON.stringify(saved) });
     const store = new CatalogStore(storage, source.key);
     await store.load();
     await store.syncAll(source);
@@ -296,7 +296,7 @@ describe('ApiCatalogSource + CatalogStore', () => {
     async function run(routes: Parameters<typeof fakeFetch>[0], catalogId?: string) {
       const { fetch, calls } = fakeFetch(routes);
       const source = new ApiCatalogSource(new ApiClient(BASE, fetch));
-      const store = new CatalogStore(memoryStorage({ [`catalog:v1:${source.key}`]: savedWith(catalogId) }), source.key);
+      const store = new CatalogStore(memoryStorage({ [`catalog:v2:${source.key}`]: savedWith(catalogId) }), source.key);
       await store.load();
       const result = await store.syncAll(source).then(() => 'ok', (e: unknown) => e);
       return { store, calls, result };

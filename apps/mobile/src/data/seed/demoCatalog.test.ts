@@ -1,6 +1,5 @@
 import { isGtin14, normalizeGtin } from '@app/shared/gtin';
 import { parseHex } from '@app/shared/tokens';
-import { RARITIES } from '@app/shared/types';
 import { demoCatalog, demoDrinkId } from './demoCatalog';
 
 const { brands, drinks, variants } = demoCatalog;
@@ -51,11 +50,15 @@ describe('demo catalog', () => {
     }
   });
 
-  it('has valid colors and rarities, and draws every can (no photos)', () => {
+  it('has valid colors and factual tags only, and draws every can (no photos)', () => {
     for (const d of drinks) {
       for (const c of Object.values(d.colors)) expect(() => parseHex(c)).not.toThrow();
-      expect(RARITIES).toContain(d.rarity);
+      expect(typeof d.limitedEdition).toBe('boolean');
+      expect(['active', 'discontinued']).toContain(d.status);
+      expect(d).not.toHaveProperty('rarity');
       expect(d.image).toBeNull();
     }
+    expect(drinks.some((d) => d.limitedEdition)).toBe(true);
+    expect(drinks.some((d) => d.status === 'discontinued')).toBe(true);
   });
 });

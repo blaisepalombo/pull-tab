@@ -76,8 +76,7 @@ function stats(drinks: number, brands: number): ScopeStats {
     brandsWithThreePlusDrinks: 0,
     singleBarcodeBrands: 0,
     topBrands: [],
-    rarity: { common: 0, uncommon: 0, regional: 0, limited: 0, discontinued: 0 },
-    rarityNearBoundary: 0,
+    tags: { discontinued: 0, limitedEdition: 0 },
     problems: {
       nearDuplicates: [],
       caffeineSpread: [],

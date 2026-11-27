@@ -10,17 +10,7 @@ export type IsoDateTime = string;
 /** ISO 3166-1 alpha-2 country, or a named region set such as "US" or "GB" (D-05). */
 export type RegionCode = string;
 
-/** Curated rarity tiers (D-09), in order. Letters are what cards show. */
-export const RARITIES = ['common', 'uncommon', 'regional', 'limited', 'discontinued'] as const;
-export type Rarity = (typeof RARITIES)[number];
-export const RARITY_LETTER: Record<Rarity, string> = {
-  common: 'C',
-  uncommon: 'U',
-  regional: 'R',
-  limited: 'L',
-  discontinued: 'D',
-};
-
+/** `discontinued` is a fact from the data (D-33); it is the "Discontinued" tag. */
 export type DrinkStatus = 'active' | 'discontinued';
 export type DataSource = 'openfoodfacts' | 'manual' | 'user';
 /** Where a photo came from. Illustrated cans are not images: a drink with `image: null` is drawn (D-10). */
@@ -73,7 +63,11 @@ export interface Drink {
   line: string | null;
   flavor: string;
   sugarFree: boolean;
-  rarity: Rarity;
+  /**
+   * Only true when the product data says "limited edition" or "limited release" outright (D-33).
+   * There are no guessed rarity tiers.
+   */
+  limitedEdition: boolean;
   regions: RegionCode[];
   status: DrinkStatus;
   colors: DrinkColors;

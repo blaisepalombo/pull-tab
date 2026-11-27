@@ -109,24 +109,24 @@ describe('catalogSql against the API migrations', () => {
     expect(slugs).toEqual(['brightwake', 'halden', 'halden-2', 'voltfern']);
   });
 
-  it('loads brands, drinks, regions, variants and one unverified rarity review per drink', () => {
+  it('loads brands, drinks, regions and variants', () => {
     const db = freshDb();
     run(db, catalogSql(catalog, numbers, opts));
     expect(count(db, 'SELECT count(*) AS n FROM brands')).toBe(3);
     expect(count(db, 'SELECT count(*) AS n FROM drinks')).toBe(5);
     expect(count(db, 'SELECT count(*) AS n FROM variants')).toBe(catalog.variants.length);
     expect(count(db, 'SELECT count(*) AS n FROM drink_regions')).toBe(catalog.drinks.reduce((n, d) => n + d.regions.length, 0));
-    expect(count(db, "SELECT count(*) AS n FROM rarity_reviews WHERE pass = 'data' AND reviewer = 'pipeline'")).toBe(5);
     // Every brand, drink and variant reached the change log through the triggers.
     expect(count(db, 'SELECT count(*) AS n FROM catalog_changes WHERE deleted = 0')).toBe(3 + 5 + catalog.variants.length);
   });
 
-  it('stores no image or credits yet and keeps the discontinued tier in status', () => {
+  it('stores no image or credits yet, and only factual tags (D-33)', () => {
     const db = freshDb();
     run(db, catalogSql(catalog, numbers, opts));
     expect(count(db, 'SELECT count(*) AS n FROM drinks WHERE image_url IS NOT NULL OR first_logged_by_name IS NOT NULL OR photo_credit_name IS NOT NULL')).toBe(0);
-    const old = db.prepare("SELECT status, rarity FROM drinks WHERE flavor = 'Old Recipe'").get() as { status: string; rarity: string };
-    expect(old).toEqual({ status: 'discontinued', rarity: 'discontinued' });
+    expect(db.prepare("SELECT status, limited_edition FROM drinks WHERE flavor = 'Old Recipe'").get()).toEqual({ status: 'discontinued', limited_edition: 0 });
+    expect(count(db, 'SELECT count(*) AS n FROM drinks WHERE limited_edition = 1')).toBe(catalog.drinks.filter((d) => d.limitedEdition).length);
+    expect(count(db, 'SELECT count(*) AS n FROM drinks WHERE limited_edition = 1')).toBeGreaterThan(0);
   });
 
   it('is a no-op for the change log when re-run with the same data', () => {
@@ -135,7 +135,15 @@ describe('catalogSql against the API migrations', () => {
     const before = maxSeq(db);
     run(db, catalogSql(catalog, numbers, { ...opts, now: '2026-11-26T00:00:00.000Z' }));
     expect(maxSeq(db)).toBe(before);
-    expect(count(db, 'SELECT count(*) AS n FROM rarity_reviews')).toBe(5);
+  });
+
+  it('syncs a drink whose limited-edition tag changes', () => {
+    const db = freshDb();
+    run(db, catalogSql(catalog, numbers, opts));
+    const before = maxSeq(db);
+    const tagged = { ...catalog, drinks: catalog.drinks.map((d) => (d.key === 'halden|citrus-rush|reg' ? { ...d, limitedEdition: true } : d)) };
+    run(db, catalogSql(tagged, numbers, opts));
+    expect(db.prepare('SELECT entity_id FROM catalog_changes WHERE seq > ?').all(before)).toEqual([{ entity_id: numbers.drinks['halden|citrus-rush|reg']!.id }]);
   });
 
   it('moves only the changed drink to the end of the change log', () => {
@@ -152,8 +160,8 @@ describe('catalogSql against the API migrations', () => {
     const db = freshDb();
     db.exec(`
       INSERT INTO brands (id, name, slug, country, updated_at) VALUES ('demo-brand', 'Demo', 'demo', 'US', 'x');
-      INSERT INTO drinks (id, catalog_number, brand_id, flavor, rarity, color_primary, color_secondary, color_accent, source, updated_at)
-        VALUES ('demo-drink', 1, 'demo-brand', 'Demo', 'common', '#000000', '#000000', '#000000', 'manual', 'x');
+      INSERT INTO drinks (id, catalog_number, brand_id, flavor, color_primary, color_secondary, color_accent, source, updated_at)
+        VALUES ('demo-drink', 1, 'demo-brand', 'Demo', '#000000', '#000000', '#000000', 'manual', 'x');
       INSERT INTO users (id, display_name, created_at) VALUES ('u1', 'Someone', 'x');
       INSERT INTO collection (user_id, drink_id, first_logged_at, first_variant_gtin, updated_at) VALUES ('u1', 'demo-drink', 'x', '00000000000000', 'x');
     `);

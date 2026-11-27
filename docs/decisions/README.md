@@ -12,8 +12,8 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-06 | Google + Apple sign-in, own JWTs, guest browsing, account deletion | Accepted |
 | D-07 | Open Food Facts licensing: per-image credit, share the catalog back | Accepted |
 | D-08 | "First logged" and "photo credit" are separate credits | Accepted |
-| D-09 | Rarity from data, triple-checked, then informed by users | Accepted |
-| D-10 | Illustrated card is the default; photos are an upgrade | Accepted |
+| D-09 | Rarity from data, triple-checked, then informed by users | Superseded by D-33 |
+| D-10 | Illustrated card is the default; photos are an upgrade | Updated by D-34 |
 | D-11 | Catalog stored on the phone; log offline | Accepted |
 | D-12 | No consumption stats | Accepted |
 | D-13 | Run a catalog test import before building the pipeline | Accepted |
@@ -36,3 +36,5 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-30 | Unknown nutrition and size values are null, never guessed | Accepted |
 | D-31 | US shows fl oz; storage is ml | Accepted |
 | D-32 | iOS launches first; Android waits for a Play account | Accepted |
+| D-33 | No guessed rarity; only factual tags | Accepted |
+| D-34 | Illustrated cans only for now; photos give colors, not images | Accepted |

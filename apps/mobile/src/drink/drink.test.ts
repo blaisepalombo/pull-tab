@@ -38,7 +38,6 @@ describe('drinkFacts', () => {
       sugar: '0 g',
       sizes: '12 · 16 fl oz · 4-pack',
       barcodes: '3 on file',
-      rarity: 'Common · C',
     });
   });
 

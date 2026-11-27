@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { brandKey, canonicalBrand } from '../src/normalize/brand';
 import { toRegionCodes } from '../src/normalize/countries';
-import { deriveFlavor, detectSugarFree, flavorKey, hasLimitedSignal } from '../src/normalize/flavor';
+import { deriveFlavor, detectSugarFree, flavorKey, isLimitedEdition } from '../src/normalize/flavor';
 import { normalizeCode } from '../src/normalize/gtin';
 import { isNotEnergyDrink } from '../src/normalize/kind';
 import { perCan, readNutrition } from '../src/normalize/nutrition';
@@ -126,12 +126,20 @@ describe('flavor', () => {
     expect(detectSugarFree('Citrus Rush Sugar Free', [], [], 11)).toEqual({ sugarFree: true, conflict: true, known: true });
   });
 
-  it('spots limited-edition wording', () => {
-    expect(hasLimitedSignal('Brightwake Limited Edition Frost')).toBe(true);
-    expect(hasLimitedSignal('Citrus Rush', ['en:seasonal-product'])).toBe(true);
-    expect(hasLimitedSignal('Citrus Rush')).toBe(false);
-    expect(hasLimitedSignal('The Winter Edition Frost')).toBe(true);
-    expect(hasLimitedSignal('The Teal Edition')).toBe(false);
+  it('marks a limited edition only when the product says so outright (D-33)', () => {
+    expect(isLimitedEdition('Brightwake Limited Edition Frost')).toBe(true);
+    expect(isLimitedEdition('Halden Limited-Release Plum')).toBe(true);
+    expect(isLimitedEdition('Citrus Rush', ['en:limited-edition'])).toBe(true);
+    expect(isLimitedEdition('Citrus Rush', ['en:limited-release'])).toBe(true);
+    // Guesses no longer count: seasons, "edition" alone, "limited" alone, seasonal labels.
+    expect(isLimitedEdition('Citrus Rush', ['en:seasonal-product'])).toBe(false);
+    expect(isLimitedEdition('The Winter Edition Frost')).toBe(false);
+    expect(isLimitedEdition('The Teal Edition')).toBe(false);
+    expect(isLimitedEdition('Unlimited Energy')).toBe(false);
+    expect(isLimitedEdition('Limited Calories Citrus')).toBe(false);
+    expect(isLimitedEdition('Citrus Rush')).toBe(false);
+    expect(isLimitedEdition('Brightwake Limited Editions Pack')).toBe(true);
+    expect(isLimitedEdition('Non-Limited Edition Citrus')).toBe(false);
   });
 });
 

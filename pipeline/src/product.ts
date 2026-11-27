@@ -3,7 +3,7 @@ import type { Gtin14, GtinError } from '@app/shared/gtin';
 import { selectFrontImage } from './images';
 import { canonicalBrand } from './normalize/brand';
 import { countryCount, toRegionCodes } from './normalize/countries';
-import { deriveFlavor, detectSugarFree, flavorKey, hasLimitedSignal } from './normalize/flavor';
+import { deriveFlavor, detectSugarFree, flavorKey, isLimitedEdition } from './normalize/flavor';
 import { normalizeCode } from './normalize/gtin';
 import { isNotEnergyDrink } from './normalize/kind';
 import { readNutrition } from './normalize/nutrition';
@@ -70,7 +70,7 @@ export function toProductRecord(raw: unknown): ProductResult {
       caffeineImplausible: nutrition.caffeineImplausible,
       image: selectFrontImage(p),
       uniqueScans: Number.isFinite(p.unique_scans_n) ? (p.unique_scans_n ?? 0) : 0,
-      limitedSignal: hasLimitedSignal(name, p.labels_tags),
+      limitedEdition: isLimitedEdition(name, p.labels_tags),
       obsolete: isObsolete(p.obsolete),
     },
   };

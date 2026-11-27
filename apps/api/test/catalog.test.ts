@@ -41,6 +41,16 @@ describe('GET /catalog/sync', () => {
     });
   });
 
+  it('sends factual tags and no rarity on every synced drink (D-33)', async () => {
+    const drinks = (await syncAll(undefined, 1000)).pages.flatMap((p) => p.drinks);
+    expect(drinks.length).toBeGreaterThan(0);
+    for (const d of drinks) {
+      expect(d).not.toHaveProperty('rarity');
+      expect(typeof d.limitedEdition).toBe('boolean');
+    }
+    expect(drinks.find((d) => d.flavor === 'Night Plum')?.limitedEdition).toBe(true);
+  });
+
   it('returns the stored catalogId, the same on every page (D-22)', async () => {
     const first = await call<CatalogSyncResponse>('GET', '/catalog/sync?limit=1');
     const next = await call<CatalogSyncResponse>('GET', `/catalog/sync?since=${first.body.cursor}`);
@@ -134,7 +144,10 @@ describe('GET /drinks/:id', () => {
     const drink = demoDrinks[0];
     const res = await call('GET', `/drinks/${drink.id}`);
     expect(res.status).toBe(200);
-    expect(res.body.drink).toMatchObject({ id: drink.id, flavor: 'Glacier Citrus', rarity: 'common' });
+    expect(res.body.drink).toMatchObject({ id: drink.id, flavor: 'Glacier Citrus', limitedEdition: false, status: 'active' });
+    expect(res.body.drink).not.toHaveProperty('rarity');
+    const limited = await call('GET', `/drinks/${demoDrinks[2].id}`);
+    expect(limited.body.drink).toMatchObject({ flavor: 'Night Plum', limitedEdition: true });
     expect(res.body.brand).toMatchObject({ id: drink.brandId, name: 'Halden' });
     expect(res.body.variants.map((v: { gtin: string }) => v.gtin).sort()).toEqual(
       demoVariants.filter((v) => v.drinkId === drink.id).map((v) => v.gtin).sort(),
