@@ -1,0 +1,13 @@
+{
+  "approvedManifestSha256": null,
+  "rejected": {
+    "c4|arctic-cone-snow|sf": "back of the can: nutrition panel (owner grid review, 2026-11-26)",
+    "celsius|grape-rush|sf": "back of the can: Nutrition Facts panel (owner grid review)",
+    "colossus|original|sf": "back label with ingredients; top clipped (owner grid review)",
+    "monster|ultra-violet|sf": "dark sleeve or hand below the can (owner grid review)",
+    "optimumnutrition|amino|sf": "powder tub, not a can (owner grid review; catalog-filter candidate)",
+    "hibo|blue-raspberry|reg": "finger beside the can (owner grid review)",
+    "jocko|go-orange-real|sf": "jagged cutout (owner grid review)",
+    "f3|colada-mood-pina|sf": "metal hook beside the can (staff review)"
+  }
+}
