@@ -27,7 +27,7 @@ npm test -w pipeline
 
 Import `@app/shared` through its subpaths (`@app/shared/gtin`, `@app/shared/types`): under tsx the package's `export *` barrel doesn't expose named exports.
 
-**Images (issue #7, D-07, D-10):**
+**Images (issue #7, D-07, D-10, D-34):** the app shows illustrated cans only (D-34). This pipeline is infrastructure: its cutouts give each can its real colors (#28). Nothing is uploaded or loaded for display; `images:upload` stays unused behind its approval guard.
 ```
 npm run images:fetch -w pipeline     # OFF front photos → data/images/original (1 request/s, cached)
 npm run images:process -w pipeline   # background removal + gate + framing → data/images/processed, review.html, data/out/images-us.json
