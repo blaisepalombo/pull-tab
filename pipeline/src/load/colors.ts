@@ -1,16 +1,19 @@
 /**
- * Placeholder can colors for the illustrated card (D-10) until the image pipeline
- * extracts real ones from approved photos (BRIEF → Catalog pipeline, step 3).
- * These are catalog data, not UI styling: the app draws the can from them.
- * One muted palette per brand, picked by a stable hash so re-runs don't change it.
+ * Can colors for the illustrated card (D-10, D-34, #28). Catalog data, not UI styling: the app
+ * draws the can from them, and text on the band (`secondary`) uses `readableTextOn`.
+ * First match wins:
+ * 1. sampled from the drink's own photo (`npm run colors:sample`, data/out/colors-us.json);
+ * 2. a flavor-keyword palette (`../colors/keywords`);
+ * 3. the brand palette: one muted palette per brand, picked by a stable hash.
+ * Fallback palettes for a sugar-free drink swap primary and secondary so it reads as the light can.
  */
+import { keywordPalette } from '../colors/keywords';
+import type { CanColors } from '../colors/sample';
 import type { CatalogDrink } from '../types';
 
-export interface CanColors {
-  primary: string;
-  secondary: string;
-  accent: string;
-}
+export type { CanColors };
+
+export type ColorSource = 'photo' | 'keyword' | 'brand';
 
 const PALETTES: CanColors[] = [
   { primary: '#2E5E8C', secondary: '#F2EFE6', accent: '#E8B04A' },
@@ -33,8 +36,23 @@ function hash(text: string): number {
   return h;
 }
 
-/** Same brand, same palette; a sugar-free drink swaps primary and secondary so it reads as the light can. */
+const lightCan = (p: CanColors, sugarFree: boolean): CanColors => (sugarFree ? { primary: p.secondary, secondary: p.primary, accent: p.accent } : p);
+
+/** The brand palette (the old placeholder): same brand, same palette. */
 export function placeholderColors(drink: Pick<CatalogDrink, 'brandKey' | 'sugarFree'>): CanColors {
-  const p = PALETTES[hash(drink.brandKey) % PALETTES.length]!;
-  return drink.sugarFree ? { primary: p.secondary, secondary: p.primary, accent: p.accent } : p;
+  return lightCan(PALETTES[hash(drink.brandKey) % PALETTES.length]!, drink.sugarFree);
+}
+
+/** Sampled photo colors, keyed by drink key. */
+export type SampledColors = Record<string, CanColors>;
+
+export function drinkColors(
+  drink: Pick<CatalogDrink, 'key' | 'brandKey' | 'flavor' | 'sugarFree'>,
+  sampled: SampledColors = {},
+): CanColors & { source: ColorSource } {
+  const photo = sampled[drink.key];
+  if (photo) return { ...photo, source: 'photo' };
+  const keyword = keywordPalette(drink.flavor);
+  if (keyword) return { ...lightCan(keyword, drink.sugarFree), source: 'keyword' };
+  return { ...placeholderColors(drink), source: 'brand' };
 }

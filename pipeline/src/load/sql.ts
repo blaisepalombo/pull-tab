@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import type { CatalogBrand, CatalogDrink, CatalogVariant } from '../types';
 import type { NumberFile } from './catalogNumbers';
-import { placeholderColors } from './colors';
+import { drinkColors, type SampledColors } from './colors';
 
 type Value = string | number | boolean | null;
 
@@ -81,6 +81,8 @@ export interface SqlOptions {
    * local logs that point at them. Local databases only.
    */
   replaceOtherCatalog: boolean;
+  /** Colors sampled from each drink's photo (data/out/colors-us.json); fallbacks fill the rest. */
+  colors?: SampledColors;
 }
 
 export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptions): string[] {
@@ -149,7 +151,7 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
       ['brand_id', 'line', 'flavor', 'sugar_free', 'limited_edition', 'status', 'color_primary', 'color_secondary', 'color_accent', 'source'],
       catalog.drinks.map((d) => {
         const n = drinkNumber(d.key);
-        const c = placeholderColors(d);
+        const c = drinkColors(d, opts.colors);
         return [n.id, n.catalogNumber, brandId(d.brandKey), d.line, d.flavor, d.sugarFree, d.limitedEdition, d.status, c.primary, c.secondary, c.accent, d.source, now];
       }),
       now,

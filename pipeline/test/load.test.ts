@@ -120,6 +120,17 @@ describe('catalogSql against the API migrations', () => {
     expect(count(db, 'SELECT count(*) AS n FROM catalog_changes WHERE deleted = 0')).toBe(3 + 5 + catalog.variants.length);
   });
 
+  it('writes colors sampled from the photo, and keyword or brand colors for the rest (#28)', () => {
+    const db = freshDb();
+    const key = 'halden|citrus-rush|reg';
+    run(db, catalogSql(catalog, numbers, { ...opts, colors: { [key]: { primary: '#123456', secondary: '#ABCDEF', accent: '#FEDCBA' } } }));
+    const row = (k: string) =>
+      db.prepare('SELECT color_primary AS p, color_secondary AS s, color_accent AS a FROM drinks WHERE id = ?').get(numbers.drinks[k]!.id) as Record<string, string>;
+    expect(row(key)).toEqual({ p: '#123456', s: '#ABCDEF', a: '#FEDCBA' });
+    // No photo colors: the citrus keyword palette, as the light can for sugar-free.
+    expect(row('halden|citrus-rush|sf').s).toBe('#F5D531');
+  });
+
   it('stores no image or credits yet, and only factual tags (D-33)', () => {
     const db = freshDb();
     run(db, catalogSql(catalog, numbers, opts));
