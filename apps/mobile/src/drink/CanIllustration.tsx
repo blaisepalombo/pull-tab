@@ -14,6 +14,8 @@ const INSET = 0.5;
 const MOTIF_MIN_CONTRAST = 1.25;
 /** Stripe thickness and its gap below the band (viewBox units). */
 const STRIPE = { height: 2, below: 3 };
+/** The vertical highlight: inset from the body's left and top edges, and its width (viewBox units). */
+const HIGHLIGHT = { left: 7, top: 6, width: 4, rx: 2 };
 
 interface Props {
   colors: DrinkColors;
@@ -60,11 +62,11 @@ export function CanIllustration({ colors, mark, flavor = '', brandId = mark, sha
         {motif.extra === 'topBlock' ? <Rect x={body.x} y={body.y} width={body.width} height={bandTop - body.y} fill={motifColor} /> : null}
         {motif.extra === 'split' ? <Rect x={body.x} y={bandBottom} width={body.width} height={body.y + body.height - bandBottom} fill={motifColor} /> : null}
         {/* The highlight runs under the band, so it never washes out the label. */}
-        <Rect x={body.x + 7} y={body.y + 6} width={4} height={body.height - 12} rx={2} fill={p.highlight} fillOpacity={can.highlightOpacity} />
+        <Rect x={body.x + HIGHLIGHT.left} y={body.y + HIGHLIGHT.top} width={HIGHLIGHT.width} height={body.height - 2 * HIGHLIGHT.top} rx={HIGHLIGHT.rx} fill={p.highlight} fillOpacity={can.highlightOpacity} />
         <Rect x={body.x} y={bandTop} width={body.width} height={band.height} fill={p.band} />
         {motif.extra === 'stripe' ? <Rect x={body.x} y={bandBottom + STRIPE.below} width={body.width} height={STRIPE.height} fill={motifColor} /> : null}
       </G>
-      <Rect {...body} fill="none" stroke={theme.colors.line} strokeWidth={stroke.hairline} />
+      <Rect {...body} fill="none" stroke={theme.colors.lineStrong} strokeWidth={stroke.hairline} />
       {label.brand.lines.map((line) => (
         <SvgText
           key={`b${line.y}`}

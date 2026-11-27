@@ -8,8 +8,8 @@ import type { LabelBox } from './canMark';
  */
 export type CanShape = 'shot' | 'slim' | 'standard' | 'tall';
 
-/** Upper size bounds (ml) for each shape, from the US formats: 2 oz shot, 8.4 oz slim, 12 oz standard. */
-const SHOT_MAX_ML = 100;
+/** Upper size bounds (ml) for each shape, from the US formats: 2–4 oz shot, 8.4 oz slim, 12 oz standard. */
+const SHOT_MAX_ML = 120;
 const SLIM_MAX_ML = 300;
 const STANDARD_MAX_ML = 400;
 

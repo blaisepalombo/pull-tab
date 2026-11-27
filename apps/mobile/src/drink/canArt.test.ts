@@ -25,6 +25,8 @@ describe('shapeForSizes (#28)', () => {
   it.each([
     [[59], 'shot'],
     [[60, 473], 'shot'],
+    [[118], 'shot'],
+    [[121], 'slim'],
     [[250], 'slim'],
     [[248], 'slim'],
     [[355], 'standard'],
