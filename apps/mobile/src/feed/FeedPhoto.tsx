@@ -1,6 +1,7 @@
 import { Image, View } from 'react-native';
 import type { Drink, FeedPhoto as Photo } from '@app/shared/types';
 import { CanIllustration } from '../drink/CanIllustration';
+import type { CanShape } from '../drink/canShape';
 import { radius, size, useTheme } from '../theme';
 
 /** Example entries point here instead of a real upload, until photos are stored in R2 (D-20). */
@@ -16,7 +17,7 @@ export function photoAspect(photo: Photo): number {
 }
 
 /** A user's photo on a feed entry, full width at its own shape (clamped). */
-export function FeedPhoto({ photo, drink, brandName, label }: { photo: Photo; drink: Drink; brandName: string; label: string }) {
+export function FeedPhoto({ photo, drink, brandName, label, shape = 'standard' }: { photo: Photo; drink: Drink; brandName: string; label: string; shape?: CanShape }) {
   const { colors } = useTheme();
   const frame = {
     width: '100%' as const,
@@ -29,7 +30,7 @@ export function FeedPhoto({ photo, drink, brandName, label }: { photo: Photo; dr
     // Stand-in for an uploaded photo: the drink's can on its own band color (principle 2).
     return (
       <View accessible accessibilityLabel={label} style={[frame, { backgroundColor: drink.colors.secondary, alignItems: 'center', justifyContent: 'center' }]}>
-        <CanIllustration colors={drink.colors} mark={brandName} {...size.canHero} />
+        <CanIllustration colors={drink.colors} mark={brandName} flavor={drink.flavor} brandId={drink.brandId} shape={shape} {...size.canHero} />
       </View>
     );
   }

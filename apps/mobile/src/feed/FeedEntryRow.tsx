@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import type { Brand, Drink, FeedEntry } from '@app/shared/types';
 import { CanIllustration } from '../drink/CanIllustration';
+import type { CanShape } from '../drink/canShape';
 import { formatAgo } from '../format/format';
 import { minTapTarget, opacity, radius, size, space, stroke, useTheme } from '../theme';
 import { RatingMarks } from '../ui/RatingMarks';
@@ -15,6 +16,8 @@ interface Props {
   now: Date;
   onOpenDrink: (drinkId: string) => void;
   onReport: (entry: FeedEntry) => void;
+  /** The can's silhouette, from the drink's sizes (canShape). */
+  shape?: CanShape;
 }
 
 /**
@@ -22,7 +25,7 @@ interface Props {
  * optional photo. Without a photo the drink's illustrated can stands in at the left,
  * so text-only entries still have a picture. Never shows a location.
  */
-export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, now, onOpenDrink, onReport }: Props) {
+export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, now, onOpenDrink, onReport, shape = 'standard' }: Props) {
   const { colors } = useTheme();
   const brandName = brand?.name ?? '';
   const ago = formatAgo(entry.loggedAt, now);
@@ -69,6 +72,7 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
           <FeedPhoto
             photo={photo}
             drink={drink}
+            shape={shape}
             brandName={brandName}
             label={`Photo of ${brandName} ${drink.flavor} by ${entry.user.displayName}`}
           />
@@ -99,7 +103,7 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
                   padding: space.xs,
                 }}
               >
-                <CanIllustration colors={drink.colors} mark={brandName} {...size.canGrid} />
+                <CanIllustration colors={drink.colors} mark={brandName} brandId={drink.brandId} shape={shape} {...size.canGrid} />
               </View>
             )}
             <View style={{ flex: 1, gap: space.xxs }}>

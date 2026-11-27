@@ -8,11 +8,21 @@ import { archivoSemiBold, textWidth } from '../theme/fontMetrics';
  * 3. else a short mark (a curated short name, or initials) on one line.
  */
 
-/** Band geometry the mark sits in (viewBox units). */
-export const BAND = { centerX: 32, centerY: 66, width: 56, height: 40 } as const;
-/** Clear space at each end of the band. */
+/** A rectangle text is fitted into (viewBox units). */
+export interface LabelBox {
+  centerX: number;
+  centerY: number;
+  width: number;
+  height: number;
+}
+
+/** The standard can's band, the default box. */
+export const BAND: LabelBox = { centerX: 32, centerY: 66, width: 56, height: 40 };
+/** Clear space at each end of the box. */
 const SIDE_PAD = 5;
-const AVAILABLE = BAND.width - 2 * SIDE_PAD;
+/** Clear space above and below, inside the box. */
+const V_PAD = 3;
+const availableWidth = (box: LabelBox) => box.width - 2 * SIDE_PAD;
 /** The approved mockup's mark size, and the smallest that still reads as letters. */
 export const MAX_SIZE = 8;
 export const MIN_SIZE = 5;
@@ -55,10 +65,10 @@ export function markWidth(text: string, size: number): number {
 }
 
 /** Largest size (≤ MAX_SIZE) at which every line fits the band, or 0 if none reaches MIN_SIZE. */
-function fitSize(lines: string[], min = MIN_SIZE): number {
+function fitSize(lines: string[], min = MIN_SIZE, box: LabelBox = BAND): number {
   const widest = Math.max(...lines.map((l) => markWidth(l, 1)));
-  const size = Math.floor(Math.min(MAX_SIZE, (AVAILABLE * SAFETY) / widest) * 10) / 10;
-  const tallEnough = lines.length * size * LINE_GAP <= BAND.height - 2 * SIDE_PAD;
+  const size = Math.floor(Math.min(MAX_SIZE, (availableWidth(box) * SAFETY) / widest) * 10) / 10;
+  const tallEnough = lines.length * size * LINE_GAP <= box.height - 2 * V_PAD;
   return size >= min && tallEnough ? size : 0;
 }
 
@@ -80,11 +90,11 @@ function twoLines(words: string[]): string[] | null {
  * ("365 Whole Foods Market" → "365 WFM"), else initials ("Liquid Management Partners" → "LMP").
  * A single long word keeps as many leading letters as fit.
  */
-export function shortMark(brand: string): string {
-  return cutToFit(shortForm(brand));
+export function shortMark(brand: string, box: LabelBox = BAND): string {
+  return cutToFit(shortForm(brand, box), box);
 }
 
-function shortForm(brand: string): string {
+function shortForm(brand: string, box: LabelBox): string {
   const upper = normalize(brand);
   const curated = CURATED[upper];
   if (curated) return curated;
@@ -94,16 +104,16 @@ function shortForm(brand: string): string {
     const initials = (ws: string[]) => ws.map((w) => [...w].find((c) => /[\p{L}\p{N}]/u.test(c)) ?? '').join('');
     if (first && /^\d+$/.test(first)) return `${first} ${initials(rest)}`;
     // Two initials say little; the first word is more recognizable when it fits.
-    if (words.length < 3 && first && fitSize([first]) > 0) return first;
+    if (words.length < 3 && first && fitSize([first], MIN_SIZE, box) > 0) return first;
     return initials(words);
   }
   return words[0] ?? '';
 }
 
 /** Last resort: drop trailing letters until it fits, so even a pathological name never clips. */
-function cutToFit(mark: string): string {
+function cutToFit(mark: string, box: LabelBox): string {
   let cut = mark;
-  while (cut.length > 1 && fitSize([cut], MIN_SIZE_ONE_WORD) === 0) cut = cut.slice(0, -1).trimEnd();
+  while (cut.length > 1 && fitSize([cut], MIN_SIZE_ONE_WORD, box) === 0) cut = cut.slice(0, -1).trimEnd();
   return cut;
 }
 
@@ -111,9 +121,9 @@ function normalize(brand: string): string {
   return brand.toUpperCase().replace(/\s+/g, ' ').trim();
 }
 
-function place(lines: string[], size: number, shortened: boolean): MarkLayout {
+function place(lines: string[], size: number, shortened: boolean, box: LabelBox): MarkLayout {
   const step = size * LINE_GAP;
-  const firstCenter = BAND.centerY - ((lines.length - 1) * step) / 2;
+  const firstCenter = box.centerY - ((lines.length - 1) * step) / 2;
   return {
     lines: lines.map((text, i) => ({ text, y: round(firstCenter + i * step + (CAP_HEIGHT * size) / 2) })),
     fontSize: size,
@@ -126,12 +136,12 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 const cache = new Map<string, MarkLayout>();
 
-export function layoutMark(brand: string): MarkLayout {
+export function layoutMark(brand: string, box: LabelBox = BAND): MarkLayout {
   // Case is kept in the key: camelCase humps decide where a mark may split.
-  const key = brand.trim().replace(/s+/g, ' ');
+  const key = `${box.centerX},${box.centerY},${box.width},${box.height}|${brand.trim().replace(/\s+/g, ' ')}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const result = compute(brand);
+  const result = compute(brand, box);
   cache.set(key, result);
   return result;
 }
@@ -146,31 +156,31 @@ function wordsOf(brand: string): string[] {
     .filter(Boolean);
 }
 
-function compute(brand: string): MarkLayout {
+function compute(brand: string, box: LabelBox): MarkLayout {
   const text = normalize(brand);
-  if (!text) return place([], MIN_SIZE, false);
-  const one = fitSize([text]);
+  if (!text) return place([], MIN_SIZE, false, box);
+  const one = fitSize([text], MIN_SIZE, box);
   // One line at full size is the mockup; take it whenever it fits.
-  if (one === MAX_SIZE) return place([text], one, false);
+  if (one === MAX_SIZE) return place([text], one, false, box);
   const split = twoLines(wordsOf(brand));
-  const two = split ? fitSize(split) : 0;
+  const two = split ? fitSize(split, MIN_SIZE, box) : 0;
   // Two lines only when they read clearly larger than one shrunk line.
-  if (split && two > 0 && two >= one * 1.15) return place(split, two, false);
-  if (one > 0) return place([text], one, false);
-  if (split && two > 0) return place(split, two, false);
+  if (split && two > 0 && two >= one * 1.15) return place(split, two, false, box);
+  if (one > 0) return place([text], one, false, box);
+  if (split && two > 0) return place(split, two, false, box);
   if (!split) {
-    const small = fitSize([text], MIN_SIZE_ONE_WORD);
-    if (small > 0) return place([text], small, false);
+    const small = fitSize([text], MIN_SIZE_ONE_WORD, box);
+    if (small > 0) return place([text], small, false, box);
   }
-  const short = shortMark(text);
-  return place([short], fitSize([short], MIN_SIZE_ONE_WORD) || MIN_SIZE_ONE_WORD, true);
+  const short = shortMark(text, box);
+  return place([short], fitSize([short], MIN_SIZE_ONE_WORD, box) || MIN_SIZE_ONE_WORD, true, box);
 }
 
 /** For tests: whether a layout fits inside the band with no clipping. */
-export function fitsBand(layout: MarkLayout): boolean {
-  const widthOk = layout.lines.every((l) => markWidth(l.text, layout.fontSize) <= AVAILABLE);
+export function fitsBand(layout: MarkLayout, box: LabelBox = BAND): boolean {
+  const widthOk = layout.lines.every((l) => markWidth(l.text, layout.fontSize) <= availableWidth(box));
   const top = Math.min(...layout.lines.map((l) => l.y - CAP_HEIGHT * layout.fontSize));
   const bottom = Math.max(...layout.lines.map((l) => l.y));
-  const bandTop = BAND.centerY - BAND.height / 2;
-  return widthOk && (layout.lines.length === 0 || (top >= bandTop && bottom <= bandTop + BAND.height));
+  const bandTop = box.centerY - box.height / 2;
+  return widthOk && (layout.lines.length === 0 || (top >= bandTop && bottom <= bandTop + box.height));
 }

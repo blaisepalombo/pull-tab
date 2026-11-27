@@ -94,3 +94,10 @@ describe('markWidth', () => {
     expect(markWidth('漢', 8)).toBeGreaterThanOrEqual(markWidth('W', 8));
   });
 });
+
+describe('layoutMark cache', () => {
+  it('keeps brands that differ only by a trailing "s" apart (they once shared a cache key)', () => {
+    expect(layoutMark('Kiss').lines[0]?.text).toBe('KISS');
+    expect(layoutMark('Kis').lines[0]?.text).toBe('KIS');
+  });
+});

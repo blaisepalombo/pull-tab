@@ -1,53 +1,93 @@
-import Svg, { Rect, Text as SvgText } from 'react-native-svg';
+import { useId } from 'react';
+import Svg, { ClipPath, Defs, G, Rect, Text as SvgText } from 'react-native-svg';
 import type { DrinkColors } from '@app/shared/types';
-import { fontFamily } from '@app/shared/tokens';
+import { contrastRatio, fontFamily } from '@app/shared/tokens';
 import { can, stroke, useTheme } from '../theme';
 import { canPalette } from './canColors';
-import { BAND, layoutMark } from './canMark';
+import { layoutLabel } from './canLabel';
+import { motifFor } from './canMotif';
+import { bandBox, centeredViewBox, SHAPES, type CanShape, type Rect as Box } from './canShape';
 
-/**
- * Can geometry in the 64×128 viewBox from the approved mockup. These are drawing
- * coordinates, scaled to the token sizes in `size.can*`, not layout values.
- */
-const G = {
-  viewBox: '0 0 64 128',
-  lid: { x: 10, y: 0, width: 44, height: 9, rx: 3 },
-  body: { x: 4, y: 6, width: 56, height: 118, rx: 7 },
-  band: { x: 4, y: 46, width: 56, height: 40 },
-  highlight: { x: 11, y: 12, width: 4, height: 106, rx: 2 },
-  /** Half a stroke in, so the outline sits inside the shape. */
-  inset: 0.5,
-} as const;
+/** Half a stroke in, so an outline sits inside the shape. */
+const INSET = 0.5;
+/** Accent is only used for a motif when it stands apart from the body; else the band color is. */
+const MOTIF_MIN_CONTRAST = 1.25;
+/** Stripe thickness and its gap below the band (viewBox units). */
+const STRIPE = { height: 2, below: 3 };
 
 interface Props {
   colors: DrinkColors;
   /** The brand, printed on the band in uppercase and fitted to it (see canMark). */
   mark: string;
+  /** Printed small under the brand. Omit for a brand-only label. */
+  flavor?: string;
+  /** Picks the brand's motif; the same brand always draws the same way. */
+  brandId?: string;
+  /** From the drink's sizes (canShape). The 12 oz can when unknown. */
+  shape?: CanShape;
   width: number;
   height: number;
 }
 
-/** The illustrated can (D-10): template shape + the drink's colors + the brand mark. */
-export function CanIllustration({ colors, mark, width, height }: Props) {
+/**
+ * The illustrated can (D-10, #28), the only can image in the app: the drink's shape, its
+ * colors, the brand's motif, and a label with the brand and flavor.
+ */
+export function CanIllustration({ colors, mark, flavor = '', brandId = mark, shape = 'standard', width, height }: Props) {
   const theme = useTheme();
+  const clipId = `can${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const p = canPalette(colors);
-  const layout = layoutMark(mark);
+  const g = SHAPES[shape];
+  const motif = motifFor(brandId);
+  const band = bandBox(shape, motif.band);
+  const label = layoutLabel(mark, flavor, band);
+  const bandTop = band.centerY - band.height / 2;
+  const bandBottom = bandTop + band.height;
+  const motifColor = contrastRatio(colors.accent, p.body) >= MOTIF_MIN_CONTRAST ? colors.accent : p.band;
+  const body = g.body;
+
   return (
-    <Svg viewBox={G.viewBox} width={width} height={height}>
-      <Rect {...G.lid} fill={p.rim} />
-      <Rect {...G.body} fill={p.body} stroke={theme.colors.line} strokeWidth={stroke.hairline} />
-      {/* The highlight runs under the band, so it never washes out the brand mark. */}
-      <Rect {...G.highlight} fill={p.highlight} fillOpacity={can.highlightOpacity} />
-      <Rect {...G.band} fill={p.band} />
-      {layout.lines.map((line) => (
+    <Svg viewBox={centeredViewBox(shape)} width={width} height={height}>
+      <Defs>
+        <ClipPath id={clipId}>
+          <Rect {...body} />
+        </ClipPath>
+      </Defs>
+      <Rect {...g.lid} fill={p.rim} />
+      {g.neck ? <Rect {...g.neck} fill={p.body} /> : null}
+      <Rect {...body} fill={p.body} />
+      <G clipPath={`url(#${clipId})`}>
+        {motif.extra === 'topBlock' ? <Rect x={body.x} y={body.y} width={body.width} height={bandTop - body.y} fill={motifColor} /> : null}
+        {motif.extra === 'split' ? <Rect x={body.x} y={bandBottom} width={body.width} height={body.y + body.height - bandBottom} fill={motifColor} /> : null}
+        {/* The highlight runs under the band, so it never washes out the label. */}
+        <Rect x={body.x + 7} y={body.y + 6} width={4} height={body.height - 12} rx={2} fill={p.highlight} fillOpacity={can.highlightOpacity} />
+        <Rect x={body.x} y={bandTop} width={body.width} height={band.height} fill={p.band} />
+        {motif.extra === 'stripe' ? <Rect x={body.x} y={bandBottom + STRIPE.below} width={body.width} height={STRIPE.height} fill={motifColor} /> : null}
+      </G>
+      <Rect {...body} fill="none" stroke={theme.colors.line} strokeWidth={stroke.hairline} />
+      {label.brand.lines.map((line) => (
         <SvgText
-          key={line.y}
-          x={BAND.centerX}
+          key={`b${line.y}`}
+          x={band.centerX}
           y={line.y}
           textAnchor="middle"
-          fontSize={layout.fontSize}
-          letterSpacing={layout.letterSpacing}
+          fontSize={label.brand.fontSize}
+          letterSpacing={label.brand.letterSpacing}
           fontFamily={fontFamily.uiSemiBold}
+          fill={p.mark}
+        >
+          {line.text}
+        </SvgText>
+      ))}
+      {label.flavor.lines.map((line) => (
+        <SvgText
+          key={`f${line.y}`}
+          x={band.centerX}
+          y={line.y}
+          textAnchor="middle"
+          fontSize={label.flavor.fontSize}
+          letterSpacing={label.flavor.letterSpacing}
+          fontFamily={fontFamily.ui}
           fill={p.mark}
         >
           {line.text}
@@ -57,35 +97,27 @@ export function CanIllustration({ colors, mark, width, height }: Props) {
   );
 }
 
-/** A can not yet found (principle 5): no fill, a dashed outline. */
-export function MissingCan({ width, height }: { width: number; height: number }) {
+/** A can not yet found (principle 5): no fill, a dashed outline of its shape. */
+export function MissingCan({ shape = 'standard', width, height }: { shape?: CanShape; width: number; height: number }) {
   const { colors } = useTheme();
-  const dash = stroke.dash.join(' ');
-  const i = G.inset;
+  const g = SHAPES[shape];
+  const parts: Box[] = [g.lid, ...(g.neck ? [g.neck] : []), g.body];
   return (
-    <Svg viewBox={G.viewBox} width={width} height={height}>
-      <Rect
-        x={G.lid.x + i}
-        y={G.lid.y + i}
-        width={G.lid.width - 2 * i}
-        height={G.lid.height - 2 * i}
-        rx={G.lid.rx}
-        fill="none"
-        stroke={colors.lineStrong}
-        strokeWidth={stroke.hairline}
-        strokeDasharray={dash}
-      />
-      <Rect
-        x={G.body.x + i}
-        y={G.body.y + i}
-        width={G.body.width - 2 * i}
-        height={G.body.height - 2 * i}
-        rx={G.body.rx}
-        fill="none"
-        stroke={colors.lineStrong}
-        strokeWidth={stroke.hairline}
-        strokeDasharray={dash}
-      />
+    <Svg viewBox={centeredViewBox(shape)} width={width} height={height}>
+      {parts.map((r) => (
+        <Rect
+          key={`${r.x},${r.y}`}
+          x={r.x + INSET}
+          y={r.y + INSET}
+          width={r.width - 2 * INSET}
+          height={r.height - 2 * INSET}
+          rx={r.rx}
+          fill="none"
+          stroke={colors.lineStrong}
+          strokeWidth={stroke.hairline}
+          strokeDasharray={stroke.dash.join(' ')}
+        />
+      ))}
     </Svg>
   );
 }
