@@ -14,7 +14,9 @@
     "images:fetch": "tsx src/cli/fetchImages.ts",
     "images:process": "tsx src/cli/processImages.ts",
     "images:upload": "tsx src/cli/uploadImages.ts",
-    "images:approve": "tsx src/cli/approveImages.ts"
+    "images:approve": "tsx src/cli/approveImages.ts",
+    "colors:sample": "tsx src/cli/sampleColors.ts",
+    "colors:preview": "tsx src/cli/previewColors.ts"
   },
   "dependencies": {
     "@app/shared": "*",
