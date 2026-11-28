@@ -1,0 +1,36 @@
+import { Pressable } from 'react-native';
+import { minTapTarget, opacity, stroke, useTheme } from '../theme';
+import { ChevronIcon } from './Icons';
+import { Text } from './Text';
+
+interface Props {
+  label: string;
+  onPress: () => void;
+  /** `link` opens a web page (and says so to screen readers); `button` opens a screen in the app. */
+  role?: 'link' | 'button';
+}
+
+/** A tappable row with a hairline below and a chevron at the right. */
+export function LinkRow({ label, onPress, role = 'button' }: Props) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      accessibilityHint={role === 'link' ? 'Opens in your browser' : undefined}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: minTapTarget,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottomWidth: stroke.hairline,
+        borderBottomColor: colors.line,
+        opacity: pressed ? opacity.pressed : 1,
+      })}
+    >
+      <Text variant="body">{label}</Text>
+      <ChevronIcon small color="textMuted" />
+    </Pressable>
+  );
+}
