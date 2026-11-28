@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radius, size, space, stroke, toast as timing, useTheme } from '../theme';
+import { radius, size, space, toast as timing, useTheme } from '../theme';
 import { toasts } from './toastStore';
 import { Text } from './Text';
 
@@ -30,18 +30,16 @@ export function ToastHost() {
         right: space.gutter,
         // Above the Add bar, so the button stays visible and tappable.
         bottom: insets.bottom + size.buttonHeight + space.lg + space.sm,
-        alignItems: 'center',
+        // Spans the gutters like the Add button below it.
+        alignItems: 'stretch',
       }}
     >
       <Animated.View
         key={message.id}
         {...(reduceMotion ? null : { entering: FadeIn.duration(timing.fadeMs), exiting: FadeOut.duration(timing.fadeMs) })}
-        accessibilityLiveRegion="polite"
         style={{
           backgroundColor: colors.primary,
           borderRadius: radius.control,
-          borderWidth: stroke.hairline,
-          borderColor: colors.primary,
           paddingVertical: space.sm,
           paddingHorizontal: space.md,
         }}

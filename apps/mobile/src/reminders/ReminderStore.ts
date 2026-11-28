@@ -31,7 +31,7 @@ export interface ReminderSnapshot {
 }
 
 /**
- * Local reminders to rate a log (D-35, #38). Opt-in: asked once, the first time someone logs, and
+ * Local reminders to rate a log (D-35, #38). On by default (D-36): the first log asks the phone, and
  * switchable in Profile. One reminder per log, about an hour later, never in quiet hours, at most a
  * couple a day, and cancelled when the log is rated first. Nothing leaves the phone.
  */
@@ -75,7 +75,17 @@ export class ReminderStore extends Emitter {
   }
 
   /** The user said yes (in context or in Profile): asks the OS. Returns whether reminders are on. */
-  async enable(): Promise<boolean> {
+  enable(): Promise<boolean> {
+    // Single-flight: two quick Adds never ask the phone twice.
+    this.enabling ??= this.askPhone().finally(() => {
+      this.enabling = null;
+    });
+    return this.enabling;
+  }
+
+  private enabling: Promise<boolean> | null = null;
+
+  private async askPhone(): Promise<boolean> {
     const allowed = (await this.notifier?.requestPermission().catch(() => false)) ?? false;
     this.state = { ...this.state, enabled: allowed };
     await this.save();

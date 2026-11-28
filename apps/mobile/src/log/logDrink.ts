@@ -6,7 +6,7 @@ export type LogOutcome = 'needsSignIn' | 'added' | 'alreadyLogged' | 'unknownDri
 
 export interface Logged {
   outcome: LogOutcome;
-  /** The new log, for "Rate now" and its reminder. Null when nothing was logged. */
+  /** The new log, for its reminder. Null when nothing was logged. */
   clientLogId: string | null;
 }
 
@@ -32,5 +32,5 @@ export async function logDrink(s: Services, drinkId: Id, now: Date, scannedGtin?
   return { outcome: addedToCollection ? 'added' : 'alreadyLogged', clientLogId };
 }
 
-/** Shows Profile's "Load demo collection" (D-26). Logging itself happens from Scan in every build. */
+/** Shows Profile's "Load demo collection" (D-26). Logging itself happens with Add on the drink page (D-36). */
 export const DEMO_LOGGING = __DEV__ || process.env.EXPO_PUBLIC_DEMO_LOGGING === '1';

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SignInButtons } from '../src/auth/SignInButtons';
 import { useServices } from '../src/data/services';
 import { isGtin14 } from '@app/shared/gtin';
-import { addDrink } from '../src/log/addDrink';
+import { addDrink, confirmAdded } from '../src/log/addDrink';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { Screen } from '../src/ui/Screen';
@@ -27,9 +27,14 @@ export default function SignInScreen() {
       return;
     }
     try {
-      // Back to the drink page, where the toast confirms it (D-36).
-      await addDrink(services, logDrinkId, new Date(), gtin);
+      const result = await addDrink(services, logDrinkId, new Date(), gtin, { confirm: false });
+      if (result.outcome === 'unknownDrink') {
+        setError("You're signed in, but this drink can't be added yet.");
+        return;
+      }
+      // Back on the drink page first, so the toast shows there for its full time (D-36).
       router.back();
+      confirmAdded(services, logDrinkId, result);
     } catch {
       setError("You're signed in, but the drink couldn't be added. Close this and try again.");
     }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +39,7 @@ export default function DrinkScreen() {
   const collection = useCollection();
   const { entries } = collection;
   const [busy, setBusy] = useState(false);
+  const adding = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [askSizeFor, setAskSizeFor] = useState<Gtin14 | null>(null);
 
@@ -80,7 +81,9 @@ export default function DrinkScreen() {
   if (average !== null) rows.push({ label: 'Your average', value: formatAverage(average) });
 
   const add = async () => {
-    if (busy) return;
+    // A ref, not state: a second tap before the re-render must not log twice.
+    if (adding.current) return;
+    adding.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -91,6 +94,7 @@ export default function DrinkScreen() {
     } catch {
       setError("Couldn't add this drink. Try again.");
     } finally {
+      adding.current = false;
       setBusy(false);
     }
   };
@@ -145,8 +149,11 @@ export default function DrinkScreen() {
                 </View>
               ) : null}
               {entry ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xxs, marginTop: space.xs }} accessible>
-                  <CheckIcon small color="logged" />
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xxs, marginTop: space.xs }} accessible>
+                  {/* Never squeezed by the wrapping text; sits on the first line. */}
+                  <View style={{ flexShrink: 0 }}>
+                    <CheckIcon small color="logged" />
+                  </View>
                   <Text variant="dataSmall" color="logged" style={{ flexShrink: 1 }}>
                     {`In your collection since ${formatStampDate(entry.firstLoggedAt)}`}
                   </Text>

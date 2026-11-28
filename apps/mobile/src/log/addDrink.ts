@@ -16,13 +16,17 @@ export function addedToastText(outcome: 'added' | 'alreadyLogged', brand: string
  * The drink page's Add (D-36): logs the drink through the offline queue, then a light tap and a
  * two-second toast. It never opens another screen, except sign-in for a guest (D-06).
  */
-export async function addDrink(s: Services, drinkId: Id, now: Date, scannedGtin?: Gtin14): Promise<Logged> {
+export async function addDrink(s: Services, drinkId: Id, now: Date, scannedGtin?: Gtin14, opts: { confirm?: boolean } = {}): Promise<Logged> {
   const result = await logDrink(s, drinkId, now, scannedGtin);
-  if (result.outcome === 'added' || result.outcome === 'alreadyLogged') {
-    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const view = s.catalog.getSnapshot();
-    const drink = view.drink(drinkId);
-    toasts.show(addedToastText(result.outcome, drink ? (view.brand(drink.brandId)?.name ?? '') : '', drink?.flavor ?? ''));
-  }
+  if (opts.confirm !== false) confirmAdded(s, drinkId, result);
   return result;
+}
+
+/** The light tap and toast for an Add that landed. Called later by sign-in, once back on the page. */
+export function confirmAdded(s: Services, drinkId: Id, result: Logged): void {
+  if (result.outcome !== 'added' && result.outcome !== 'alreadyLogged') return;
+  if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const view = s.catalog.getSnapshot();
+  const drink = view.drink(drinkId);
+  toasts.show(addedToastText(result.outcome, drink ? (view.brand(drink.brandId)?.name ?? '') : '', drink?.flavor ?? ''));
 }

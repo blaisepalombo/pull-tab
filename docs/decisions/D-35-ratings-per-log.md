@@ -1,5 +1,5 @@
 # D-35: Ratings belong to each log; the drink shows your average
-**Status:** Accepted, 2026-11-27 (owner, after testing scanning on the phone). Replaces the rating and notes rule in D-04 and adds to D-12. Updated the same day by the owner: no rating is pushed at log time, and an opt-in reminder replaces it (#38).
+**Status:** Accepted, 2026-11-27 (owner, after testing scanning on the phone). Replaces the rating and notes rule in D-04 and adds to D-12. Updated the same day by the owner: no rating is pushed at log time, and a reminder replaces it (#38), on by default since D-36.
 
 **Decision:**
 - **A rating belongs to one log.** Every log (sighting) can carry its own rating (1–5) and an optional note of up to 500 characters. A drink you've had five times can have five different ratings. `collection` no longer stores a rating or notes.
@@ -13,7 +13,7 @@
     - a plain "Rate" in the drink page's "Your ratings" section, for your latest log while it's unrated; a rated log is edited from its row (D-36)
     - a rating reminder
 - **You rate when you've tasted it.** People often log a can when they grab it, before drinking it. So logging never pushes a rating; the reminder asks later, and the drink page always has Rate (D-36).
-- **An opt-in reminder to rate (#38).** Local notifications only (expo-notifications): no server, no push token.
+- **A reminder to rate (#38), on by default (D-36).** Local notifications only (expo-notifications): no server, no push token.
   - On by default (D-36): the first log asks the phone for notification permission directly. If allowed, reminders are on. Profile has a "Remind me to rate" switch.
   - Each log with no rating gets at most one reminder, about an hour later: "How was the <flavor>?" Tapping it opens the rating sheet for that log.
   - It is cancelled if the log is rated first on this phone, if the server refuses the log, or when you sign out or another account signs in. A rating made on another phone cancels it only once this phone has synced that rating (the drink's last log, or after opening its page); otherwise the reminder still arrives.

@@ -3,7 +3,7 @@
  * (`paper` and `ink` name themes. The text color itself is the `text` token in both.)
  * Components use these semantic names only, never raw hex values.
  * The one accent is a quiet green that marks a drink in your collection and nothing else
- * (principle 1, updated 2026-11-27 by the owner: straight and subtle, not a tilted cobalt stamp).
+ * (principle 1; the stamp it replaced is gone, D-36).
  */
 export interface ColorTokens {
   /** Screen background. */

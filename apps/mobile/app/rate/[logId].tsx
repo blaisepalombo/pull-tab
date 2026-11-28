@@ -15,7 +15,7 @@ import { platformText, Text } from '../../src/ui/Text';
 
 /**
  * Rate one log (D-35): five squares that only select, an optional note, then Save. Nothing is
- * saved until Save; Cancel or swiping the sheet down discards. Opened from "Rate now", the drink
+ * saved until Save; Cancel or swiping the sheet down discards. Opened from "Rate" on the drink
  * page, or a rating reminder.
  */
 export default function RateScreen() {

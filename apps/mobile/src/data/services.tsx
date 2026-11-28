@@ -35,7 +35,7 @@ export interface Services {
   api: ApiClient | null;
   /** Answers to "What size was it?" (#11). */
   sizes: SizeAnswerStore;
-  /** Opt-in local reminders to rate a log (D-35, #38). */
+  /** Local reminders to rate a log, on by default (D-35, D-36, #38). */
   reminders: ReminderStore;
 }
 
