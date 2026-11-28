@@ -67,6 +67,7 @@ export type ApiErrorCode =
   | 'refresh_token_reused'
   | 'not_found'
   | 'not_in_collection'
+  | 'log_not_found'
   | 'unknown_barcode'
   | 'ambiguous_barcode'
   | 'client_log_id_conflict'

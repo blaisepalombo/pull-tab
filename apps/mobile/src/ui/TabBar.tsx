@@ -56,7 +56,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                 })}
               >
                 <ScanIcon color="onPrimary" />
-                <Text variant="label" color="onPrimary" uppercase maxFontSizeMultiplier={maxFontScale.label} numberOfLines={1}>
+                <Text variant="buttonLabel" color="onPrimary" maxFontSizeMultiplier={maxFontScale.label} numberOfLines={1}>
                   {label}
                 </Text>
               </Pressable>

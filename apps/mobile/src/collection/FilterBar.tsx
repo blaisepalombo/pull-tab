@@ -6,7 +6,7 @@ import type { CollectionFilter, StatusFilter } from './filters';
 
 const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'logged', label: 'Logged' },
+  { value: 'logged', label: 'Collected' },
   { value: 'missing', label: 'Missing' },
 ];
 

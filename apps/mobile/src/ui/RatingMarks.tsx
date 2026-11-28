@@ -5,20 +5,25 @@ const MAX = 5;
 
 interface Props {
   value: number | null;
-  /** When set, each square is a 44pt tap target. Tapping the current rating clears it. */
-  onChange?: (rating: number | null) => void;
+  /**
+   * When set, each square is a 44pt tap target that selects that rating. Squares only select:
+   * clearing a rating is its own action in the rating sheet (D-35), so a stray tap can't clear it.
+   */
+  onChange?: (rating: number) => void;
 }
 
 /** Rating as five squares: filled up to the rating, hairline outlines after. */
 export function RatingMarks({ value, onChange }: Props) {
   const { colors } = useTheme();
   const rating = value ?? 0;
+  // As the input (rating sheet), the squares are the largest thing on screen; read-only, they stay small.
+  const side = onChange ? size.ratingMarkInput : size.ratingMark;
 
   const mark = (i: number) => (
     <View
       style={{
-        width: size.ratingMark,
-        height: size.ratingMark,
+        width: side,
+        height: side,
         ...(i <= rating
           ? { backgroundColor: colors.text }
           : { borderWidth: stroke.hairline, borderColor: colors.text }),
@@ -50,7 +55,7 @@ export function RatingMarks({ value, onChange }: Props) {
           accessibilityRole="radio"
           accessibilityState={{ checked: i === rating }}
           accessibilityLabel={`${i} of ${MAX}`}
-          onPress={() => onChange(i === rating ? null : i)}
+          onPress={() => onChange(i)}
           style={{ width: minTapTarget, height: minTapTarget, alignItems: 'flex-start', justifyContent: 'center' }}
         >
           {mark(i)}

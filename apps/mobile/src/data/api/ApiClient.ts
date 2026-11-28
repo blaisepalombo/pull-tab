@@ -62,7 +62,7 @@ export class ApiClient {
     this.tokens = tokens;
   }
 
-  async request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, options: RequestOptions = {}): Promise<T> {
+  async request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, options: RequestOptions = {}): Promise<T> {
     const send = async (token: string | null) => this.send(method, path, options, token);
     if (!options.auth) return this.parse<T>(await send(null));
     if (!this.tokens) throw new SessionExpired('Not signed in.');

@@ -48,8 +48,9 @@ describe.each(Object.entries(themes) as [string, ColorTokens][])('%s theme', (_n
     ['text', 'card'],
     ['textMuted', 'background'],
     ['textMuted', 'card'],
-    ['stamp', 'background'],
-    ['stamp', 'card'],
+    ['logged', 'background'],
+    ['logged', 'card'],
+    ['logged', 'well'],
     ['onPrimary', 'primary'],
   ] as [keyof ColorTokens, keyof ColorTokens][])('%s on %s passes WCAG AA', (fg, bg) => {
     expect(contrastRatio(t[fg], t[bg])).toBeGreaterThanOrEqual(AA_TEXT);

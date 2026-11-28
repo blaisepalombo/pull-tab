@@ -181,10 +181,25 @@ export interface CollectionEntry {
   drinkId: Id;
   firstLoggedAt: IsoDateTime;
   firstVariantGtin: Gtin14;
-  /** 1-5, or null if not rated yet. */
-  rating: number | null;
-  notes: string | null;
+  /**
+   * The mean of this user's rated logs of the drink, to one decimal (D-35), or null when none is
+   * rated. Never shown with a count (D-12).
+   */
+  averageRating: number | null;
+  /**
+   * Your most recent log of the drink, rated or not, so any phone can offer "Rate your last log".
+   * One log, never a count (D-12). Null only in saves from before D-35.
+   */
+  lastLog: LastLog | null;
   updatedAt: IsoDateTime;
+}
+
+export interface LastLog {
+  clientLogId: string;
+  seenAt: IsoDateTime;
+  rating: number | null;
+  note: string | null;
+  ratedAt: IsoDateTime | null;
 }
 
 /** One scan or log of a drink. Many per drink. Location is coarse and optional. */
@@ -195,6 +210,9 @@ export interface Sighting {
   seenAt: IsoDateTime;
   /** Geohash, at most 5 characters (~5 km). Never precise coordinates. */
   geohash5: string | null;
+  /** This log's rating, 1-5, or null (D-35). */
+  rating: number | null;
+  note: string | null;
 }
 
 /**
@@ -224,10 +242,30 @@ export interface LogResult {
   newBadges: UserBadge[];
 }
 
-/** PATCH /collection/:drinkId. */
-export interface UpdateEntryRequest {
-  rating?: number | null;
-  notes?: string | null;
+/** PUT /collection/logs/:clientLogId/rating (D-35). The newest `ratedAt` wins. */
+export interface RateLogRequest {
+  rating: number;
+  /** Up to 500 characters; empty or null clears it. */
+  note?: string | null;
+  /** When the user pressed Save on the phone, which may be well before the request when offline. */
+  ratedAt: IsoDateTime;
+}
+
+/** One rated log, as `GET /collection/:drinkId/ratings` lists it. Unrated logs never appear (D-12). */
+export interface RatedLog {
+  clientLogId: string;
+  drinkId: Id;
+  seenAt: IsoDateTime;
+  rating: number;
+  note: string | null;
+  ratedAt: IsoDateTime;
+}
+
+/** Result of rating or clearing a log: the drink's new average. */
+export interface RateLogResult {
+  /** Null after a clear, or when the newer rating already on the server was kept. */
+  log: RatedLog | null;
+  averageRating: number | null;
 }
 
 // ---------------------------------------------------------------- Feed (D-20)

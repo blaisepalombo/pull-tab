@@ -39,6 +39,8 @@ export interface SortContext {
   /** Private per-drink log history (D-12 exception): ordering only, never displayed. */
   history: ReadonlyMap<Id, LogHistory>;
   brand: (id: Id) => Brand | undefined;
+  /** Your average rating for a drink (D-35), or null when none of its logs is rated. */
+  average: (id: Id) => number | null;
 }
 
 /**
@@ -51,7 +53,7 @@ export function sortDrinks(drinks: readonly Drink[], sort: SortOrder, ctx: SortC
   const loggedFirst = (a: Drink, b: Drink) => Number(ctx.entries.has(b.id)) - Number(ctx.entries.has(a.id));
   const compare: Record<SortOrder, (a: Drink, b: Drink) => number> = {
     recent: (a, b) => loggedFirst(a, b) || lastLogged(b, ctx) - lastLogged(a, ctx),
-    rating: (a, b) => loggedFirst(a, b) || (ctx.entries.get(b.id)?.rating ?? 0) - (ctx.entries.get(a.id)?.rating ?? 0),
+    rating: (a, b) => loggedFirst(a, b) || (ctx.average(b.id) ?? 0) - (ctx.average(a.id) ?? 0),
     name: (a, b) => displayName(a, ctx).localeCompare(displayName(b, ctx)),
     mostLogged: (a, b) => loggedFirst(a, b) || (ctx.history.get(b.id)?.count ?? 0) - (ctx.history.get(a.id)?.count ?? 0),
   };

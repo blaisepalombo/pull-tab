@@ -7,8 +7,9 @@ import { demoDrinkId } from '../data/seed/demoCatalog';
 import { startServices, type Services } from '../data/services';
 import { Connection } from '../data/connection';
 import { memoryStorage } from '../data/storage';
+import { ReminderStore } from '../reminders/ReminderStore';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
-import { logDrink } from './logDrink';
+import { logDrink, remindAbout } from './logDrink';
 
 async function makeServices(): Promise<Services> {
   const storage = memoryStorage();
@@ -26,6 +27,7 @@ async function makeServices(): Promise<Services> {
     connection: new Connection(),
     api: null,
     sizes: new SizeAnswerStore(storage),
+    reminders: new ReminderStore(storage, null),
   };
 }
 
@@ -34,14 +36,14 @@ const NOW = new Date('2026-11-23T12:00:00.000Z');
 describe('logDrink', () => {
   it('asks a guest to sign in first (D-06)', async () => {
     const s = await makeServices();
-    expect(await logDrink(s, demoDrinkId(412), NOW)).toBe('needsSignIn');
+    expect((await logDrink(s, demoDrinkId(412), NOW)).outcome).toBe('needsSignIn');
   });
 
   it('adds a new drink once, then reports it as already logged', async () => {
     const s = await makeServices();
     await s.auth.signIn('google');
-    expect(await logDrink(s, demoDrinkId(412), NOW)).toBe('added');
-    expect(await logDrink(s, demoDrinkId(412), NOW)).toBe('alreadyLogged');
+    expect((await logDrink(s, demoDrinkId(412), NOW)).outcome).toBe('added');
+    expect((await logDrink(s, demoDrinkId(412), NOW)).outcome).toBe('alreadyLogged');
     const entry = s.collection.getSnapshot().entries.get(demoDrinkId(412));
     expect(entry?.firstLoggedAt).toBe(NOW.toISOString());
   });
@@ -51,9 +53,9 @@ describe('logDrink', () => {
     await s.auth.signIn('google');
     const view = s.catalog.getSnapshot();
     const id = demoDrinkId(88);
-    const packOnly = { ...view, variantsFor: () => view.variantsFor(id).filter((v) => v.packCount > 1) };
+    const packOnly = { ...view, drink: (d: string) => view.drink(d), variantsFor: () => view.variantsFor(id).filter((v) => v.packCount > 1) };
     s.catalog.getSnapshot = () => packOnly as never;
-    expect(await logDrink(s, id, NOW)).toBe('added');
+    expect((await logDrink(s, id, NOW)).outcome).toBe('added');
     expect(s.collection.getSnapshot().entries.get(id)?.firstVariantGtin).toBe(packOnly.variantsFor()[0]?.gtin);
   });
 
@@ -62,7 +64,7 @@ describe('logDrink', () => {
     await s.auth.signIn('google');
     const id = demoDrinkId(88);
     const pack = s.catalog.getSnapshot().variantsFor(id).find((v) => v.packCount > 1)!;
-    expect(await logDrink(s, id, NOW, pack.gtin)).toBe('added');
+    expect((await logDrink(s, id, NOW, pack.gtin)).outcome).toBe('added');
     expect(s.collection.getSnapshot().entries.get(id)?.firstVariantGtin).toBe(pack.gtin);
     expect(s.collection.outbox().at(-1)).toMatchObject({ barcode: pack.gtin, drinkId: id });
   });
@@ -71,14 +73,34 @@ describe('logDrink', () => {
     const s = await makeServices();
     await s.auth.signIn('google');
     const other = s.catalog.getSnapshot().variantsFor(demoDrinkId(412))[0]!;
-    expect(await logDrink(s, demoDrinkId(88), NOW, other.gtin)).toBe('added');
+    expect((await logDrink(s, demoDrinkId(88), NOW, other.gtin)).outcome).toBe('added');
     expect(s.collection.getSnapshot().entries.get(demoDrinkId(88))?.firstVariantGtin).not.toBe(other.gtin);
+  });
+
+  it('turns reminders on with the first log by asking the phone directly, with no pre-prompt (D-36)', async () => {
+    const s = await makeServices();
+    const requestPermission = jest.fn(async () => true);
+    const schedule = jest.fn(async () => 'n1');
+    s.reminders = new ReminderStore(memoryStorage(), { requestPermission, schedule, cancel: async () => undefined });
+    await s.reminders.load();
+    await s.auth.signIn('google');
+    const at = new Date(2026, 10, 27, 14, 0);
+    const first = await logDrink(s, demoDrinkId(412), at);
+    // Logging alone never asks: the question waits until after the confirmation.
+    expect(requestPermission).not.toHaveBeenCalled();
+    await remindAbout(s, demoDrinkId(412), first, at);
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(s.reminders.getSnapshot().enabled).toBe(true);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    const later = new Date(2026, 10, 27, 15, 0);
+    await remindAbout(s, demoDrinkId(533), await logDrink(s, demoDrinkId(533), later), later);
+    expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a drink that is not in the catalog', async () => {
     const s = await makeServices();
     await s.auth.signIn('apple');
-    expect(await logDrink(s, 'nope', NOW)).toBe('unknownDrink');
+    expect((await logDrink(s, 'nope', NOW)).outcome).toBe('unknownDrink');
   });
 });
 
@@ -97,6 +119,7 @@ describe('startServices', () => {
       connection: new Connection(),
       api: null,
       sizes: new SizeAnswerStore(storage),
+      reminders: new ReminderStore(storage, null),
     };
     const { stop, synced } = await startServices(s);
     await synced;

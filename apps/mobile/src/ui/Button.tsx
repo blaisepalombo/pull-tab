@@ -8,9 +8,11 @@ interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   /** `primary`: the one filled action on a screen. `outline`: equal-weight choices. `plain`: text only. */
   kind?: 'primary' | 'outline' | 'plain';
   icon?: ReactNode;
+  /** A small secondary control (44pt tall) for use inside a section, like "Rate". */
+  compact?: boolean;
 }
 
-export function Button({ label, kind = 'primary', icon, disabled, ...rest }: ButtonProps) {
+export function Button({ label, kind = 'primary', icon, compact, disabled, ...rest }: ButtonProps) {
   const { colors } = useTheme();
   const primary = kind === 'primary';
   const framed = kind !== 'plain';
@@ -21,11 +23,11 @@ export function Button({ label, kind = 'primary', icon, disabled, ...rest }: But
       disabled={disabled}
       {...rest}
       style={({ pressed }) => ({
-        minHeight: framed ? size.buttonHeight : minTapTarget,
+        minHeight: framed && !compact ? size.buttonHeight : minTapTarget,
         borderRadius: radius.control,
         ...(primary ? { backgroundColor: colors.primary } : null),
         ...(kind === 'outline' ? { borderWidth: stroke.hairline, borderColor: colors.text } : null),
-        paddingHorizontal: space.lg,
+        paddingHorizontal: compact ? space.md : space.lg,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -34,7 +36,7 @@ export function Button({ label, kind = 'primary', icon, disabled, ...rest }: But
       })}
     >
       {icon ? <View>{icon}</View> : null}
-      <Text variant={framed ? 'title' : 'body'} color={primary ? 'onPrimary' : 'text'} uppercase={primary}>
+      <Text variant={framed ? 'buttonLabel' : 'body'} color={primary ? 'onPrimary' : 'text'}>
         {label}
       </Text>
     </Pressable>

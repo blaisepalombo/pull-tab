@@ -19,7 +19,7 @@ const LONG_FLAVORS = [
   'Pomegranate',
   'Supercalifragilisticexpialidocious',
 ];
-const LONG_BRANDS = ['365 Whole Foods Market', 'Liquid Management Partners', 'Kirkland Signature', 'CheongKwanJang', 'Halden'];
+const LONG_BRANDS = ['365 Whole Foods Market', 'Liquid Management Partners', 'Kirkland Signature', 'CheongKwanJang', 'Halden', 'Monster Energy', 'MONSTER'];
 
 describe('shapeForSizes (#28)', () => {
   it.each([
@@ -187,7 +187,6 @@ describe('optical centering (#28)', () => {
   it.each(ALL_SHAPES.flatMap((shape) => [
     [shape, 'grid card', size.canGrid, size.canGrid.height + 2 * space.sm] as const,
     [shape, 'drink page well', size.canDetail, size.canDetailWell.height] as const,
-    [shape, 'added screen well', size.canHero, size.canHeroWellHeight] as const,
   ]))('%s in the %s has equal space above and below (within 1 px)', (shape, _where, svg, wellHeight) => {
     const { above, below } = spaceAroundPx(shape, svg, wellHeight);
     expect(Math.abs(above - below)).toBeLessThanOrEqual(1);

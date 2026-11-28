@@ -10,6 +10,8 @@ import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { RuledTable } from '../src/ui/RuledTable';
 import { Screen } from '../src/ui/Screen';
+import { averageRating } from '../src/data/collection/ratings';
+import { ReminderToggle } from '../src/reminders/ReminderToggle';
 import { BackButton } from '../src/ui/BackButton';
 import { LinkRow } from '../src/ui/LinkRow';
 import { ScreenHeader } from '../src/ui/ScreenHeader';
@@ -29,11 +31,13 @@ export default function ProfileScreen() {
   const ended = useSessionEnd();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const catalog = useCatalog();
-  const { entries } = useCollection();
+  const collection = useCollection();
+  const { entries } = collection;
 
   const drinks = catalog.drinksInRegion(REGION);
   const { logged, total } = completion(drinks, entries);
-  const rated = [...entries.values()].filter((e) => e.rating !== null).length;
+  // Drinks you've rated at least once: describes the collection, not how much you drank (D-12).
+  const rated = [...entries.keys()].filter((id) => averageRating(collection, id) !== null).length;
   const brandsStarted = new Set(drinks.filter((d) => entries.has(d.id)).map((d) => d.brandId)).size;
 
   const loadDemo = async () => {
@@ -71,6 +75,7 @@ export default function ProfileScreen() {
                 { label: 'Rated', value: `${rated} of ${logged}` },
               ]}
             />
+            <ReminderToggle />
             {DEMO_LOGGING ? (
               <Button kind="outline" label="Load demo collection" onPress={() => void loadDemo()} />
             ) : null}

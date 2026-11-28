@@ -6,7 +6,7 @@
 | Mockup | App |
 |---|---|
 | 14 (back link, notes) | `body` (15) |
-| 14 (Scan button label) | `label` (12), uppercase |
+| 14 (Scan button label) | `buttonLabel` (15, uppercase), like every button (2026-11-28) |
 | 11.5 (grid card flavor) | `caption` (11) |
 | 28 ("New entry") and 30 (large stamp) | `displaySmall` (26) |
 

@@ -24,3 +24,6 @@ export const PersonIcon = (p: IconProps) => <Icon {...p} d="M12 12a4 4 0 1 0 0-8
 export const ChevronDownIcon = (p: IconProps) => <Icon {...p} d="M6 9l6 6 6-6" />;
 export const BackIcon = (p: IconProps) => <Icon {...p} d="M15 5l-7 7 7 7" />;
 export const ChevronIcon = (p: IconProps) => <Icon {...p} d="M9 5l7 7-7 7" />;
+export const PlusIcon = (p: IconProps) => <Icon {...p} d="M12 5v14M5 12h14" />;
+export const CheckIcon = (p: IconProps) => <Icon {...p} d="M5 12.5l4.5 4.5L19 7.5" />;
+export const PencilIcon = (p: IconProps) => <Icon {...p} d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3zM14.5 7.5l3 3" />;

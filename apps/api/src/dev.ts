@@ -34,7 +34,7 @@ function build(env: DevEnv) {
     logRateLimiter: async () => true,
   };
   const wrapped = new Hono<AppEnv>();
-  wrapped.use('*', cors({ origin: (origin) => origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['GET', 'POST', 'PATCH', 'DELETE'] }));
+  wrapped.use('*', cors({ origin: (origin) => origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
   wrapped.route('/', createApp(deps));
   return wrapped;
 }

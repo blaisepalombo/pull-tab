@@ -7,6 +7,7 @@ import { gridLayout } from '../../src/collection/gridLayout';
 import { useFontScale } from '../../src/theme/fontScale';
 import { largeTextScale } from '@app/shared/tokens';
 import { applyFilter, completion, SORTS, sortDrinks } from '../../src/collection/filters';
+import { averageRating } from '../../src/data/collection/ratings';
 import { setFilter, useFilter } from '../../src/collection/filterStore';
 import { useCatalog, useCollection, useSession } from '../../src/data/services';
 import { canShapeFor } from '../../src/drink/canShape';
@@ -28,7 +29,8 @@ type Cell = Drink | { id: string; filler: true };
 export default function CollectionScreen() {
   const router = useRouter();
   const catalog = useCatalog();
-  const { entries, history } = useCollection();
+  const collection = useCollection();
+  const { entries, history } = collection;
   const session = useSession();
   const filter = useFilter();
   const { width: screenWidth } = useWindowDimensions();
@@ -38,9 +40,17 @@ export default function CollectionScreen() {
 
   const regionDrinks = useMemo(() => catalog.drinksInRegion(REGION), [catalog]);
   const { logged, total } = completion(regionDrinks, entries);
+  // Worked out once per change, not per comparison.
+  const averages = useMemo(() => new Map([...entries.keys()].map((id) => [id, averageRating(collection, id)])), [collection, entries]);
   const visible = useMemo(
-    () => sortDrinks(applyFilter(regionDrinks, entries, filter), filter.sort, { entries, history, brand: (id) => catalog.brand(id) }),
-    [regionDrinks, entries, history, filter, catalog],
+    () =>
+      sortDrinks(applyFilter(regionDrinks, entries, filter), filter.sort, {
+        entries,
+        history,
+        brand: (id) => catalog.brand(id),
+        average: (id) => averages.get(id) ?? null,
+      }),
+    [regionDrinks, entries, history, filter, catalog, averages],
   );
   const sortLabel = SORTS.find((s) => s.value === filter.sort)?.label ?? '';
   const cells = useMemo(() => padRow(visible, columns), [visible, columns]);
@@ -146,7 +156,7 @@ function EmptyState({ status, signedIn, onClear }: { status: string; signedIn: b
       ? 'Every drink in this view is in your collection.'
       : status === 'logged'
         ? signedIn
-          ? 'Nothing logged in this view yet. Scan a can to add it.'
+          ? 'Nothing collected in this view yet. Scan a can to add it.'
           : 'Sign in and scan a can to start your collection.'
         : 'No drinks match this filter.';
   return (

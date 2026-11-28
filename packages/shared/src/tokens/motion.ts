@@ -22,22 +22,15 @@ export const easing = {
 export const scanTiming = {
   /** With no barcode read after this long, show the "dark store or blurry" hint. */
   hintAfterMs: 8000,
-  /** How long the quiet "Logged again" line stays before the scanner is ready for the next can. */
+  /** How long a scan message stays before the scanner is ready for the next can. */
   noticeMs: 4000,
 } as const;
 
-/** The "added to your collection" sequence. */
-export const logMoment = {
-  card: { delayMs: 100, durationMs: 600, fromTranslateY: 24, easing: [0.2, 0.8, 0.2, 1] as Bezier },
-  stamp: {
-    delayMs: 700,
-    durationMs: 520,
-    fromScale: 1.9,
-    /** The scale dips to this just before settling at 1, for a slight press. */
-    settleScale: 0.96,
-    rotationDeg: -8,
-    easing: [0.3, 0.7, 0.3, 1] as Bezier,
-    /** Fired when the stamp touches down (expo-haptics ImpactFeedbackStyle). */
-    haptic: 'heavy',
-  },
+/**
+ * The quiet toast that confirms an Add on the drink page (D-36), replacing the full-screen
+ * "added" moment. It fades in and out (no movement with reduced motion) and never blocks.
+ */
+export const toast = {
+  visibleMs: 2000,
+  fadeMs: duration.quick,
 } as const;

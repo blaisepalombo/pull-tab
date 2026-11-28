@@ -50,6 +50,8 @@ export const text = {
   body: { fontFamily: fontFamily.ui, fontSize: 15, lineHeight: 22 },
   bodySmall: { fontFamily: fontFamily.ui, fontSize: 13, lineHeight: 18 },
   label: { fontFamily: fontFamily.uiSemiBold, fontSize: 12, lineHeight: 17 },
+  /** Every framed button's label (primary, outline, compact), so all buttons match. */
+  buttonLabel: { fontFamily: fontFamily.uiSemiBold, fontSize: 15, lineHeight: 21, textTransform: 'uppercase' },
   caption: { fontFamily: fontFamily.ui, fontSize: 11, lineHeight: 16 },
   /** Data values: mg, g, ml, dates. */
   data: { fontFamily: fontFamily.mono, fontSize: 13, lineHeight: 18 },

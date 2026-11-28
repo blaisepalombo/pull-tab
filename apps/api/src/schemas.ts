@@ -190,14 +190,30 @@ export const CollectionEntrySchema = z
     drinkId: uuid,
     firstLoggedAt: isoDateTime,
     firstVariantGtin: gtin14,
-    rating: z.number().int().nullable(),
-    notes: z.string().nullable(),
+    averageRating: z.number().min(1).max(5).nullable(),
+    lastLog: z
+      .object({
+        clientLogId: z.string(),
+        seenAt: isoDateTime,
+        rating: z.number().int().min(1).max(5).nullable(),
+        note: z.string().nullable(),
+        ratedAt: isoDateTime.nullable(),
+      })
+      .nullable(),
     updatedAt: isoDateTime,
   })
   .openapi('CollectionEntry');
 
 const SightingSchema = z
-  .object({ id: uuid, drinkId: uuid, gtin: gtin14, seenAt: isoDateTime, geohash5: z.string().nullable() })
+  .object({
+    id: uuid,
+    drinkId: uuid,
+    gtin: gtin14,
+    seenAt: isoDateTime,
+    geohash5: z.string().nullable(),
+    rating: z.number().int().min(1).max(5).nullable(),
+    note: z.string().nullable(),
+  })
   .openapi('Sighting');
 
 const UserBadgeSchema = z.object({ badgeId: uuid, earnedAt: isoDateTime }).openapi('UserBadge');
@@ -207,15 +223,19 @@ export const SEEN_AT_MAX_SKEW_MS = 5 * 60 * 1000;
 /** No log can predate the project (stops a bad clock from moving first-logged dates to year 1). */
 const SEEN_AT_MIN_MS = Date.parse('2026-01-01T00:00:00Z');
 
+/** A time set on the phone: not in the future (beyond clock skew), not before the project. */
+const phoneTime = (name: string) =>
+  z.iso
+    .datetime({ offset: true })
+    .refine((v) => Date.parse(v) <= Date.now() + SEEN_AT_MAX_SKEW_MS, { message: `${name} is in the future.` })
+    .refine((v) => Date.parse(v) >= SEEN_AT_MIN_MS, { message: `${name} is too far in the past.` });
+
 export const LogRequestSchema = z
   .object({
     clientLogId: uuid,
     barcode: z.string().min(1).max(32),
     format: barcodeFormat.optional(),
-    seenAt: z.iso
-      .datetime({ offset: true })
-      .refine((v) => Date.parse(v) <= Date.now() + SEEN_AT_MAX_SKEW_MS, { message: 'seenAt is in the future.' })
-      .refine((v) => Date.parse(v) >= SEEN_AT_MIN_MS, { message: 'seenAt is too far in the past.' }),
+    seenAt: phoneTime('seenAt'),
     geohash5: z
       .string()
       .regex(/^[0-9bcdefghjkmnpqrstuvwxyz]{1,5}$/, { message: 'Must be a geohash of at most 5 characters.' })
@@ -234,14 +254,44 @@ export const LogResultSchema = z
 
 export const NOTES_MAX_LENGTH = 500;
 
-export const UpdateEntryRequestSchema = z
+export const RateLogRequestSchema = z
   .object({
-    rating: z.number().int().min(1).max(5).nullable().optional(),
-    notes: z.string().max(NOTES_MAX_LENGTH).nullable().optional(),
+    rating: z.number().int().min(1).max(5),
+    note: z.string().max(NOTES_MAX_LENGTH).nullable().optional(),
+    ratedAt: phoneTime('ratedAt'),
   })
   .strict()
-  .refine((v) => v.rating !== undefined || v.notes !== undefined, { message: 'Send rating or notes.' })
-  .openapi('UpdateEntryRequest');
+  .openapi('RateLogRequest');
+
+export const ClearRatingQuerySchema = z.object({ ratedAt: phoneTime('ratedAt') });
+
+export const RatedLogSchema = z
+  .object({
+    clientLogId: uuid,
+    drinkId: uuid,
+    seenAt: isoDateTime,
+    rating: z.number().int().min(1).max(5),
+    note: z.string().nullable(),
+    ratedAt: isoDateTime,
+  })
+  .openapi('RatedLog');
+
+export const RateLogResultSchema = z
+  .object({ log: RatedLogSchema.nullable(), averageRating: z.number().min(1).max(5).nullable() })
+  .openapi('RateLogResult');
+
+export const ClientLogIdPathSchema = z.object({
+  clientLogId: uuid.openapi({ param: { name: 'clientLogId', in: 'path' } }),
+});
+
+export const RatingsQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const RatedLogPageSchema = z
+  .object({ items: z.array(RatedLogSchema), nextCursor: z.string().nullable() })
+  .openapi('RatedLogPage');
 
 export const DrinkIdPathSchema = z.object({ drinkId: uuid.openapi({ param: { name: 'drinkId', in: 'path' } }) });
 

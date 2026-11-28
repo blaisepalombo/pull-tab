@@ -1,6 +1,7 @@
 import type { Gtin14 } from '@app/shared/gtin';
 import { memoryStorage } from '../storage';
 import { CollectionError, CollectionStore, NOTES_MAX_LENGTH } from './CollectionStore';
+import { averageRating, lastLog, ratedLogs } from './ratings';
 
 const GTIN = '00200001004120' as Gtin14;
 const AT = '2026-11-20T10:00:00.000Z';
@@ -30,20 +31,65 @@ describe('CollectionStore', () => {
     expect(ids).toEqual(['log-1', 'log-2']);
   });
 
-  it('validates rating and notes', async () => {
+  it('rates one log at a time, validating the rating and note (D-35)', async () => {
     const store = makeStore();
     await store.setUser('u1');
-    await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+    const { clientLogId } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
     for (const rating of [0, 6, 2.5]) {
-      await expect(store.update('d1', { rating }, LATER)).rejects.toBeInstanceOf(CollectionError);
+      await expect(store.rate(clientLogId, { rating, note: null }, LATER)).rejects.toBeInstanceOf(CollectionError);
     }
-    await expect(store.update('d1', { notes: 'x'.repeat(NOTES_MAX_LENGTH + 1) }, LATER)).rejects.toBeInstanceOf(CollectionError);
-    await expect(store.update('missing', { rating: 3 }, LATER)).rejects.toBeInstanceOf(CollectionError);
+    await expect(store.rate(clientLogId, { rating: 3, note: 'x'.repeat(NOTES_MAX_LENGTH + 1) }, LATER)).rejects.toBeInstanceOf(CollectionError);
+    await expect(store.rate('missing', { rating: 3, note: null }, LATER)).rejects.toBeInstanceOf(CollectionError);
 
-    const rated = await store.update('d1', { rating: 4, notes: '  Tart.  ' }, LATER);
-    expect(rated).toMatchObject({ rating: 4, notes: 'Tart.', updatedAt: LATER });
-    const cleared = await store.update('d1', { rating: null, notes: '   ' }, LATER);
-    expect(cleared).toMatchObject({ rating: null, notes: null });
+    const rated = await store.rate(clientLogId, { rating: 4, note: '  Tart.  ' }, LATER);
+    expect(rated).toMatchObject({ rating: 4, note: 'Tart.', ratedAt: LATER });
+    expect(store.pendingRatings()).toEqual([{ clientLogId, drinkId: 'd1', rating: 4, note: 'Tart.', ratedAt: LATER }]);
+    const cleared = await store.rate(clientLogId, { rating: null, note: 'kept?' }, LATER);
+    expect(cleared).toMatchObject({ rating: null, note: null });
+    expect(store.pendingRatings()).toHaveLength(1);
+  });
+
+  it('works out the average of rated logs here, and never lists unrated ones (D-12)', async () => {
+    const store = makeStore();
+    await store.setUser('u1');
+    const a = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+    const b = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: LATER });
+    const c = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: LATER });
+    await store.rate(a.clientLogId, { rating: 5, note: null }, LATER);
+    await store.rate(b.clientLogId, { rating: 4, note: null }, LATER);
+    await store.rate(c.clientLogId, { rating: 4, note: null }, LATER);
+    const another = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: LATER });
+    const snap = store.getSnapshot();
+    expect(averageRating(snap, 'd1')).toBe(4.3);
+    expect(ratedLogs(snap, 'd1').map((l) => l.clientLogId)).not.toContain(another.clientLogId);
+    expect(lastLog(snap, 'd1')?.seenAt).toBe(LATER);
+  });
+
+  it('keeps logs, ratings and unsent ratings across restarts', async () => {
+    const storage = memoryStorage();
+    const first = makeStore(storage);
+    await first.setUser('u1');
+    const { clientLogId } = await first.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+    await first.rate(clientLogId, { rating: 2, note: 'Flat' }, LATER);
+    const again = makeStore(storage);
+    await again.setUser('u1');
+    expect(again.getSnapshot().logs.get(clientLogId)).toMatchObject({ rating: 2, note: 'Flat' });
+    expect(again.pendingRatings()).toHaveLength(1);
+    expect(averageRating(again.getSnapshot(), 'd1')).toBe(2);
+  });
+
+  it('reads a save from before D-35: old entry ratings are ignored, the average comes from the next sync', async () => {
+    const storage = memoryStorage({
+      'collection:v1:u1': JSON.stringify({
+        entries: [{ drinkId: 'd1', firstLoggedAt: AT, firstVariantGtin: GTIN, rating: 4, notes: 'Old', updatedAt: AT }],
+        outbox: [],
+        pendingUpdates: [{ drinkId: 'd1', patch: { rating: 5 } }],
+      }),
+    });
+    const store = makeStore(storage);
+    await store.setUser('u1');
+    expect(store.getSnapshot().entries.get('d1')?.averageRating).toBeNull();
+    expect(store.hasUnsent()).toBe(false);
   });
 
   it('keeps collections per user and clears on sign-out', async () => {
@@ -99,7 +145,7 @@ describe('CollectionStore', () => {
     const store = makeStore();
     await store.setUser('u1');
     await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
-    await store.update('d1', { rating: 4 }, LATER);
+    await store.rate(store.getSnapshot().logs.keys().next().value!, { rating: 4, note: null }, LATER);
     expect(store.getSnapshot().history.get('d1')).toEqual({ count: 1, lastLoggedAt: AT });
   });
 

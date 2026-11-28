@@ -3,9 +3,7 @@ import { AppState, Linking, Platform, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useCatalog } from '../../src/data/services';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
-import { SizePrompt } from '../../src/scan/SizePrompt';
 import { useScanHandler, type ScanNotice } from '../../src/scan/useScanHandler';
 import { radius, scanTiming, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
@@ -153,7 +151,6 @@ function PermissionPanel({ loading, canAsk, onAllow }: { loading: boolean; canAs
 }
 
 function NoticeLine({ notice }: { notice: ScanNotice }) {
-  const catalog = useCatalog();
   if (notice.kind === 'looking') {
     return (
       <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
@@ -161,22 +158,9 @@ function NoticeLine({ notice }: { notice: ScanNotice }) {
       </Text>
     );
   }
-  if (notice.kind === 'message') {
-    return (
-      <Text variant="body" accessibilityLiveRegion="polite">
-        {notice.text}
-      </Text>
-    );
-  }
-  const drink = catalog.drink(notice.drinkId);
-  const brand = drink ? catalog.brand(drink.brandId)?.name : undefined;
   return (
-    <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
-      <View style={{ gap: space.xxs }}>
-        <Text variant="title">Logged again</Text>
-        {drink ? <Text variant="bodySmall" color="textMuted">{[brand, drink.flavor].filter(Boolean).join(' ')}. It's already in your collection.</Text> : null}
-      </View>
-      {notice.askSize ? <SizePrompt gtin={notice.gtin} /> : null}
-    </View>
+    <Text variant="body" accessibilityLiveRegion="polite">
+      {notice.text}
+    </Text>
   );
 }

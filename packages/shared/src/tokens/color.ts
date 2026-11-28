@@ -2,7 +2,8 @@
  * Archive color tokens (D-14). The paper theme is primary; the dark "ink" theme is neutral black (D-27).
  * (`paper` and `ink` name themes. The text color itself is the `text` token in both.)
  * Components use these semantic names only, never raw hex values.
- * The stamp is the one accent: it marks a logged drink and nothing else (principle 1).
+ * The one accent is a quiet green that marks a drink in your collection and nothing else
+ * (principle 1; the stamp it replaced is gone, D-36).
  */
 export interface ColorTokens {
   /** Screen background. */
@@ -19,8 +20,8 @@ export interface ColorTokens {
   line: string;
   /** Dashed outlines of cans not yet found. At least 3:1 on background and card (WCAG 1.4.11). */
   lineStrong: string;
-  /** The single accent: the LOGGED stamp. */
-  stamp: string;
+  /** "In your collection" on the drink page, the single accent (D-36). At least 4.5:1 on card, well and background. */
+  logged: string;
   /** Primary button fill. */
   primary: string;
   /** Text and icons on the primary button. */
@@ -35,7 +36,7 @@ export const paper: ColorTokens = {
   textMuted: '#5E6863',
   line: '#C3C9C4',
   lineStrong: '#7D8680',
-  stamp: '#1F4FD8',
+  logged: '#386F51',
   primary: '#16201C',
   onPrimary: '#ECEEEA',
 };
@@ -49,7 +50,7 @@ export const ink: ColorTokens = {
   textMuted: '#9A9A9A',
   line: '#2A2A2A',
   lineStrong: '#6B6B6B',
-  stamp: '#8AA4FF',
+  logged: '#74AD87',
   primary: '#EDEDED',
   onPrimary: '#000000',
 };

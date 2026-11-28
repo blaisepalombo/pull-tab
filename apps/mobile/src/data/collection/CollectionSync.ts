@@ -1,4 +1,4 @@
-import type { CollectionEntry, LogResult, Page } from '@app/shared/types';
+import type { CollectionEntry, LogResult, Page, RatedLog, RateLogResult } from '@app/shared/types';
 import { ApiFailure, NetworkFailure, SessionExpired, type ApiClient } from '../api/ApiClient';
 import type { AuthService } from '../auth/AuthService';
 import { Emitter } from '../storage';
@@ -23,6 +23,8 @@ export interface SyncSnapshot {
 }
 
 const RETRY_MIN_MS = 15_000;
+/** Enough for any one drink; past it, the server's average is shown instead of the phone's. */
+const MAX_RATING_PAGES = 10;
 /** Short enough that "can't reach" clears soon after the server is back. */
 const RETRY_MAX_MS = 2 * 60_000;
 
@@ -88,7 +90,7 @@ export class CollectionSync extends Emitter {
     this.set({ state: 'syncing' });
     try {
       await this.sendLogs(userId);
-      await this.sendUpdates(userId);
+      await this.sendRatings(userId);
       await this.pull(userId);
       this.retryDelay = RETRY_MIN_MS;
       this.stop();
@@ -130,22 +132,59 @@ export class CollectionSync extends Emitter {
     }
   }
 
-  private async sendUpdates(userId: string): Promise<void> {
-    const waiting = new Set(this.store.outbox().map((l) => l.drinkId));
-    for (const [drinkId, patch] of this.store.pending()) {
-      if (waiting.has(drinkId)) continue; // The drink's first log must reach the server first.
+  /** Sends queued ratings (D-35), each after its log has reached the server. */
+  private async sendRatings(userId: string): Promise<void> {
+    const waiting = new Set(this.store.outbox().map((l) => l.clientLogId));
+    for (const pending of this.store.pendingRatings()) {
+      if (waiting.has(pending.clientLogId)) continue; // The log itself must reach the server first.
       this.requireSameUser(userId);
+      const path = `/collection/logs/${encodeURIComponent(pending.clientLogId)}/rating`;
       try {
-        const entry = await this.api.request<CollectionEntry>('PATCH', `/collection/${encodeURIComponent(drinkId)}`, { auth: true, body: patch });
-        await this.store.ackUpdate(userId, drinkId, patch, entry);
+        const result =
+          pending.rating === null
+            ? await this.api.request<RateLogResult>('DELETE', path, { auth: true, query: { ratedAt: pending.ratedAt } })
+            : await this.api.request<RateLogResult>('PUT', path, {
+                auth: true,
+                body: { rating: pending.rating, note: pending.note, ratedAt: pending.ratedAt },
+              });
+        await this.store.ackRating(userId, pending, result);
       } catch (e) {
-        if (e instanceof ApiFailure && (e.code === 'not_in_collection' || e.code === 'validation_failed')) {
-          await this.store.dropUpdate(userId, drinkId);
+        // The log isn't queued here and the server doesn't have it: it was refused, so its rating can't land.
+        if (e instanceof ApiFailure && (e.code === 'log_not_found' || e.code === 'validation_failed')) {
+          await this.store.dropRating(userId, pending.clientLogId);
           continue;
         }
         throw e;
       }
     }
+  }
+
+  /**
+   * Fetches your rated logs of one drink (the drink page asks when it opens) and lays them over the
+   * phone's. Quiet when offline: the phone's own ratings still show.
+   */
+  async fetchRatings(drinkId: string): Promise<void> {
+    const userId = this.auth.getSnapshot()?.user.id;
+    if (!userId) return;
+    const pendingAtStart = new Set(this.store.pendingRatings().map((p) => p.clientLogId));
+    const all: RatedLog[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    try {
+      do {
+        this.requireSameUser(userId);
+        const page = await this.api.request<Page<RatedLog>>('GET', `/collection/${encodeURIComponent(drinkId)}/ratings`, {
+          auth: true,
+          query: { cursor, limit: 100 },
+        });
+        all.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+        pages++;
+      } while (cursor && pages < MAX_RATING_PAGES);
+    } catch {
+      return;
+    }
+    await this.store.mergeRatings(userId, drinkId, all, !cursor, pendingAtStart);
   }
 
   private async pull(userId: string): Promise<void> {

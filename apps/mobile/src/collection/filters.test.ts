@@ -6,7 +6,7 @@ const drinks: Drink[] = demoCatalog.drinks.filter((d) => d.regions.includes('US'
 const [a, b] = drinks as [Drink, Drink];
 
 function entry(d: Drink): CollectionEntry {
-  return { drinkId: d.id, firstLoggedAt: '', firstVariantGtin: '' as never, rating: null, notes: null, updatedAt: '' };
+  return { drinkId: d.id, firstLoggedAt: '', firstVariantGtin: '' as never, averageRating: null, lastLog: null, updatedAt: '' };
 }
 const entries = new Map([[a.id, entry(a)], [b.id, entry(b)]]);
 
