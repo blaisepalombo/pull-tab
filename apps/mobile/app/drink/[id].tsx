@@ -21,6 +21,7 @@ import { BackButton } from '../../src/ui/BackButton';
 import { CheckIcon, PlusIcon } from '../../src/ui/Icons';
 import { RuledTable, type Row } from '../../src/ui/RuledTable';
 import { Text } from '../../src/ui/Text';
+import { ToastHost } from '../../src/ui/Toast';
 import { WholeWordHeading } from '../../src/ui/WholeWordHeading';
 
 const REGION = 'US';
@@ -194,8 +195,17 @@ export default function DrinkScreen() {
             {error}
           </Text>
         ) : null}
-        <Button label="Add" icon={<PlusIcon color="onPrimary" />} accessibilityLabel={`Add ${brandName} ${drink.flavor}`} disabled={busy} onPress={() => void add()} />
+        <Button
+          label="I'm drinking this"
+          icon={<PlusIcon color="onPrimary" />}
+          accessibilityLabel={`I'm drinking this: ${brandName} ${drink.flavor}`}
+          disabled={busy}
+          onPress={() => void add()}
+        />
       </View>
+      {/* Inside the page, not the root: a page opened from a modal (search) sits above the root
+          on iOS, so a root-level toast would be hidden behind it. */}
+      <ToastHost />
     </View>
   );
 }

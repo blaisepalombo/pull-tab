@@ -9,7 +9,7 @@ import { logDrink, remindAbout, type Logged } from './logDrink';
 /** The toast after an Add (D-36). Plain: no "logged", no counts. */
 export function addedToastText(outcome: 'added' | 'alreadyLogged', brand: string, flavor: string): string {
   const name = [brand, flavor].filter(Boolean).join(' ');
-  return outcome === 'added' ? `New to your collection · ${name}` : `Added · ${name}`;
+  return outcome === 'added' ? `New to your collection · ${name}` : `Saved · ${name}`;
 }
 
 /**

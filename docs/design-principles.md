@@ -39,7 +39,8 @@ Your collection is a catalogue of specimen cards. It's cool paper, ink and narro
 - **Specimen card:** a 1px hairline border, 2px radius, `No.0412` across the top, a hairline above the name. No rarity letter (D-33).
 - **Not-yet-found card:** no fill, a dashed can outline, "Not yet found" in muted text.
 - **In your collection:** one quiet line on the drink page: a check icon and "In your collection since 28 Nov 2026" in `logged` green. There is no stamp or box (D-36, replacing the stamp).
-- **Add and its toast:** the drink page's Add button (plus icon) sits in a bar at the bottom, in thumb reach. An Add shows a toast ("New to your collection · Brand Flavor", then "Added · Brand Flavor") for about two seconds, above the bar, without blocking it (D-36).
+- **"I'm drinking this" and its toast:** the drink page's primary button (plus icon, "I'm drinking this") sits in a bar at the bottom, in thumb reach. A tap shows a toast ("New to your collection · Brand Flavor", then "Saved · Brand Flavor") for about two seconds, above the bar, without blocking it (D-36).
+- **Small secondary buttons:** a section action like "Rate" is a compact outlined button: an icon and a label, 44pt tall. It's never loose text.
 - **Ruled tables:** a 1px ink rule at the top and bottom, hairlines between rows, labels muted, values in mono.
 - **Headings:** uppercase, condensed (Archivo `wdth` ~68–70%), weight 800, line-height 1, sitting on a 2px ink rule.
 
@@ -50,4 +51,4 @@ The source of truth is `packages/shared/src/tokens/`. The values below are the p
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
 - **Space:** 4, 8, 12, 16, 20, 24, 32, 48, 64 (20 is the screen gutter)
 - **Radius:** `card` 2 · `control` 4 · `full` for nothing except avatars
-- **Motion:** `quick` 150ms ease-out · `standard` 180ms (screen transitions) · `toast` visible 2000ms, fading in and out over `quick` (no fade with reduced motion), with a light haptic on Add
+- **Motion:** `quick` 150ms ease-out · `standard` 180ms (screen transitions) · `toast` visible 2000ms, fading in and out over `quick` (no fade with reduced motion), with a light haptic on "I'm drinking this"

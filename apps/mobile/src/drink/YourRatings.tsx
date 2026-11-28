@@ -7,6 +7,7 @@ import { useCollection, useServices } from '../data/services';
 import { formatStampDate } from '../format/format';
 import { opacity, space, stroke, useTheme } from '../theme';
 import { Button } from '../ui/Button';
+import { PencilIcon } from '../ui/Icons';
 import { RatingMarks } from '../ui/RatingMarks';
 import { Text } from '../ui/Text';
 
@@ -30,15 +31,20 @@ export function YourRatings({ drinkId }: { drinkId: Id }) {
 
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.xs }}>
         <Text variant="monoLabel" color="textMuted" accessibilityRole="header">
           Your ratings
         </Text>
         {/* Rates the latest log; once rated, its row below edits it. */}
         {last && last.rating === null ? (
-          <View style={{ marginRight: -space.lg }}>
-            <Button kind="plain" label="Rate" accessibilityLabel="Rate your latest log" onPress={() => router.push(`/rate/${last.clientLogId}`)} />
-          </View>
+          <Button
+            kind="outline"
+            compact
+            label="Rate"
+            icon={<PencilIcon small />}
+            accessibilityLabel="Rate your latest log"
+            onPress={() => router.push(`/rate/${last.clientLogId}`)}
+          />
         ) : null}
       </View>
       {rated.map((log) => (
