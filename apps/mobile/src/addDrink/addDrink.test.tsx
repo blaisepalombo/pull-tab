@@ -290,6 +290,13 @@ describe('caffeine and sugar from the can', () => {
     await fireEvent.press(toggle());
     expect(toggle().props.accessibilityState.checked).toBe(true);
     expect(screen.getByLabelText('Sugar in grams').props.value).toBe('');
+    // Turning it off again gives the amount back.
+    await fireEvent.press(toggle());
+    expect(screen.getByLabelText('Sugar in grams').props.value).toBe('27');
+    // An amount that isn't a number is cleared too, so the switch and the box never disagree.
+    await fireEvent.changeText(screen.getByLabelText('Sugar in grams'), 'abc');
+    await fireEvent.press(toggle());
+    expect(screen.getByLabelText('Sugar in grams').props.value).toBe('');
   });
 
   it('holds the button and says why for an implausible amount', async () => {

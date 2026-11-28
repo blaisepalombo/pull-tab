@@ -48,11 +48,13 @@ export function quickAddToastText(res: Pick<NewDrinkResponse, 'merged' | 'brand'
  * A comma works as the decimal point.
  */
 export function parseAmount(raw: string, max: number): number | null | 'invalid' {
-  const t = raw.trim().replace(',', '.');
+  const t = raw.trim();
   if (t === '') return null;
-  if (!/^\d+(\.\d+)?$/.test(t)) return 'invalid';
-  const n = Number(t);
-  return n <= max ? n : 'invalid';
+  // One decimal point or comma, so "8." and ".5" read while typing. "1,000" isn't a decimal:
+  // a comma followed by three digits is a thousands separator, and that's refused, never misread.
+  if (!/^(\d+[.,]?\d*|[.,]\d+)$/.test(t) || /,\d{3}/.test(t)) return 'invalid';
+  const n = Number(t.replace(',', '.'));
+  return Number.isFinite(n) && n <= max ? n : 'invalid';
 }
 
 export const parseCaffeine = (raw: string) => parseAmount(raw, NEW_DRINK_CAFFEINE_MAX_MG);

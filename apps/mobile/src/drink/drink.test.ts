@@ -62,7 +62,7 @@ describe('drinkFacts', () => {
     expect(facts.sugar).toBe('Not on file');
   });
 
-  it('says "Sugar-free" for a sugar-free drink with no sugar amount, and the amount when there is one', () => {
+  it('says "Sugar-free" for a sugar-free drink with no sugar amount, and a known amount as data', () => {
     const d = { ...drink(412), sugarFree: true };
     expect(drinkFacts(d, variantsOf(d).map((v) => ({ ...v, sugarG: null }))).sugar).toBe('Sugar-free');
     expect(drinkFacts(d, variantsOf(d).map((v) => ({ ...v, sugarG: 0 }))).sugar).toBe('0 g');

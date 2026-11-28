@@ -16,8 +16,8 @@ function amounts(variants: Variant[], pick: (v: Variant) => number | null, unit:
 
 /** A sugar-free drink with no amount on file says so, rather than "Not on file". */
 function sugarFact(drink: Drink, singles: Variant[]): string {
-  const known = singles.some((v) => v.sugarG !== null);
-  if (!known && drink.sugarFree) return 'Sugar-free';
+  // No amount on file: the sugar-free flag is what we know. A known 0 g still shows as data.
+  if (drink.sugarFree && singles.every((v) => v.sugarG === null)) return 'Sugar-free';
   return amounts(singles, (v) => v.sugarG, 'g');
 }
 

@@ -8,6 +8,9 @@
   - Anything else is not found. A miss is cached for 7 days (`off_misses`). An OFF outage or timeout isn't cached and just reads as not found.
   - **Privacy:** only the barcode is sent, from our server. The phone never talks to OFF, and nothing about the user goes with it. Noted for the privacy policy (#36).
 - **Quick-add when OFF has nothing.** "Not in the catalog" offers **Add this drink**: brand (an existing one or a new name), flavor, size in fl oz, sugar-free, and an optional front photo.
+  - Caffeine (mg) and sugar (g) per can, read off the can, are optional. Blank stays null, never guessed (D-30). Plausible ranges are 0–500 mg and 0–100 g. They go onto the pending drink's barcode and into the submission.
+  - Sugar-free and a sugar amount never disagree. Sugar above 0 turns sugar-free off, turning sugar-free on clears the amount, and the API refuses the two together.
+  - Anywhere in the app, a sugar-free drink with no sugar amount reads "Sugar-free" in its Sugar row, not "Not on file".
   - "Not sure" of the size is no size chosen, and tapping the chosen size again clears it. There's no separate "Not sure" chip: the design review found a filled "Not sure" chip, selected by default, competing with the submit button.
   - Submitting logs the drink at once and shows the usual toast. Joining someone else's pending drink says so: "Someone added this one already · Brand Flavor".
   - A guest signs in first, and the add then finishes on its own.

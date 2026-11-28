@@ -54,13 +54,21 @@ export default function AddDrinkScreen() {
   const [caffeine, setCaffeine] = useState('');
   const [sugar, setSugarText] = useState('');
   // Sugar-free and a sugar amount never disagree: setting one adjusts the other.
+  // An amount set aside by turning sugar-free on, given back if it's turned off again.
+  const setAsideSugar = useRef('');
   const setSugarFree = (on: boolean) => {
     setSugarFreeState(on);
-    const g = parseSugar(sugar);
-    if (on && typeof g === 'number' && g > 0) setSugarText('');
+    if (on && parseSugar(sugar) !== 0 && parseSugar(sugar) !== null) {
+      setAsideSugar.current = sugar;
+      setSugarText('');
+    } else if (!on && sugar === '' && setAsideSugar.current) {
+      setSugarText(setAsideSugar.current);
+      setAsideSugar.current = '';
+    }
   };
   const setSugar = (t: string) => {
     setSugarText(t);
+    setAsideSugar.current = '';
     const g = parseSugar(t);
     if (typeof g === 'number' && g > 0) setSugarFreeState(false);
   };
@@ -274,11 +282,14 @@ export default function AddDrinkScreen() {
               </View>
             </View>
             <Text variant="caption" color={caffeineBad || sugarBad ? 'text' : 'textMuted'} accessibilityLiveRegion="polite">
-              {caffeineBad
-                ? `Caffeine is a number from 0 to ${NEW_DRINK_CAFFEINE_MAX_MG} mg.`
-                : sugarBad
-                  ? `Sugar is a number from 0 to ${NEW_DRINK_SUGAR_MAX_G} g.`
-                  : "Optional. Leave blank if the can doesn't say."}
+              {caffeineBad || sugarBad
+                ? [
+                    caffeineBad ? `Caffeine is a number from 0 to ${NEW_DRINK_CAFFEINE_MAX_MG} mg.` : '',
+                    sugarBad ? `Sugar is a number from 0 to ${NEW_DRINK_SUGAR_MAX_G} g.` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                : "Optional. Leave blank if the can doesn't say."}
             </Text>
           </View>
 
