@@ -156,7 +156,7 @@ function EmptyState({ status, signedIn, onClear }: { status: string; signedIn: b
       ? 'Every drink in this view is in your collection.'
       : status === 'logged'
         ? signedIn
-          ? 'Nothing logged in this view yet. Scan a can to add it.'
+          ? 'Nothing collected in this view yet. Scan a can to add it.'
           : 'Sign in and scan a can to start your collection.'
         : 'No drinks match this filter.';
   return (

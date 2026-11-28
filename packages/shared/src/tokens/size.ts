@@ -9,10 +9,8 @@ export const size = {
   canDetail: { width: 88, height: 176 },
   /** Backdrop ("well") behind the can on the drink page. */
   canDetailWell: { width: 112, height: 200 },
-  /** Can drawn in the "added to your collection" moment. */
+  /** Can drawn large, in a feed photo placeholder. */
   canHero: { width: 118, height: 236 },
-  /** Well behind the can in the "added to your collection" moment. */
-  canHeroWellHeight: 280,
   /** Height of a specimen card in the collection grid, with room for a two-line flavor. */
   gridCardHeight: 172,
   /** Grid columns in the collection. */
@@ -23,8 +21,6 @@ export const size = {
   ratingMark: 14,
   /** Rating squares in the rating sheet, where they're the input: larger, in the same 44pt targets. */
   ratingMarkInput: 24,
-  /** One square per drink in a brand's set: smaller than rating squares, so the two never read alike. */
-  setMark: 8,
   /** Rating squares on the drink page are tappable, so each sits in a tap target this wide. */
   ratingTapTarget: 44,
   /** Bar at the bottom of the main tabs, above the safe-area inset. */

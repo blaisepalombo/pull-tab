@@ -3,11 +3,7 @@ import { AppState, Linking, Platform, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { lastLog } from '../../src/data/collection/ratings';
-import { useCatalog, useCollection } from '../../src/data/services';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
-import { ReminderPrompt } from '../../src/reminders/ReminderPrompt';
-import { SizePrompt } from '../../src/scan/SizePrompt';
 import { useScanHandler, type ScanNotice } from '../../src/scan/useScanHandler';
 import { radius, scanTiming, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
@@ -24,7 +20,7 @@ export default function ScanScreen() {
   const [focused, setFocused] = useState(false);
   const [torch, setTorch] = useState(false);
   const [showHint, setShowHint] = useState(false);
-  const { handle, notice, suspend, resume, dismiss } = useScanHandler();
+  const { handle, notice, suspend, resume } = useScanHandler();
 
   useFocusEffect(
     useCallback(() => {
@@ -92,7 +88,7 @@ export default function ScanScreen() {
                 />
               ) : null}
             </View>
-            {notice ? <NoticeLine notice={notice} onDone={dismiss} /> : null}
+            {notice ? <NoticeLine notice={notice} /> : null}
             {!notice && showHint ? (
               <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
                 Not reading? Turn on the light, hold the can still about a hand's width away, and keep the barcode flat in the frame.
@@ -154,10 +150,7 @@ function PermissionPanel({ loading, canAsk, onAllow }: { loading: boolean; canAs
   );
 }
 
-function NoticeLine({ notice, onDone }: { notice: ScanNotice; onDone: () => void }) {
-  const router = useRouter();
-  const catalog = useCatalog();
-  const snapshot = useCollection();
+function NoticeLine({ notice }: { notice: ScanNotice }) {
   if (notice.kind === 'looking') {
     return (
       <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
@@ -165,30 +158,9 @@ function NoticeLine({ notice, onDone }: { notice: ScanNotice; onDone: () => void
       </Text>
     );
   }
-  if (notice.kind === 'message') {
-    return (
-      <Text variant="body" accessibilityLiveRegion="polite">
-        {notice.text}
-      </Text>
-    );
-  }
-  const drink = catalog.drink(notice.drinkId);
-  const brand = drink ? catalog.brand(drink.brandId)?.name : undefined;
-  // The log just made is this drink's newest.
-  const justLogged = (notice.clientLogId && snapshot.logs.get(notice.clientLogId)) || lastLog(snapshot, notice.drinkId);
   return (
-    <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
-      <View style={{ gap: space.xxs }}>
-        <Text variant="title">Logged again</Text>
-        {drink ? <Text variant="bodySmall" color="textMuted">{[brand, drink.flavor].filter(Boolean).join(' ')}. It's already in your collection.</Text> : null}
-      </View>
-      {notice.askSize ? <SizePrompt gtin={notice.gtin} /> : null}
-      {justLogged ? <ReminderPrompt clientLogId={justLogged.clientLogId} loggedAt={justLogged.seenAt} flavor={drink?.flavor} /> : null}
-      {/* Done comes first: a rating isn't asked for at log time, only offered (D-35). */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Button kind="outline" label="Done" onPress={onDone} />
-        {justLogged ? <Button kind="plain" label="Rate now" onPress={() => router.push(`/rate/${justLogged.clientLogId}`)} /> : null}
-      </View>
-    </View>
+    <Text variant="body" accessibilityLiveRegion="polite">
+      {notice.text}
+    </Text>
   );
 }

@@ -10,12 +10,11 @@
   - Save stays disabled until something changes. Nothing is saved until Save; Cancel, or swiping the sheet down, discards.
   - Clearing a rating is its own action, away from Cancel, and asks to confirm.
   - It opens from:
-    - a quiet "Rate now" link on the Added screen and under "Logged again" on Scan, where **Done** is the main action
-    - "Rate your last log" on the drink page, while that log is unrated (a rated one is edited from its row)
+    - a plain "Rate" in the drink page's "Your ratings" section, for your latest log while it's unrated; a rated log is edited from its row (D-36)
     - a rating reminder
-- **You rate when you've tasted it.** People often log a can when they grab it, before drinking it. So logging never pushes a rating: "Rate now" is there for someone logging an empty can, and the reminder asks later.
+- **You rate when you've tasted it.** People often log a can when they grab it, before drinking it. So logging never pushes a rating; the reminder asks later, and the drink page always has Rate (D-36).
 - **An opt-in reminder to rate (#38).** Local notifications only (expo-notifications): no server, no push token.
-  - It's asked once, in context, the first time you log a drink: "Want a reminder to rate it after you've had it?" A yes asks the phone for permission. The choice is kept, and Profile has a "Remind me to rate" switch.
+  - On by default (D-36): the first log asks the phone for notification permission directly. If allowed, reminders are on. Profile has a "Remind me to rate" switch.
   - Each log with no rating gets at most one reminder, about an hour later: "How was the <flavor>?" Tapping it opens the rating sheet for that log.
   - It is cancelled if the log is rated first on this phone, if the server refuses the log, or when you sign out or another account signs in. A rating made on another phone cancels it only once this phone has synced that rating (the drink's last log, or after opening its page); otherwise the reminder still arrives.
   - Never between 10pm and 8am local time: a reminder that would land then moves to 9am. At most two a day; logs beyond that get none.

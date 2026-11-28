@@ -50,7 +50,6 @@ describe.each(Object.entries(themes) as [string, ColorTokens][])('%s theme', (_n
     ['textMuted', 'card'],
     ['logged', 'background'],
     ['logged', 'card'],
-    ['logged', 'loggedWash'],
     ['logged', 'well'],
     ['onPrimary', 'primary'],
   ] as [keyof ColorTokens, keyof ColorTokens][])('%s on %s passes WCAG AA', (fg, bg) => {

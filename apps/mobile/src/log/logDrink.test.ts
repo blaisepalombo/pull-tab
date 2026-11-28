@@ -77,6 +77,21 @@ describe('logDrink', () => {
     expect(s.collection.getSnapshot().entries.get(demoDrinkId(88))?.firstVariantGtin).not.toBe(other.gtin);
   });
 
+  it('turns reminders on with the first log by asking the phone directly, with no pre-prompt (D-36)', async () => {
+    const s = await makeServices();
+    const requestPermission = jest.fn(async () => true);
+    const schedule = jest.fn(async () => 'n1');
+    s.reminders = new ReminderStore(memoryStorage(), { requestPermission, schedule, cancel: async () => undefined });
+    await s.reminders.load();
+    await s.auth.signIn('google');
+    await logDrink(s, demoDrinkId(412), new Date(2026, 10, 27, 14, 0));
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(s.reminders.getSnapshot().enabled).toBe(true);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    await logDrink(s, demoDrinkId(533), new Date(2026, 10, 27, 15, 0));
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects a drink that is not in the catalog', async () => {
     const s = await makeServices();
     await s.auth.signIn('apple');

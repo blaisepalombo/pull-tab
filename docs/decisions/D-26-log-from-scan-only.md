@@ -10,3 +10,5 @@
 **Why:** Logging from a drink page makes it too easy to log a can you only looked at. Keeping it on Scan ties a log to having the can in hand, and search covers damaged or missing barcodes.
 
 **Follows from this:** Milestone 4 puts the camera above the search link. Unknown barcodes still open the submit flow (BRIEF).
+
+**Update, 2026-11-28 (D-36):** scanning and search now open the drink's page, and its **Add** button logs it. The drink page is where logging happens. A scan or a search result logs nothing by itself, so the can-in-hand reason above still holds: you get there by scanning.

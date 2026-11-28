@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isGtin14, type Gtin14 } from '@app/shared/gtin';
 import { averageRating, formatAverage } from '../../src/data/collection/ratings';
-import { useCatalog, useCollection } from '../../src/data/services';
+import { useCatalog, useCollection, useServices } from '../../src/data/services';
 import { CanIllustration } from '../../src/drink/CanIllustration';
 import { canShapeFor } from '../../src/drink/canShape';
 import { creditLine } from '../../src/drink/credit';
@@ -10,24 +12,41 @@ import { drinkFacts } from '../../src/drink/drinkFacts';
 import { drinkTags } from '../../src/drink/tags';
 import { YourRatings } from '../../src/drink/YourRatings';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
+import { addDrink } from '../../src/log/addDrink';
+import { SizePrompt } from '../../src/scan/SizePrompt';
+import { shouldAskSize } from '../../src/scan/useScanHandler';
 import { radius, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { BackButton } from '../../src/ui/BackButton';
+import { CheckIcon, PlusIcon } from '../../src/ui/Icons';
 import { RuledTable, type Row } from '../../src/ui/RuledTable';
-import { Stamp } from '../../src/ui/Stamp';
 import { Text } from '../../src/ui/Text';
 import { WholeWordHeading } from '../../src/ui/WholeWordHeading';
 
+const REGION = 'US';
+
+/**
+ * A drink's page. Scanning or searching opens it, and Add (bottom, in thumb reach) logs it (D-36):
+ * a light tap and a short toast, never another screen. Rating is a quiet extra further down.
+ */
 export default function DrinkScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, gtin: scanned } = useLocalSearchParams<{ id: string; gtin?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const services = useServices();
   const catalog = useCatalog();
   const collection = useCollection();
   const { entries } = collection;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [askSizeFor, setAskSizeFor] = useState<Gtin14 | null>(null);
 
   const drink = id ? catalog.drink(id) : undefined;
+  const brandDrinks = useMemo(
+    () => (drink ? catalog.drinksInRegion(REGION).filter((d) => d.brandId === drink.brandId) : []),
+    [catalog, drink],
+  );
 
   if (!drink) {
     return (
@@ -44,6 +63,10 @@ export default function DrinkScreen() {
   const facts = drinkFacts(drink, variants);
   const tags = drinkTags(drink);
   const entry = entries.get(drink.id);
+  // The scanned barcode, so Add logs that variant (a multipack maps to its drink, D-02).
+  const gtin = scanned && isGtin14(scanned) ? scanned : undefined;
+  // Collection progress for the brand, one quiet line (D-36). It counts drinks, not logs (D-12).
+  const inBrand = brandDrinks.filter((d) => entries.has(d.id)).length;
 
   const rows: Row[] = [
     ...(drink.line ? [{ label: 'Line', value: drink.line }] : []),
@@ -55,6 +78,22 @@ export default function DrinkScreen() {
   // Your average of rated logs, never with a count (D-35, D-12).
   const average = entry ? averageRating(collection, drink.id) : null;
   if (average !== null) rows.push({ label: 'Your average', value: formatAverage(average) });
+
+  const add = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { outcome } = await addDrink(services, drink.id, new Date(), gtin);
+      if (outcome === 'needsSignIn') router.push({ pathname: '/sign-in', params: { logDrinkId: drink.id, ...(gtin ? { gtin } : null) } });
+      else if (outcome === 'unknownDrink') setError("This drink can't be added yet.");
+      else if (gtin && shouldAskSize(services, drink.id, gtin)) setAskSizeFor(gtin);
+    } catch {
+      setError("Couldn't add this drink. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -74,7 +113,7 @@ export default function DrinkScreen() {
         </Text>
       </View>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: space.xs, paddingBottom: insets.bottom + space.xl, gap: space.lg }}
+        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: space.xs, paddingBottom: space.xl, gap: space.lg }}
         keyboardShouldPersistTaps="handled"
       >
         <View
@@ -92,13 +131,8 @@ export default function DrinkScreen() {
               <CanIllustration colors={drink.colors} mark={brandName} flavor={drink.flavor} brandId={drink.brandId} shape={canShapeFor(catalog, drink.id)} {...size.canDetail} />
             </View>
             <View style={{ flex: 1, gap: space.xs, minWidth: 0 }}>
-              {entry ? (
-                <View style={{ alignSelf: 'flex-start', marginBottom: space.sm }}>
-                  <Stamp lines={[formatStampDate(entry.firstLoggedAt)]} />
-                </View>
-              ) : null}
-              <Text variant="monoLabel" color="textMuted">
-                {brandName}
+              <Text variant="monoLabel" color="textMuted" accessibilityLabel={`${brandName}, ${inBrand} of ${brandDrinks.length} in your collection`}>
+                {`${brandName} · ${inBrand} of ${brandDrinks.length}`}
               </Text>
               {tags.length > 0 ? (
                 // One fact per line, set apart from the brand above (D-33).
@@ -110,11 +144,18 @@ export default function DrinkScreen() {
                   ))}
                 </View>
               ) : null}
-              {!entry ? (
+              {entry ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xxs, marginTop: space.xs }} accessible>
+                  <CheckIcon small color="logged" />
+                  <Text variant="dataSmall" color="logged" style={{ flexShrink: 1 }}>
+                    {`In your collection since ${formatStampDate(entry.firstLoggedAt)}`}
+                  </Text>
+                </View>
+              ) : (
                 <Text variant="dataSmall" color="textMuted">
                   Not yet found
                 </Text>
-              ) : null}
+              )}
             </View>
           </View>
           {/* Full width under the can, so long names have room; words never break (D-25). */}
@@ -128,6 +169,26 @@ export default function DrinkScreen() {
           {creditLine(drink)}
         </Text>
       </ScrollView>
+      {/* In thumb reach and always visible (D-36). */}
+      <View
+        style={{
+          paddingHorizontal: space.gutter,
+          paddingTop: space.sm,
+          paddingBottom: insets.bottom + space.md,
+          gap: space.sm,
+          borderTopWidth: stroke.hairline,
+          borderTopColor: colors.line,
+          backgroundColor: colors.background,
+        }}
+      >
+        {askSizeFor ? <SizePrompt gtin={askSizeFor} /> : null}
+        {error ? (
+          <Text variant="bodySmall" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
+        <Button label="Add" icon={<PlusIcon color="onPrimary" />} accessibilityLabel={`Add ${brandName} ${drink.flavor}`} disabled={busy} onPress={() => void add()} />
+      </View>
     </View>
   );
 }

@@ -25,6 +25,8 @@ export async function logDrink(s: Services, drinkId: Id, now: Date, scannedGtin?
   if (!variant) return { outcome: 'unknownDrink', clientLogId: null };
   await s.collection.setUser(session.user.id);
   const { addedToCollection, clientLogId } = await s.collection.log({ drinkId, gtin: variant.gtin, seenAt: now.toISOString() });
+  // Reminders are on by default (D-36): the first log asks the phone directly, with no pre-prompt.
+  if (s.reminders.shouldAsk()) await s.reminders.enable().catch(() => false);
   // One reminder to rate it after it's been drunk, if reminders are on (D-35). Never blocks the log.
   await s.reminders.onLogged(clientLogId, now, s.catalog.getSnapshot().drink(drinkId)?.flavor, now).catch(() => undefined);
   return { outcome: addedToCollection ? 'added' : 'alreadyLogged', clientLogId };

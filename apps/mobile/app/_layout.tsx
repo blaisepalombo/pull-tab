@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createServices, ServicesProvider, startServices } from '../src/data/services';
 import { useReminderLinks } from '../src/reminders/useReminderLinks';
+import { ToastHost } from '../src/ui/Toast';
 import { fontAssets } from '../src/theme/fonts';
 import { duration, ThemeProvider, useTheme } from '../src/theme';
 
@@ -70,7 +71,6 @@ function Navigator() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="drink/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="added/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         <Stack.Screen name="rate/[logId]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="brands" options={{ presentation: 'modal' }} />
@@ -80,6 +80,7 @@ function Navigator() {
         <Stack.Screen name="report" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
       </Stack>
+      <ToastHost />
     </View>
   );
 }
