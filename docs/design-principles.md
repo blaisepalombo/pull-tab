@@ -41,6 +41,7 @@ Your collection is a catalogue of specimen cards. It's cool paper, ink and narro
 - **In your collection:** one quiet line on the drink page: a check icon and "In your collection since 28 Nov 2026" in `logged` green. There is no stamp or box (D-36, replacing the stamp).
 - **"I'm drinking this" and its toast:** the drink page's primary button (plus icon, "I'm drinking this") sits in a bar at the bottom, in thumb reach. A tap shows a toast ("New to your collection · Brand Flavor", then "Saved · Brand Flavor") for about two seconds, above the bar, without blocking it (D-36).
 - **Small secondary buttons:** a section action like "Rate" is a compact outlined button: an icon and a label, 44pt tall. It's never loose text.
+- **Button labels:** every framed button (primary, outline, compact, the Scan tab button) uses the one `buttonLabel` style: Archivo SemiBold 15, uppercase. Plain text links (Cancel, Skip) stay in `body`.
 - **Ruled tables:** a 1px ink rule at the top and bottom, hairlines between rows, labels muted, values in mono.
 - **Headings:** uppercase, condensed (Archivo `wdth` ~68–70%), weight 800, line-height 1, sitting on a 2px ink rule.
 

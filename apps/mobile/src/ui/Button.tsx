@@ -36,7 +36,7 @@ export function Button({ label, kind = 'primary', icon, compact, disabled, ...re
       })}
     >
       {icon ? <View>{icon}</View> : null}
-      <Text variant={compact ? 'label' : framed ? 'title' : 'body'} color={primary ? 'onPrimary' : 'text'} uppercase={primary}>
+      <Text variant={framed ? 'buttonLabel' : 'body'} color={primary ? 'onPrimary' : 'text'}>
         {label}
       </Text>
     </Pressable>
