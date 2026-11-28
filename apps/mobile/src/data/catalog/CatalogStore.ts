@@ -1,4 +1,5 @@
 import { gtinCandidates, type BarcodeFormat, type Gtin14 } from '@app/shared/gtin';
+import type { PendingDrink } from '@app/shared';
 import type { Brand, CatalogSyncResponse, Drink, Id, RegionCode, Variant } from '@app/shared/types';
 import { Emitter, type KeyValueStorage } from '../storage';
 import { ResyncRequired, type CatalogSource } from './CatalogSource';
@@ -235,8 +236,32 @@ export class CatalogStore extends Emitter {
     await this.storage.set(this.storageKey, JSON.stringify(data));
   }
 
+  /** Your pending drinks (D-37), laid over the catalog; never saved with it. */
+  private pending = { brands: new Map<Id, Brand>(), drinks: new Map<Id, Drink>(), variants: new Map<Gtin14, Variant>() };
+
+  /**
+   * Shows the signed-in user's pending drinks with the catalog (from `PendingDrinksStore`). They're
+   * kept apart from the synced maps, so a user switch or a catalog rebuild can't mix them in, and
+   * the catalog wins when it has the same id (the drink was approved).
+   */
+  setPending(items: readonly PendingDrink[]): void {
+    this.pending = {
+      brands: new Map(items.map((p) => [p.brand.id, p.brand])),
+      drinks: new Map(items.map((p) => [p.drink.id, p.drink])),
+      variants: new Map(items.flatMap((p) => p.variants.map((v) => [v.gtin, v] as const))),
+    };
+    this.publish(this.view.ready);
+  }
+
   private publish(ready: boolean): void {
-    this.view = new CatalogView(new Map(this.brands), new Map(this.drinks), new Map(this.variants), ready, this.failed);
+    const p = this.pending;
+    this.view = new CatalogView(
+      new Map([...p.brands, ...this.brands]),
+      new Map([...p.drinks, ...this.drinks]),
+      new Map([...p.variants, ...this.variants]),
+      ready,
+      this.failed,
+    );
     this.emit();
   }
 }

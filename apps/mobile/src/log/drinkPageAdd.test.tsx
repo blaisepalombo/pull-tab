@@ -15,6 +15,7 @@ import { Connection } from '../data/connection';
 import { demoDrinkId } from '../data/seed/demoCatalog';
 import { ServicesProvider, type Services } from '../data/services';
 import { memoryStorage } from '../data/storage';
+import { PendingDrinksStore } from '../data/catalog/PendingDrinksStore';
 import { ReminderStore } from '../reminders/ReminderStore';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
 import { ThemeProvider } from '../theme';
@@ -52,6 +53,7 @@ async function servicesSignedIn(): Promise<Services> {
     api: null,
     sizes: new SizeAnswerStore(storage),
     reminders: new ReminderStore(storage, null),
+    pending: new PendingDrinksStore(storage),
   };
   await s.auth.signIn('google');
   await s.collection.setUser(s.auth.getSnapshot()!.user.id);

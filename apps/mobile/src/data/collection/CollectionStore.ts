@@ -205,6 +205,18 @@ export class CollectionStore extends Emitter {
     await this.save(userId);
   }
 
+  /**
+   * A log the server already made (a quick-add logs the new drink itself, #14): the entry and the
+   * log go in as if sent, with nothing queued.
+   */
+  async recordServerLog(userId: Id, entry: CollectionEntry, clientLogId: string, seenAt: IsoDateTime): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    const logs = new Map(this.snapshot.logs).set(clientLogId, newLog(clientLogId, entry.drinkId, seenAt));
+    const ratingsKnown = new Set(this.snapshot.ratingsKnown).add(entry.drinkId);
+    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), history: this.withLog(entry.drinkId, seenAt), logs, ratingsKnown });
+    await this.save(userId);
+  }
+
   /** The server refused a queued log for good (unknown barcode, invalid). Resending won't help. */
   async dropLog(userId: Id, clientLogId: string): Promise<void> {
     if (!this.isCurrent(userId)) return;

@@ -1,7 +1,8 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import type { AuthProvider } from '@app/shared/types';
+import type { PendingDrink } from '@app/shared';
+import type { AuthProvider, Page } from '@app/shared/types';
 import { config, type AppConfig } from '../config';
 import { ApiClient } from './api/ApiClient';
 import { ApiAuthService, devIdTokenSource } from './auth/ApiAuthService';
@@ -17,6 +18,7 @@ import { CollectionSync, type SyncSnapshot } from './collection/CollectionSync';
 import { Connection, type ConnectionState } from './connection';
 import { asyncStorage } from './storage';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
+import { PendingDrinksStore } from './catalog/PendingDrinksStore';
 import { expoNotifier } from '../reminders/expoNotifier';
 import { ReminderStore, type ReminderSnapshot } from '../reminders/ReminderStore';
 import { reminderTiming } from '../reminders/schedule';
@@ -37,12 +39,15 @@ export interface Services {
   sizes: SizeAnswerStore;
   /** Local reminders to rate a log, on by default (D-35, D-36, #38). */
   reminders: ReminderStore;
+  /** Your pending drinks from quick-add (D-37), laid over the catalog. */
+  pending: PendingDrinksStore;
 }
 
 export function createServices(cfg: AppConfig = config): Services {
   const connection = new Connection();
   const collection = new CollectionStore(asyncStorage, randomUUID);
   const sizes = new SizeAnswerStore(asyncStorage);
+  const pending = new PendingDrinksStore(asyncStorage);
   const reminders = new ReminderStore(
     asyncStorage,
     expoNotifier(),
@@ -61,6 +66,7 @@ export function createServices(cfg: AppConfig = config): Services {
       api: null,
       sizes,
       reminders,
+      pending,
     };
   }
   const api = new ApiClient(cfg.apiBaseUrl, undefined, connection.reportServer);
@@ -77,6 +83,7 @@ export function createServices(cfg: AppConfig = config): Services {
     api,
     sizes,
     reminders,
+    pending,
   };
 }
 
@@ -86,6 +93,19 @@ export async function syncNow(s: Services): Promise<void> {
   await s.sync?.run().catch(() => undefined);
   const userId = s.auth.getSnapshot()?.user.id;
   if (s.api && userId) await s.sizes.flush(s.api, userId);
+  if (s.api && userId) await fetchPendingDrinks(s.api, s.pending, userId).catch(() => undefined);
+}
+
+/** Your pending drinks from the server (D-37), every page; quiet when offline. */
+async function fetchPendingDrinks(api: ApiClient, pending: PendingDrinksStore, userId: string): Promise<void> {
+  const all: PendingDrink[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await api.request<Page<PendingDrink>>('GET', '/me/pending-drinks', { auth: true, query: { cursor, limit: 100 } });
+    all.push(...page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  await pending.replace(userId, all);
 }
 
 /**
@@ -105,10 +125,14 @@ export async function startServices(s: Services): Promise<Started> {
   await s.reminders.load();
   await s.auth.restore();
   await s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null);
+  await s.pending.setUser(s.auth.getSnapshot()?.user.id ?? null);
+  s.catalog.setPending(s.pending.getSnapshot());
+  const stopPending = s.pending.subscribe(() => s.catalog.setPending(s.pending.getSnapshot()));
 
   let userId = s.auth.getSnapshot()?.user.id ?? null;
   const stopAuth = s.auth.subscribe(() => {
     const next = s.auth.getSnapshot()?.user.id ?? null;
+    void s.pending.setUser(next);
     void s.collection
       .setUser(next)
       .then(() => {
@@ -132,6 +156,7 @@ export async function startServices(s: Services): Promise<Started> {
   const synced = syncNow(s);
   const stop = () => {
     stopAuth();
+    stopPending();
     stopReminders();
     stopNet();
     appState.remove();
