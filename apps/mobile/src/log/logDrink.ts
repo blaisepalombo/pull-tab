@@ -1,3 +1,4 @@
+import type { Gtin14 } from '@app/shared/gtin';
 import type { Id } from '@app/shared/types';
 import type { Services } from '../data/services';
 
@@ -5,14 +6,16 @@ export type LogOutcome = 'needsSignIn' | 'added' | 'alreadyLogged' | 'unknownDri
 
 /**
  * Logs a drink for the signed-in user. Guests are asked to sign in first (D-06).
- * Milestone 4 calls this from the scanner with the scanned variant.
+ * The scanner passes the barcode it read, so the log records that variant (a multipack maps
+ * to its drink, D-02); search passes none and a single can is used.
  */
-export async function logDrink(s: Services, drinkId: Id, now: Date): Promise<LogOutcome> {
+export async function logDrink(s: Services, drinkId: Id, now: Date, scannedGtin?: Gtin14): Promise<LogOutcome> {
   const session = s.auth.getSnapshot();
   if (!session) return 'needsSignIn';
   const variants = s.catalog.getSnapshot().variantsFor(drinkId);
+  const scanned = scannedGtin && variants.find((v) => v.gtin === scannedGtin);
   // Prefer a single can; a drink only sold in packs still logs (packs map to the drink, D-02).
-  const variant = variants.find((v) => v.packCount === 1) ?? variants[0];
+  const variant = scanned || (variants.find((v) => v.packCount === 1) ?? variants[0]);
   if (!variant) return 'unknownDrink';
   await s.collection.setUser(session.user.id);
   const { addedToCollection } = await s.collection.log({ drinkId, gtin: variant.gtin, seenAt: now.toISOString() });

@@ -13,7 +13,15 @@ export class ApiFailure extends Error {
 }
 
 /** No answer: offline, wrong address, server down or too slow. Logs stay queued. */
-export class NetworkFailure extends Error {}
+export class NetworkFailure extends Error {
+  constructor(
+    message: string,
+    /** True when the server answered with a 5xx: reachable, but failing. */
+    readonly serverError = false,
+  ) {
+    super(message);
+  }
+}
 
 /** The refresh token was rejected: the user has to sign in again. */
 export class SessionExpired extends Error {}
@@ -32,6 +40,8 @@ export interface RequestOptions {
   query?: Record<string, string | number | undefined>;
   /** Send the bearer token, and refresh once on a 401. */
   auth?: boolean;
+  /** Gives up sooner than the default, for lookups a person is waiting on. */
+  timeoutMs?: number;
 }
 
 const TIMEOUT_MS = 12_000;
@@ -72,7 +82,7 @@ export class ApiClient {
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
     try {
       const response = await this.fetchImpl(url.toString(), {
         method,
@@ -96,7 +106,7 @@ export class ApiClient {
     const text = await response.text();
     const body: unknown = text ? safeJson(text) : undefined;
     if (response.ok) return body as T;
-    if (response.status >= 500) throw new NetworkFailure(`Server error ${response.status}`);
+    if (response.status >= 500) throw new NetworkFailure(`Server error ${response.status}`, true);
     const error = (body as ApiError | undefined)?.error;
     throw new ApiFailure(response.status, (error?.code as ApiErrorCode | undefined) ?? 'unknown', error?.message ?? `HTTP ${response.status}`);
   }

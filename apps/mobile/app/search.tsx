@@ -84,7 +84,7 @@ export default function SearchScreen() {
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <Text variant="bodySmall" color="textMuted" style={{ paddingTop: space.sm }}>
-              {query.trim() ? 'No drinks match. Check the spelling or type the barcode digits.' : 'Type a brand, a flavor or the digits under the barcode.'}
+              {query.trim() ? (/^[\d\s-]+$/.test(query.trim()) ? 'No drink has this barcode yet.' : 'No drinks match. Check the spelling or type the barcode digits.') : 'Type a brand, a flavor or the digits under the barcode.'}
             </Text>
           }
           renderItem={({ item }) => {

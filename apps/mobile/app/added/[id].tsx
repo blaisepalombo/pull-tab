@@ -1,16 +1,19 @@
-import { useEffect, useMemo } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
-import { useCatalog, useCollection } from '../../src/data/services';
+import { isGtin14 } from '@app/shared/gtin';
+import { useCatalog, useCollection, useServices } from '../../src/data/services';
+import { SizePrompt } from '../../src/scan/SizePrompt';
+import { shouldAskSize } from '../../src/scan/useScanHandler';
 import { CanIllustration } from '../../src/drink/CanIllustration';
 import { canShapeFor } from '../../src/drink/canShape';
 import { drinkTags } from '../../src/drink/tags';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
 import { SetProgress } from '../../src/log/SetProgress';
 import { useLogMoment } from '../../src/log/useLogMoment';
-import { radius, size, space, stroke, useTheme } from '../../src/theme';
+import { logMoment, radius, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { ScreenHeader } from '../../src/ui/ScreenHeader';
 import { LargeStamp } from '../../src/ui/Stamp';
@@ -21,12 +24,18 @@ const REGION = 'US';
 
 /** "Added to your collection": the card files in, a beat of stillness, then the stamp lands (principle 6). */
 export default function AddedScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, gtin } = useLocalSearchParams<{ id: string; gtin?: string }>();
+  // Keyed, so a new log always gets a fresh moment and its own size question.
+  return <AddedMoment key={`${id}:${gtin ?? ''}`} id={id} scanned={gtin} />;
+}
+
+function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string | undefined }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const catalog = useCatalog();
   const { entries } = useCollection();
+  const services = useServices();
   const { cardStyle, stampStyle } = useLogMoment();
 
   const drink = id ? catalog.drink(id) : undefined;
@@ -36,6 +45,20 @@ export default function AddedScreen() {
     () => (drink ? catalog.drinksInRegion(REGION).filter((d) => d.brandId === drink.brandId) : []),
     [catalog, drink],
   );
+
+  // Decided once on arrival, so answering shows the thanks instead of hiding the prompt.
+  const [askSizeFor] = useState(() => {
+    const gtin = scanned && isGtin14(scanned) ? scanned : null;
+    return gtin && id && shouldAskSize(services, id, gtin) ? gtin : null;
+  });
+
+  // Once the stamp has landed, bring the size question into view on short screens.
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (!askSizeFor) return;
+    const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), logMoment.stamp.delayMs + logMoment.stamp.durationMs);
+    return () => clearTimeout(timer);
+  }, [askSizeFor]);
 
   useEffect(() => {
     if (!drink || !entry) router.replace('/');
@@ -49,7 +72,12 @@ export default function AddedScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter }}>
       <ScreenHeader title="New entry" aside={formatStampDate(entry.firstLoggedAt)} small />
-      <View style={{ flex: 1, paddingTop: space.lg, gap: space.lg }}>
+      {/* The gutter sits inside the scroll area, so the stamp's overhang past the card isn't clipped. */}
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1, marginHorizontal: -space.gutter }}
+        contentContainerStyle={{ paddingTop: space.lg, paddingBottom: space.md, paddingHorizontal: space.gutter, gap: space.lg }}
+      >
         <Animated.View
           style={[
             {
@@ -96,8 +124,9 @@ export default function AddedScreen() {
             </Text>
           ) : null}
         </View>
-      </View>
-      <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>
+        {askSizeFor ? <SizePrompt gtin={askSizeFor} /> : null}
+      </ScrollView>
+      <View style={{ gap: space.xs, paddingTop: space.sm, paddingBottom: insets.bottom + space.lg }}>
         <Button label="Rate it" onPress={() => router.dismissTo(`/drink/${drink.id}`)} />
         <Button kind="plain" label="Back to collection" onPress={() => router.dismissTo('/collection')} />
       </View>

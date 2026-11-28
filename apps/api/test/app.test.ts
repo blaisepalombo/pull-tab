@@ -8,7 +8,7 @@ describe('API surface', () => {
     expect(res.status).toBe(200);
     expect(res.body.openapi).toBe('3.1.0');
     expect(Object.keys(res.body.paths).sort()).toEqual(
-      ['/auth/refresh', '/auth/sign-in', '/auth/sign-out', '/barcodes/{code}', '/catalog/sync', '/collection', '/collection/{drinkId}', '/drinks/{id}', '/me'].sort(),
+      ['/auth/refresh', '/auth/sign-in', '/auth/sign-out', '/barcodes/{code}', '/catalog/sync', '/collection', '/collection/{drinkId}', '/drinks/{id}', '/me', '/suggestions/size'].sort(),
     );
     expect(res.body.components.securitySchemes.bearerAuth).toMatchObject({ type: 'http', scheme: 'bearer' });
     expect(res.body.paths['/collection'].post.security).toEqual([{ bearerAuth: [] }]);

@@ -193,6 +193,17 @@ export class CatalogStore extends Emitter {
     }
   }
 
+  /**
+   * Adds a drink the server just identified from a scan, before the next sync brings it in,
+   * so it can be logged with a weak signal. The next sync replaces it with the full record.
+   */
+  remember(drink: Drink, variant: Variant): void {
+    if (variant.drinkId !== drink.id) return;
+    this.drinks.set(drink.id, drink);
+    this.variants.set(variant.gtin, variant);
+    this.publish(true);
+  }
+
   private reset(): void {
     this.brands = new Map();
     this.drinks = new Map();

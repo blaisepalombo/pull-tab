@@ -7,6 +7,7 @@ import { demoDrinkId } from '../data/seed/demoCatalog';
 import { startServices, type Services } from '../data/services';
 import { Connection } from '../data/connection';
 import { memoryStorage } from '../data/storage';
+import { SizeAnswerStore } from '../scan/SizeAnswerStore';
 import { logDrink } from './logDrink';
 
 async function makeServices(): Promise<Services> {
@@ -23,6 +24,8 @@ async function makeServices(): Promise<Services> {
     auth: new StubAuthService(memoryTokenStore(), ['apple', 'google']),
     sync: null,
     connection: new Connection(),
+    api: null,
+    sizes: new SizeAnswerStore(storage),
   };
 }
 
@@ -54,6 +57,24 @@ describe('logDrink', () => {
     expect(s.collection.getSnapshot().entries.get(id)?.firstVariantGtin).toBe(packOnly.variantsFor()[0]?.gtin);
   });
 
+  it('records the scanned barcode, so a multipack scan logs that pack (D-02)', async () => {
+    const s = await makeServices();
+    await s.auth.signIn('google');
+    const id = demoDrinkId(88);
+    const pack = s.catalog.getSnapshot().variantsFor(id).find((v) => v.packCount > 1)!;
+    expect(await logDrink(s, id, NOW, pack.gtin)).toBe('added');
+    expect(s.collection.getSnapshot().entries.get(id)?.firstVariantGtin).toBe(pack.gtin);
+    expect(s.collection.outbox().at(-1)).toMatchObject({ barcode: pack.gtin, drinkId: id });
+  });
+
+  it('ignores a scanned barcode that belongs to another drink', async () => {
+    const s = await makeServices();
+    await s.auth.signIn('google');
+    const other = s.catalog.getSnapshot().variantsFor(demoDrinkId(412))[0]!;
+    expect(await logDrink(s, demoDrinkId(88), NOW, other.gtin)).toBe('added');
+    expect(s.collection.getSnapshot().entries.get(demoDrinkId(88))?.firstVariantGtin).not.toBe(other.gtin);
+  });
+
   it('rejects a drink that is not in the catalog', async () => {
     const s = await makeServices();
     await s.auth.signIn('apple');
@@ -74,6 +95,8 @@ describe('startServices', () => {
       auth: new StubAuthService(tokens, ['google']),
       sync: null,
       connection: new Connection(),
+      api: null,
+      sizes: new SizeAnswerStore(storage),
     };
     const { stop, synced } = await startServices(s);
     await synced;

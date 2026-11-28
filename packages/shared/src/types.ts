@@ -312,6 +312,8 @@ export interface PhotoPayload {
 
 export interface CorrectionPayload {
   drinkId: Id;
+  /** The barcode it's about, when the correction is for one variant (a size). */
+  gtin?: Gtin14;
   /** Field name → suggested value, e.g. { caffeineMg: "160" }. */
   fields: Record<string, string>;
   comment: string | null;

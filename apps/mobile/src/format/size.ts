@@ -4,7 +4,7 @@ import type { RegionCode } from '@app/shared/types';
 export const ML_PER_FL_OZ = 29.5735;
 
 /** Common US can sizes. A conversion within SNAP_OZ of one shows that size. */
-const US_CAN_OZ = [8.4, 12, 15.5, 16, 19.2, 24] as const;
+export const US_CAN_OZ = [8.4, 12, 15.5, 16, 19.2, 24] as const;
 const SNAP_OZ = 0.2;
 
 export const SIZE_NOT_LISTED = 'Size not listed';

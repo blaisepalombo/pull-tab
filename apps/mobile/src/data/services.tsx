@@ -16,6 +16,7 @@ import { CollectionStore, type CollectionSnapshot } from './collection/Collectio
 import { CollectionSync, type SyncSnapshot } from './collection/CollectionSync';
 import { Connection, type ConnectionState } from './connection';
 import { asyncStorage } from './storage';
+import { SizeAnswerStore } from '../scan/SizeAnswerStore';
 
 export interface Services {
   /** `api` talks to the configured API; `seed` runs offline on the bundled demo catalog. */
@@ -27,11 +28,16 @@ export interface Services {
   /** Null in seed mode: there's nowhere to send logs. */
   sync: CollectionSync | null;
   connection: Connection;
+  /** Null in seed mode. Looks up barcodes the phone's catalog doesn't have. */
+  api: ApiClient | null;
+  /** Answers to "What size was it?" (#11). */
+  sizes: SizeAnswerStore;
 }
 
 export function createServices(cfg: AppConfig = config): Services {
   const connection = new Connection();
   const collection = new CollectionStore(asyncStorage, randomUUID);
+  const sizes = new SizeAnswerStore(asyncStorage);
   if (!cfg.apiBaseUrl) {
     const providers: AuthProvider[] = Platform.OS === 'android' ? ['google'] : ['apple', 'google'];
     return {
@@ -42,6 +48,8 @@ export function createServices(cfg: AppConfig = config): Services {
       auth: new StubAuthService(platformTokenStore(), providers),
       sync: null,
       connection,
+      api: null,
+      sizes,
     };
   }
   const api = new ApiClient(cfg.apiBaseUrl, undefined, connection.reportServer);
@@ -55,13 +63,17 @@ export function createServices(cfg: AppConfig = config): Services {
     auth,
     sync: new CollectionSync(api, collection, auth),
     connection,
+    api,
+    sizes,
   };
 }
 
-/** Syncs the catalog, then sends and pulls the collection. Never throws. */
+/** Syncs the catalog, sends and pulls the collection, then sends size answers. Never throws. */
 export async function syncNow(s: Services): Promise<void> {
   await s.catalog.syncAll(s.catalogSource).catch(() => undefined);
   await s.sync?.run().catch(() => undefined);
+  const userId = s.auth.getSnapshot()?.user.id;
+  if (s.api && userId) await s.sizes.flush(s.api, userId);
 }
 
 /**
@@ -77,6 +89,7 @@ export interface Started {
 
 export async function startServices(s: Services): Promise<Started> {
   await s.catalog.load();
+  await s.sizes.load();
   await s.auth.restore();
   await s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null);
 

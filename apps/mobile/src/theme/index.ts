@@ -5,6 +5,7 @@ export {
   duration,
   easing,
   logMoment,
+  scanTiming,
   minTapTarget,
   opacity,
   radius,
