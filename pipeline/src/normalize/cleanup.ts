@@ -21,7 +21,7 @@ export type CleanupAction =
  * Italian, Hungarian, Dutch and Nordic.
  */
 export const FOREIGN_GENERIC =
-  /\b(energetick[ya]|napoje?|plechovka|vratna|zaloha|puszka|bebidas?|energeticas?|energeticos?|refrigerante|lata|boissons?|energisantes?|canette|cafeine|energie|energiegetranke?|getranke?|dose|pfand|bevanda|energetica|energiaital|ital|energiedrankje|drankje|energidryck|energidrikk|drik)\b/gi;
+  /\b(energetick[ya]|napoje?|plechovka|vratna|zaloha|puszka|bebidas?|energeticas?|energeticos?|refrigerante|lata|boissons?|energisantes?|canette|cafeine|energie|energiegetranke?|getranke?|pfand|bevanda|energetica|energiaital|energiedrankje|drankje|energidryck|energidrikk)\b/gi;
 
 export function hasForeignGenericWords(name: string): boolean {
   FOREIGN_GENERIC.lastIndex = 0;
@@ -77,9 +77,10 @@ export function fixSugar(per100: number | null, sizeMl: number | null): Fixed {
 
 // ---------------------------------------------------------------- US set (D-05)
 
-/** GS1 prefixes 000-139 belong to the US and Canada (UPC). */
+/** GS1 prefixes 000-139 (UPC) belong to the US and Canada, and 754-755 to Canada. */
 export function hasUsPrefix(gtin: string): boolean {
-  return Number(gtin.slice(1, 4)) <= 139;
+  const prefix = Number(gtin.slice(1, 4));
+  return prefix <= 139 || prefix === 754 || prefix === 755;
 }
 
 /**

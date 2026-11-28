@@ -6,7 +6,11 @@
 
 /** Strong energy shots reach ~0.6 g caffeine per 100 ml; anything higher is a data error. */
 const MAX_CAFFEINE_G_PER_100 = 0.6;
-const MAX_SUGAR_G_PER_100 = 30;
+/**
+ * Only physically impossible sugar values are dropped here. Values above what a drink holds are often
+ * a per-can amount in the per-100 field; `fixSugar` (cleanup.ts) recovers or nulls those.
+ */
+const MAX_SUGAR_G_PER_100 = 100;
 
 function readNumber(nutriments: Record<string, unknown> | undefined, key: string): number | null {
   const value = nutriments?.[key];

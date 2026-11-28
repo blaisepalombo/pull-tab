@@ -49,6 +49,8 @@ describe('nutrition plausibility (D-30)', () => {
     expect(fixSugar(26, 250)).toEqual({ value: 10.4, action: 'sugar_fixed' });
     expect(fixSugar(21, null)).toEqual({ value: null, action: 'sugar_nulled' });
     expect(fixSugar(30, 100)).toEqual({ value: null, action: 'sugar_nulled' });
+    // Per-can values above 30 g reach the recovery too (Monster 12 oz: 41 g).
+    expect(fixSugar(41, 355)).toEqual({ value: 11.5, action: 'sugar_fixed' });
   });
 });
 
@@ -58,6 +60,7 @@ describe('US set membership (D-05)', () => {
     expect(hasUsPrefix('01390000000000')).toBe(true);
     expect(hasUsPrefix('05060896624235')).toBe(false); // UK
     expect(hasUsPrefix('08402001042850')).toBe(false); // Spain
+    expect(hasUsPrefix('07541234567890')).toBe(true); // Canada
   });
 
   it('drops a stray US tag from a foreign barcode sold elsewhere, keeps US-only imports', () => {

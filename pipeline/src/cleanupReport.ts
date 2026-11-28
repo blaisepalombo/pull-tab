@@ -20,7 +20,7 @@ export interface CleanupReport {
   barcodes: Partial<Record<CleanupAction, number>>;
   /** Drinks no longer in the US set because every barcode's US tag was dropped (their numbers are retired). */
   removed: CleanupItem[];
-  /** Barcodes still in the US set that need a person to look. */
+  /** Barcodes of drinks still in the US set that need a person to look (the barcode itself may have lost its US tag). */
   flagged: CleanupItem[];
   /** Barcodes changed automatically (names re-derived, per-can values recovered). */
   fixed: CleanupItem[];

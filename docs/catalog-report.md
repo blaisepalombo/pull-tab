@@ -61,7 +61,7 @@ _Generated from the Open Food Facts search API (D-28), data fetched 2026-11-24. 
 | Multipack barcodes | not yet collected | 8 |
 | Sugar-free drinks | not yet collected | 306 |
 | Drinks with caffeine data | not yet collected | 38.7% |
-| Drinks with sugar data | not yet collected | 75% |
+| Drinks with sugar data | not yet collected | 75.7% |
 | Drinks with any credited front image | not yet collected | 79.5% |
 | Drinks with a usable front image (≥ 400 px short side) | not yet collected | 75.3% |
 | Drinks with caffeine data and a usable image | not yet collected | 33.5% |
@@ -112,9 +112,10 @@ _Generated from the Open Food Facts search API (D-28), data fetched 2026-11-24. 
 - Jocko Fuel: Go (sugar-free): 95, 26.8 mg/100 ml
 - Rockstar: Original: 33.8, 35.3, 80, ?, ?, ? mg/100 ml
 
-**Name says sugar-free but sugar > 2 g/100 ml:** 2
+**Name says sugar-free but sugar > 2 g/100 ml:** 3
 - V8: Orange Pineapple (4.2 g sugar/100 ml)
 - V8: Energy (4.6 g sugar/100 ml)
+- Wilderness Athlete: Hydrate and Recover (8.2 g sugar/100 ml)
 
 **"Original" drinks with 4+ barcodes** (the flavor fell back to "Original" because the name had nothing left after removing the brand; these may hide several flavors): 6
 - Bloom: 5 barcodes: Sparkling Energy / sparkling energy / Bloom Sparkling Energy
