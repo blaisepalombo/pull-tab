@@ -3,7 +3,7 @@
 
 **Decision:**
 - **Scan and search open the drink's page.** A successful scan goes straight to that drink's page and logs nothing by itself. Tapping a search result opens the page directly; there's no separate "Log" step.
-- **"I'm drinking this" logs it.** The drink page has a primary button, a plus icon and "I'm drinking this", in a bar at the bottom, in thumb reach. The wording says when to tap it: when you're having one (owner, after testing). This doc calls that tap "an Add".
+- **"Drinking this" logs it.** The drink page has a primary button, a plus icon and "Drinking this", in a bar at the bottom, in thumb reach. The wording says when to tap it: when you're having one (owner, after testing). This doc calls that tap "an Add".
   - It logs at once through the offline queue with a `clientLogId`, as every log does.
   - It works for a drink already in your collection: that's another log.
   - A guest is asked to sign in first (D-06) and comes back to the page.

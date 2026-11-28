@@ -196,9 +196,9 @@ export default function DrinkScreen() {
           </Text>
         ) : null}
         <Button
-          label="I'm drinking this"
+          label="Drinking this"
           icon={<PlusIcon color="onPrimary" />}
-          accessibilityLabel={`I'm drinking this: ${brandName} ${drink.flavor}`}
+          accessibilityLabel={`Drinking this: ${brandName} ${drink.flavor}`}
           disabled={busy}
           onPress={() => void add()}
         />

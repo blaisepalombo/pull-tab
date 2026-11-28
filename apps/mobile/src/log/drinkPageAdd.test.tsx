@@ -1,5 +1,5 @@
 /**
- * The drink page's "I'm drinking this" shows its toast whatever route opened the page (D-36).
+ * The drink page's "Drinking this" shows its toast whatever route opened the page (D-36).
  * On the phone, a search result opens the page inside the search modal, which covered a toast
  * drawn at the app's root; the toast now renders inside the page itself.
  */
@@ -72,14 +72,14 @@ async function renderPage(s: Services) {
 
 afterEach(() => act(() => toasts.hide()));
 
-describe("drink page: I'm drinking this (D-36)", () => {
+describe("drink page: Drinking this (D-36)", () => {
   it('shows the toast inside the page when opened from a search result (no scanned barcode)', async () => {
     const s = await servicesSignedIn();
     mockParams.id = demoDrinkId(412);
     delete mockParams.gtin;
     await renderPage(s);
     await act(async () => {
-      fireEvent.press(screen.getByLabelText(/^I'm drinking this:/));
+      fireEvent.press(screen.getByLabelText(/^Drinking this:/));
     });
     expect(await screen.findByText(/^New to your collection · /)).toBeTruthy();
     expect(s.collection.getSnapshot().entries.has(demoDrinkId(412))).toBe(true);
@@ -90,10 +90,10 @@ describe("drink page: I'm drinking this (D-36)", () => {
     mockParams.id = demoDrinkId(412);
     await renderPage(s);
     await act(async () => {
-      fireEvent.press(screen.getByLabelText(/^I'm drinking this:/));
+      fireEvent.press(screen.getByLabelText(/^Drinking this:/));
     });
     await act(async () => {
-      fireEvent.press(screen.getByLabelText(/^I'm drinking this:/));
+      fireEvent.press(screen.getByLabelText(/^Drinking this:/));
     });
     expect(await screen.findByText(/^Saved · /)).toBeTruthy();
   });
@@ -105,7 +105,7 @@ describe("drink page: I'm drinking this (D-36)", () => {
     mockParams.id = demoDrinkId(412);
     await renderPage(s);
     await act(async () => {
-      fireEvent.press(screen.getByLabelText(/^I'm drinking this:/));
+      fireEvent.press(screen.getByLabelText(/^Drinking this:/));
     });
     expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/sign-in' }));
     expect(screen.queryByText(/New to your collection/)).toBeNull();
