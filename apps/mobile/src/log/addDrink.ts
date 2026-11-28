@@ -4,7 +4,7 @@ import type { Gtin14 } from '@app/shared/gtin';
 import type { Id } from '@app/shared/types';
 import type { Services } from '../data/services';
 import { toasts } from '../ui/toastStore';
-import { logDrink, type Logged } from './logDrink';
+import { logDrink, remindAbout, type Logged } from './logDrink';
 
 /** The toast after an Add (D-36). Plain: no "logged", no counts. */
 export function addedToastText(outcome: 'added' | 'alreadyLogged', brand: string, flavor: string): string {
@@ -18,7 +18,10 @@ export function addedToastText(outcome: 'added' | 'alreadyLogged', brand: string
  */
 export async function addDrink(s: Services, drinkId: Id, now: Date, scannedGtin?: Gtin14, opts: { confirm?: boolean } = {}): Promise<Logged> {
   const result = await logDrink(s, drinkId, now, scannedGtin);
-  if (opts.confirm !== false) confirmAdded(s, drinkId, result);
+  if (opts.confirm !== false) {
+    confirmAdded(s, drinkId, result);
+    await remindAbout(s, drinkId, result, now);
+  }
   return result;
 }
 

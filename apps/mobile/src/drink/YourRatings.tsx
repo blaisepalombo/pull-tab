@@ -37,7 +37,7 @@ export function YourRatings({ drinkId }: { drinkId: Id }) {
         {/* Rates the latest log; once rated, its row below edits it. */}
         {last && last.rating === null ? (
           <View style={{ marginRight: -space.lg }}>
-            <Button kind="plain" label="Rate" accessibilityLabel="Rate your latest" onPress={() => router.push(`/rate/${last.clientLogId}`)} />
+            <Button kind="plain" label="Rate" accessibilityLabel="Rate your latest log" onPress={() => router.push(`/rate/${last.clientLogId}`)} />
           </View>
         ) : null}
       </View>

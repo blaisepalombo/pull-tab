@@ -6,6 +6,7 @@ import { SignInButtons } from '../src/auth/SignInButtons';
 import { useServices } from '../src/data/services';
 import { isGtin14 } from '@app/shared/gtin';
 import { addDrink, confirmAdded } from '../src/log/addDrink';
+import { remindAbout } from '../src/log/logDrink';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { Screen } from '../src/ui/Screen';
@@ -35,6 +36,7 @@ export default function SignInScreen() {
       // Back on the drink page first, so the toast shows there for its full time (D-36).
       router.back();
       confirmAdded(services, logDrinkId, result);
+      await remindAbout(services, logDrinkId, result, new Date());
     } catch {
       setError("You're signed in, but the drink couldn't be added. Close this and try again.");
     }

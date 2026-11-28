@@ -25,11 +25,18 @@ export async function logDrink(s: Services, drinkId: Id, now: Date, scannedGtin?
   if (!variant) return { outcome: 'unknownDrink', clientLogId: null };
   await s.collection.setUser(session.user.id);
   const { addedToCollection, clientLogId } = await s.collection.log({ drinkId, gtin: variant.gtin, seenAt: now.toISOString() });
-  // Reminders are on by default (D-36): the first log asks the phone directly, with no pre-prompt.
-  if (s.reminders.shouldAsk()) await s.reminders.enable().catch(() => false);
-  // One reminder to rate it after it's been drunk, if reminders are on (D-35). Never blocks the log.
-  await s.reminders.onLogged(clientLogId, now, s.catalog.getSnapshot().drink(drinkId)?.flavor, now).catch(() => undefined);
   return { outcome: addedToCollection ? 'added' : 'alreadyLogged', clientLogId };
+}
+
+/**
+ * After a log is confirmed: one reminder to rate it once it's been drunk (D-35). Reminders are on
+ * by default (D-36), so the first log asks the phone directly, with no pre-prompt. Called after the
+ * toast, so the permission question never holds up the confirmation. Never throws.
+ */
+export async function remindAbout(s: Services, drinkId: Id, logged: Logged, now: Date): Promise<void> {
+  if (!logged.clientLogId) return;
+  if (s.reminders.shouldAsk()) await s.reminders.enable().catch(() => false);
+  await s.reminders.onLogged(logged.clientLogId, now, s.catalog.getSnapshot().drink(drinkId)?.flavor, now).catch(() => undefined);
 }
 
 /** Shows Profile's "Load demo collection" (D-26). Logging itself happens with Add on the drink page (D-36). */

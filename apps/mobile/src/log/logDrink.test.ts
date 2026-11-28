@@ -9,7 +9,7 @@ import { Connection } from '../data/connection';
 import { memoryStorage } from '../data/storage';
 import { ReminderStore } from '../reminders/ReminderStore';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
-import { logDrink } from './logDrink';
+import { logDrink, remindAbout } from './logDrink';
 
 async function makeServices(): Promise<Services> {
   const storage = memoryStorage();
@@ -84,11 +84,16 @@ describe('logDrink', () => {
     s.reminders = new ReminderStore(memoryStorage(), { requestPermission, schedule, cancel: async () => undefined });
     await s.reminders.load();
     await s.auth.signIn('google');
-    await logDrink(s, demoDrinkId(412), new Date(2026, 10, 27, 14, 0));
+    const at = new Date(2026, 10, 27, 14, 0);
+    const first = await logDrink(s, demoDrinkId(412), at);
+    // Logging alone never asks: the question waits until after the confirmation.
+    expect(requestPermission).not.toHaveBeenCalled();
+    await remindAbout(s, demoDrinkId(412), first, at);
     expect(requestPermission).toHaveBeenCalledTimes(1);
     expect(s.reminders.getSnapshot().enabled).toBe(true);
     expect(schedule).toHaveBeenCalledTimes(1);
-    await logDrink(s, demoDrinkId(533), new Date(2026, 10, 27, 15, 0));
+    const later = new Date(2026, 10, 27, 15, 0);
+    await remindAbout(s, demoDrinkId(533), await logDrink(s, demoDrinkId(533), later), later);
     expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 

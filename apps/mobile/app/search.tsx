@@ -66,7 +66,7 @@ export default function SearchScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${brand} ${item.flavor}${logged ? ', in your collection' : ''}`}
-                onPress={() => router.replace({ pathname: '/drink/[id]', params: { id: item.id } })}
+                onPress={() => router.push({ pathname: '/drink/[id]', params: { id: item.id } })}
                 style={({ pressed }) => ({
                   minHeight: minTapTarget,
                   flexDirection: 'row',
