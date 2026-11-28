@@ -108,9 +108,12 @@ export class ReminderStore extends Emitter {
     await this.save();
   }
 
-  /** Cancels reminders for logs now rated (here, or on another phone) before they fire. */
-  async cancelRated(isRated: (clientLogId: string) => boolean, now: Date): Promise<void> {
-    const rated = this.pendingAt(now).filter((r) => isRated(r.clientLogId));
+  /**
+   * Cancels pending reminders whose log no longer needs one: rated (here or, once synced, on
+   * another phone), refused by the server, or belonging to an account that isn't signed in.
+   */
+  async cancelWhere(shouldCancel: (clientLogId: string) => boolean, now: Date): Promise<void> {
+    const rated = this.pendingAt(now).filter((r) => shouldCancel(r.clientLogId));
     if (rated.length === 0) return;
     for (const r of rated) await this.notifier?.cancel(r.notificationId).catch(() => undefined);
     // A reminder that never fires doesn't count toward the day's cap.

@@ -123,18 +123,28 @@ describe('ReminderStore (#38)', () => {
     await store.enable();
     await store.onLogged('log-1', at(10), 'x', at(10));
     await store.onLogged('log-2', at(11), 'x', at(11));
-    await store.cancelRated((id) => id === 'log-1', at(10, 30));
+    await store.cancelWhere((id) => id === 'log-1', at(10, 30));
     expect(notifier.cancel).toHaveBeenCalledWith('n1');
     expect([...scheduled.values()].map((s) => s.clientLogId)).toEqual(['log-2']);
     await store.onLogged('log-3', at(13), 'x', at(13));
     expect(scheduled.size).toBe(2);
   });
 
+  it('cancels everything a sign-out or account switch leaves behind (the services rule)', async () => {
+    const { store, scheduled } = await storeWith();
+    await store.enable();
+    await store.onLogged('log-a', at(10), 'x', at(10));
+    const userId: string | null = null;
+    const logs = new Map<string, { rating: number | null }>();
+    await store.cancelWhere((id) => !userId || !logs.has(id) || logs.get(id)?.rating != null, at(10, 10));
+    expect(scheduled.size).toBe(0);
+  });
+
   it('leaves a reminder that already fired alone', async () => {
     const { store, notifier } = await storeWith();
     await store.enable();
     await store.onLogged('log-1', at(10), 'x', at(10));
-    await store.cancelRated(() => true, at(12));
+    await store.cancelWhere(() => true, at(12));
     expect(notifier.cancel).not.toHaveBeenCalled();
   });
 

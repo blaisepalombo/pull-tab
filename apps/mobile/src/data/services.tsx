@@ -118,10 +118,11 @@ export async function startServices(s: Services): Promise<Started> {
       .catch(() => undefined);
   });
   s.collection.onLocalChange = () => void s.sync?.run().catch(() => undefined);
-  // A log rated before its reminder fires (here or, after a sync, on another phone) cancels it.
+  // A reminder is cancelled once its log is rated or gone (refused by the server), and all of
+  // them when nobody is signed in or another account is: a reminder is only for its own account.
   const stopReminders = s.collection.subscribe(() => {
-    const { logs } = s.collection.getSnapshot();
-    void s.reminders.cancelRated((id) => logs.get(id)?.rating != null, new Date());
+    const { userId, logs } = s.collection.getSnapshot();
+    void s.reminders.cancelWhere((id) => !userId || !logs.has(id) || logs.get(id)?.rating != null, new Date());
   });
   const stopNet = s.mode === 'api' ? s.connection.watch(() => void syncNow(s)) : () => undefined;
   const appState = AppState.addEventListener('change', (state) => {

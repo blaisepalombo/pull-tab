@@ -41,7 +41,7 @@ export function YourRatings({ drinkId }: { drinkId: Id }) {
             <Pressable
               key={log.clientLogId}
               accessibilityRole="button"
-              accessibilityLabel={[formatStampDate(log.seenAt), `rated ${log.rating} of 5`, log.note?.replace(/[.s]+$/, ''), 'edit'].filter(Boolean).join(', ')}
+              accessibilityLabel={[formatStampDate(log.seenAt), `rated ${log.rating} of 5`, log.note?.replace(/[.\s]+$/, ''), 'edit'].filter(Boolean).join(', ')}
               onPress={() => router.push(`/rate/${log.clientLogId}`)}
               style={({ pressed }) => ({
                 paddingVertical: space.sm,

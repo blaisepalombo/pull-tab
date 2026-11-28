@@ -17,7 +17,7 @@
 - **An opt-in reminder to rate (#38).** Local notifications only (expo-notifications): no server, no push token.
   - It's asked once, in context, the first time you log a drink: "Want a reminder to rate it after you've had it?" A yes asks the phone for permission. The choice is kept, and Profile has a "Remind me to rate" switch.
   - Each log with no rating gets at most one reminder, about an hour later: "How was the <flavor>?" Tapping it opens the rating sheet for that log.
-  - It is cancelled if the log is rated first, here or on another phone after a sync.
+  - It is cancelled if the log is rated first on this phone, if the server refuses the log, or when you sign out or another account signs in. A rating made on another phone cancels it only once this phone has synced that rating (the drink's last log, or after opening its page); otherwise the reminder still arrives.
   - Never between 10pm and 8am local time: a reminder that would land then moves to 9am. At most two a day; logs beyond that get none.
   - The values (60 min, quiet hours, moved-to hour, cap of 2) are in `apps/mobile/src/reminders/schedule.ts`. Dev builds can shorten the delay with `EXPO_PUBLIC_REMINDER_DELAY_MIN`.
   - The wording asks for an opinion. It never suggests another drink (D-12).
