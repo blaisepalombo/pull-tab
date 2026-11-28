@@ -108,12 +108,16 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
   const statements: string[] = [];
 
   if (opts.replaceOtherCatalog) {
-    const notOurs = `drink_id NOT IN ${list(allNumberedIds)}`;
+    // Only the invented demo seed (source 'manual') is replaced. Drinks the API created (live
+    // Open Food Facts imports and users' pending drinks, #14) aren't in the numbers file and are
+    // never deleted, nor are their logs (D-38).
+    const otherSeed = `SELECT id FROM drinks WHERE source = 'manual' AND id NOT IN ${list(allNumberedIds)}`;
     statements.push(
-      `DELETE FROM sightings WHERE ${notOurs};`,
-      `DELETE FROM collection WHERE ${notOurs};`,
-      `DELETE FROM drinks WHERE id NOT IN ${list(allNumberedIds)};`,
-      `DELETE FROM brands WHERE id NOT IN ${list(allBrandIds)};`,
+      `DELETE FROM sightings WHERE drink_id IN (${otherSeed});`,
+      `DELETE FROM collection WHERE drink_id IN (${otherSeed});`,
+      `DELETE FROM variants WHERE drink_id IN (${otherSeed});`,
+      `DELETE FROM drinks WHERE id IN (${otherSeed});`,
+      `DELETE FROM brands WHERE id NOT IN ${list(allBrandIds)} AND id NOT IN (SELECT brand_id FROM drinks);`,
     );
   }
 

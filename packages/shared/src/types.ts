@@ -11,7 +11,8 @@ export type IsoDateTime = string;
 export type RegionCode = string;
 
 /** `discontinued` is a fact from the data (D-33); it is the "Discontinued" tag. */
-export type DrinkStatus = 'active' | 'discontinued';
+/** `pending`: added by a user (#14, D-37) and waiting for review; only its collectors see it. */
+export type DrinkStatus = 'active' | 'discontinued' | 'pending';
 export type DataSource = 'openfoodfacts' | 'manual' | 'user';
 /** Where a photo came from. Illustrated cans are not images: a drink with `image: null` is drawn (D-10). */
 export type ImageSource = 'openfoodfacts' | 'owner' | 'user';
@@ -341,6 +342,8 @@ export interface NewDrinkPayload {
   sizeMl: number | null;
   sugarFree: boolean | null;
   photo: SubmittedPhoto | null;
+  /** What later users reported for the same barcode (#14). Values and dates only, no user ids. */
+  alsoReported?: { brandName: string; flavor: string; sizeMl: number | null; sugarFree: boolean | null; reportedAt: IsoDateTime }[];
 }
 
 export interface PhotoPayload {

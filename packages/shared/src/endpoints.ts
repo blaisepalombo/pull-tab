@@ -3,7 +3,7 @@
  * (added with the API skeleton, milestone 1).
  */
 import type { BarcodeFormat, Gtin14 } from './gtin';
-import type { Brand, Drink, RegionCode, Variant } from './types';
+import type { Brand, Drink, Id, IsoDateTime, LogResult, RegionCode, Variant } from './types';
 
 /** GET /drinks/:id */
 export interface DrinkDetailResponse {
@@ -43,6 +43,41 @@ export interface SizeSuggestionResponse {
   status: 'pending';
 }
 
+/**
+ * POST /submissions/new-drink (#14, D-37): a barcode the catalog and Open Food Facts don't have.
+ * It's logged right away as a pending drink in the user's collection, and a `newDrink`
+ * submission goes to review. Send `brandId` for an existing brand, or `brandName` for a new one.
+ * Retrying with the same `clientLogId` returns the first result.
+ */
+export interface NewDrinkRequest {
+  clientLogId: string;
+  barcode: string;
+  format?: BarcodeFormat;
+  seenAt: IsoDateTime;
+  brandId?: Id;
+  brandName?: string;
+  flavor: string;
+  /** Null when the user tapped "Not sure" (D-30). */
+  sizeMl: number | null;
+  sugarFree: boolean;
+}
+
+export interface NewDrinkResponse {
+  drink: Drink;
+  brand: Brand;
+  variant: Variant;
+  log: LogResult;
+  /** True when someone had already added this barcode: this log joined their pending drink. */
+  merged: boolean;
+}
+
+/** GET /me/pending-drinks: your pending drinks, with what the phone needs to show them. */
+export interface PendingDrink {
+  drink: Drink;
+  brand: Brand;
+  variants: Variant[];
+}
+
 /** PATCH /me. At least one field. */
 export interface UpdateMeRequest {
   displayName?: string;
@@ -68,6 +103,7 @@ export type ApiErrorCode =
   | 'not_found'
   | 'not_in_collection'
   | 'log_not_found'
+  | 'barcode_in_catalog'
   | 'unknown_barcode'
   | 'ambiguous_barcode'
   | 'client_log_id_conflict'

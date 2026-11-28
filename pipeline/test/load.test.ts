@@ -200,6 +200,27 @@ describe('catalogSql against the API migrations', () => {
     expect(count(db, 'SELECT min(catalog_number) AS n FROM drinks')).toBe(1);
   });
 
+  it('never deletes drinks the API created (live imports, pending drinks) or their logs (D-38)', () => {
+    const db = freshDb();
+    db.exec(`
+      INSERT INTO brands (id, name, slug, country, updated_at) VALUES ('api-brand', 'Volt Rush', 'volt-rush', NULL, 'x');
+      INSERT INTO drinks (id, catalog_number, brand_id, flavor, status, color_primary, color_secondary, color_accent, source, updated_at)
+        VALUES ('live-drink', 10001, 'api-brand', 'Cream Soda', 'active', '#000000', '#000000', '#000000', 'openfoodfacts', 'x'),
+               ('pending-drink', 10002, 'api-brand', 'Mango', 'pending', '#000000', '#000000', '#000000', 'user', 'x');
+      INSERT INTO users (id, display_name, created_at) VALUES ('u1', 'Someone', 'x');
+      INSERT INTO collection (user_id, drink_id, first_logged_at, first_variant_gtin, updated_at) VALUES ('u1', 'live-drink', 'x', '00000000000000', 'x');
+    `);
+    run(db, catalogSql(catalog, numbers, opts));
+    expect(count(db, "SELECT count(*) AS n FROM drinks WHERE id IN ('live-drink', 'pending-drink')")).toBe(2);
+    expect(count(db, "SELECT count(*) AS n FROM brands WHERE id = 'api-brand'")).toBe(1);
+    expect(count(db, 'SELECT count(*) AS n FROM collection')).toBe(1);
+  });
+
+  it('refuses to hand out numbers in the API range (D-38)', () => {
+    const nearlyFull = { ...emptyNumberFile(), next: 10000 };
+    expect(() => assignNumbers(nearlyFull, catalog.brands, catalog.drinks, testId)).toThrow(/10001 and up belong to the API/);
+  });
+
   it('keeps a retired drink that users logged as discontinued and deletes one nobody logged', () => {
     const db = freshDb();
     run(db, catalogSql(catalog, numbers, opts));

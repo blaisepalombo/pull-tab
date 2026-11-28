@@ -23,6 +23,9 @@ export interface NumberFile {
   drinks: Record<string, DrinkNumber>;
 }
 
+/** The pipeline's numbers stay at or below this; the API hands out 10001 and up (D-38). */
+export const PIPELINE_MAX_NUMBER = 10000;
+
 export function emptyNumberFile(): NumberFile {
   return { version: 1, next: 1, brands: {}, drinks: {} };
 }
@@ -68,6 +71,7 @@ export function assignNumbers(
         x.key.localeCompare(y.key),
     );
   for (const d of fresh) out.drinks[d.key] = { id: newId(), catalogNumber: out.next++ };
+  if (out.next > PIPELINE_MAX_NUMBER + 1) throw new Error(`Pipeline catalog numbers ran past ${PIPELINE_MAX_NUMBER}; 10001 and up belong to the API (D-38)`);
 
   const present = new Set(drinks.map((d) => d.key));
   for (const [key, entry] of Object.entries(out.drinks)) {
@@ -96,6 +100,8 @@ export function parseNumberFile(text: string): NumberFile {
   }
   if (!brands.every((b) => typeof b.slug === 'string' && b.slug.length > 0)) throw new Error('catalog-numbers.json: brand without a slug');
   if (!(file.next > Math.max(0, ...numbers))) throw new Error('catalog-numbers.json: next must be above every catalog number');
+  // Numbers from 10001 up belong to the API (live imports and quick-adds, D-38).
+  if (file.next > PIPELINE_MAX_NUMBER + 1) throw new Error(`catalog-numbers.json: pipeline numbers must stay at or below ${PIPELINE_MAX_NUMBER} (D-38)`);
   return file;
 }
 
