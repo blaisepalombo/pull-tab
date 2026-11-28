@@ -12,6 +12,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import type { AppDeps } from '../context';
 import type { Db } from '../db/client';
 import { brands, drinkRegions, drinks, offMisses, variants } from '../db/schema';
+import { drinkIsPublic } from './visibility';
 import { nowIso } from '../lib/time';
 import { chooseBrand, takeCatalogNumber } from './catalogIdentity';
 import { parseOffProduct } from './off';
@@ -102,8 +103,14 @@ export async function importFromOff(db: Db, deps: AppDeps, candidates: Gtin14[])
   const catalogNumber = await takeCatalogNumber(db);
   // One batch = one transaction: brand, drink, regions, then the barcode, so the change log
   // gets them parent first. The image stays out: cans are illustrated (D-34).
+  // A brand only pending drinks use was never synced (D-37). This drink makes it public, so it's
+  // touched to reach phones with a new change seq, under OFF's name rather than a user's spelling.
+  const brandIsPrivate =
+    !brand.isNew &&
+    !(await db.select({ id: drinks.id }).from(drinks).where(and(eq(drinks.brandId, brand.id), drinkIsPublic)).limit(1))[0];
   const statements: BatchItem<'sqlite'>[] = [
     ...(brand.isNew ? [db.insert(brands).values({ id: brand.id, name: brand.name, slug: brand.slug, country: null, updatedAt: now })] : []),
+    ...(brandIsPrivate ? [db.update(brands).set({ name: record.brand!.name, updatedAt: now }).where(eq(brands.id, brand.id))] : []),
     db.insert(drinks).values({
       id: drinkId,
       catalogNumber,
@@ -122,6 +129,12 @@ export async function importFromOff(db: Db, deps: AppDeps, candidates: Gtin14[])
     db.insert(drinkRegions).values(regions.map((region) => ({ drinkId, region }))),
     db.insert(variants).values({ ...variantRow, drinkId }),
   ];
-  await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  try {
+    await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  } catch (e) {
+    // Another lookup of the same barcode imported it a moment ago: read that one.
+    const raced = await db.query.variants.findFirst({ where: eq(variants.gtin, gtin) });
+    if (!raced) throw e;
+  }
   return 'imported';
 }

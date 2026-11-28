@@ -9,7 +9,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { approveNewDrink } from '../src/services/approveNewDrink';
 import { demoBrands, demoDrinks, demoVariants } from '../seed/demoCatalog';
-import { call, expectError, off, resetDb, signIn } from './helpers/app';
+import { call, expectError, off, rateLimit, resetDb, signIn } from './helpers/app';
 
 let session: SignInResponse;
 beforeEach(async () => {
@@ -102,6 +102,27 @@ describe('live Open Food Facts lookup on a miss', () => {
     off.fail = false;
     off.products.set(gtin, offProduct(code));
     expect((await lookup(code)).body.matches).toHaveLength(1);
+  });
+
+  it("publishes a brand only pending drinks used, under OFF's name, when a live import joins it", async () => {
+    const pending = await quickAdd({ barcode: upc('81000000020').code, brandName: 'fizzwick' });
+    const before = await syncAll();
+    expect(before.brands.map((b) => b.name)).not.toContain('Fizzwick');
+    const { code, gtin } = upc('81000000021');
+    off.products.set(gtin, offProduct(code));
+    const imported = (await lookup(code)).body.matches[0]!;
+    const after = await call<CatalogSyncResponse>('GET', `/catalog/sync?since=${before.cursor}`);
+    expect(imported.drink.brandId).toBe(pending.body.brand.id);
+    expect(after.body.drinks.map((d) => d.id)).toEqual([imported.drink.id]);
+    expect(after.body.brands).toEqual([expect.objectContaining({ id: imported.drink.brandId, name: 'Fizzwick' })]);
+  });
+
+  it('answers two lookups of the same new barcode at once with the one imported drink', async () => {
+    const { code, gtin } = upc('81000000022');
+    off.products.set(gtin, offProduct(code));
+    const [a, b] = await Promise.all([lookup(code), lookup(code)]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(a.body.matches[0]?.drink.id).toBe(b.body.matches[0]?.drink.id);
   });
 
   it('sends Open Food Facts only the barcode', async () => {
@@ -198,6 +219,42 @@ describe('POST /submissions/new-drink (quick-add)', () => {
     expectError(await quickAdd({ barcode: '123', brandName: 'A' }), 400, 'invalid_barcode');
   });
 
+  it('refuses an unknown brand id, an ambiguous 8-digit barcode, and too many adds', async () => {
+    expectError(await quickAdd({ barcode: upc('82000000030').code, brandId: crypto.randomUUID() }), 404, 'not_found');
+    expectError(await quickAdd({ barcode: '12345670', brandName: 'Fizzwick' }), 409, 'ambiguous_barcode');
+    rateLimit.allow = false;
+    expectError(await quickAdd({ barcode: upc('82000000031').code, brandName: 'Fizzwick' }), 429, 'rate_limited');
+  });
+
+  it("refuses a clientLogId that belongs to an ordinary log", async () => {
+    const clientLogId = crypto.randomUUID();
+    const logged = await call('POST', '/collection', { token: session.accessToken, body: { clientLogId, seenAt: minutesAgo(2), barcode: demoVariants[0]!.code } });
+    expect(logged.status).toBe(201);
+    expectError(await quickAdd({ clientLogId, barcode: upc('82000000032').code, brandName: 'Fizzwick' }), 409, 'client_log_id_conflict');
+  });
+
+  it('makes one new brand when two people add it at once on different barcodes', async () => {
+    const other = await signIn('apple');
+    const [a, b] = await Promise.all([
+      quickAdd({ barcode: upc('82000000033').code, brandName: 'Quillfire' }),
+      quickAdd({ barcode: upc('82000000034').code, brandName: 'Quillfire' }, other.accessToken),
+    ]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(a.body.brand.id).toBe(b.body.brand.id);
+  });
+
+  it('lists pending drinks only for a signed-in user, a page at a time', async () => {
+    expectError(await call('GET', '/me/pending-drinks'), 401, 'unauthorized');
+    await quickAdd({ barcode: upc('82000000035').code, brandName: 'Fizzwick' });
+    await quickAdd({ barcode: upc('82000000036').code, brandName: 'Fizzwick', flavor: 'Root Beer' });
+    const first = await call<Page<PendingDrink>>('GET', '/me/pending-drinks?limit=1', { token: session.accessToken });
+    expect(first.body.items).toHaveLength(1);
+    expect(first.body.nextCursor).toBeTruthy();
+    const second = await call<Page<PendingDrink>>('GET', `/me/pending-drinks?limit=1&cursor=${first.body.nextCursor}`, { token: session.accessToken });
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.items[0]!.drink.id).not.toBe(first.body.items[0]!.drink.id);
+  });
+
   it('gives API catalog numbers from the counter, never reused', async () => {
     const a = await quickAdd({ barcode: upc('82000000009').code, brandName: 'Fizzwick' });
     const b = await quickAdd({ barcode: upc('82000000010').code, brandName: 'Fizzwick', flavor: 'Root Beer' });
@@ -243,5 +300,20 @@ describe('account deletion with pending drinks (D-23)', () => {
     expect(await drink(shared.body.drink.id)).not.toBeNull();
     const sub = await env.DB.prepare('SELECT user_id FROM submissions WHERE drink_id = ?').bind(shared.body.drink.id).first();
     expect(sub).toEqual({ user_id: null });
+  });
+
+  it("leaves no tombstones for a removed pending drink, and never touches someone else's", async () => {
+    const before = await syncAll();
+    const solo = await quickAdd({ barcode: upc('84000000003').code, brandName: 'Lonebrand' });
+    // Another user's quick-add between creating its drink and logging it: no collection row yet.
+    const other = await signIn('apple');
+    const inFlight = await quickAdd({ barcode: upc('84000000004').code, brandName: 'Otherbrand' }, other.accessToken);
+    await env.DB.prepare('DELETE FROM collection WHERE drink_id = ?').bind(inFlight.body.drink.id).run();
+    expect((await call('DELETE', '/me', { token: session.accessToken })).status).toBe(204);
+    const after = await call<CatalogSyncResponse>('GET', `/catalog/sync?since=${before.cursor}`);
+    expect(after.body.removed.drinkIds).not.toContain(solo.body.drink.id);
+    expect(after.body.removed.gtins).not.toContain(solo.body.variant.gtin);
+    expect(after.body.removed.brandIds).not.toContain(solo.body.brand.id);
+    expect(await env.DB.prepare('SELECT id FROM drinks WHERE id = ?').bind(inFlight.body.drink.id).first()).not.toBeNull();
   });
 });

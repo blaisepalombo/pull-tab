@@ -2,8 +2,17 @@ import { Pressable } from 'react-native';
 import { minTapTarget, opacity, radius, space, stroke, useTheme } from '../theme';
 import { Text } from './Text';
 
+interface Props {
+  label: string;
+  spoken?: string;
+  selected: boolean;
+  onPress: () => void;
+  /** Share the row evenly with the other chips, edge to edge (like the size prompt). */
+  even?: boolean;
+}
+
 /** One choice in a small set (sizes): outlined, filled when chosen. At least 44pt. */
-export function ChoiceChip({ label, spoken, selected, onPress }: { label: string; spoken?: string; selected: boolean; onPress: () => void }) {
+export function ChoiceChip({ label, spoken, selected, onPress, even }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -14,7 +23,7 @@ export function ChoiceChip({ label, spoken, selected, onPress }: { label: string
       style={({ pressed }) => ({
         minHeight: minTapTarget,
         minWidth: minTapTarget,
-        paddingHorizontal: space.sm,
+        ...(even ? { flexGrow: 1, flexBasis: 0 } : { paddingHorizontal: space.sm }),
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: stroke.hairline,

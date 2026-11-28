@@ -7,4 +7,7 @@
 
 **Why:** Until now only the pipeline created drinks. With two writers, the numbers mustn't collide, and a pipeline load mustn't delete what users added.
 
-**Follow-up (before the next catalog load):** the architect recommended that the pipeline read back the drinks the API created and adopt them. A live import whose barcode later appears in an OFF load should stay the same drink (same id, same number), not become a duplicate. Until then a catalog reload needs a manual check for API-created drinks (`catalog_number > 10000`).
+**Follow-up (before the next catalog load):** the architect recommended that the pipeline read back the drinks the API created and adopt them. A live import whose barcode later appears in an OFF load should stay the same drink (same id, same number), not become a duplicate. Until then:
+- A pipeline load never moves a barcode off an API-created drink onto its own drink. That barcode is skipped and stays where it is, with its logs.
+- A brand the API created under the same slug as a brand the pipeline adds with a new id makes the load fail on `brands.slug`. It stops with an error rather than corrupting anything silently. Merge the brand by hand, or do the adoption follow-up first.
+- So before a full reload, check for API-created drinks (`catalog_number > 10000`) and their brands.

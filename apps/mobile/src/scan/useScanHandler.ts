@@ -93,8 +93,9 @@ export function useScanHandler() {
         if (left()) return;
         if (result.kind === 'unknown') {
           show(null);
-          // The digits as scanned, so the screen shows what's printed on the can.
-          router.push({ pathname: '/unknown', params: { code: raw } });
+          // The digits as scanned, so the screen shows what's printed on the can, and the format,
+          // which an 8-digit code needs to be added (#14).
+          router.push({ pathname: '/unknown', params: { code: raw, format } });
           return;
         }
         if (result.kind !== 'found') {

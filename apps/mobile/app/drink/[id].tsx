@@ -116,9 +116,12 @@ export default function DrinkScreen() {
         }}
       >
         <BackButton />
-        <Text variant="dataSmall" color="textMuted">
-          {formatCatalogNumber(drink.catalogNumber)}
-        </Text>
+        {/* A pending drink (D-37) has no place in the catalog yet: its line below says so instead. */}
+        {drink.status === 'pending' ? null : (
+          <Text variant="dataSmall" color="textMuted">
+            {formatCatalogNumber(drink.catalogNumber)}
+          </Text>
+        )}
       </View>
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: space.xs, paddingBottom: space.xl, gap: space.lg }}

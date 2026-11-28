@@ -49,6 +49,10 @@ export interface SizeSuggestionResponse {
  * submission goes to review. Send `brandId` for an existing brand, or `brandName` for a new one.
  * Retrying with the same `clientLogId` returns the first result.
  */
+/** Longest brand and flavor a quick-add takes (#14). */
+export const NEW_DRINK_BRAND_MAX = 60;
+export const NEW_DRINK_FLAVOR_MAX = 80;
+
 export interface NewDrinkRequest {
   clientLogId: string;
   barcode: string;

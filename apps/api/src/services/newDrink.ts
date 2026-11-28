@@ -16,8 +16,9 @@ import { brands, drinkRegions, drinks, sightings, submissions, variants } from '
 import { ApiProblem } from '../lib/errors';
 import { nowIso } from '../lib/time';
 import { barcodeCandidates } from './catalog';
-import { brandById, chooseBrand, takeCatalogNumber, type BrandChoice } from './catalogIdentity';
+import { brandById, brandKeyOf, chooseBrand, takeCatalogNumber, type BrandChoice } from './catalogIdentity';
 import { logDrink } from './logDrink';
+import { pendingRemovalStatements, unclaimedPending } from './pendingCleanup';
 
 export interface NewDrinkInput {
   clientLogId: string;
@@ -69,7 +70,19 @@ async function merge(db: Db, user: UserRow, input: NewDrinkInput, gtin: Gtin14, 
   return { body: await response(db, drinkId, gtin, result, true), created };
 }
 
-export async function submitNewDrink(db: Db, user: UserRow, input: NewDrinkInput, checkRateLimit: () => Promise<void>): Promise<NewDrinkOutcome> {
+/** The brand of that key exists now: someone created it a moment ago. */
+async function brandExists(db: Db, key: string): Promise<boolean> {
+  const rows = await db.select({ name: brands.name }).from(brands);
+  return rows.some((b) => brandKeyOf(b.name) === key);
+}
+
+export async function submitNewDrink(
+  db: Db,
+  user: UserRow,
+  input: NewDrinkInput,
+  checkRateLimit: () => Promise<void>,
+  retried = false,
+): Promise<NewDrinkOutcome> {
   const candidates = barcodeCandidates(input.barcode, input.format);
   if (candidates.length > 1) {
     throw new ApiProblem(409, 'ambiguous_barcode', 'This 8-digit barcode can be read two ways. Send its format.', { candidates: candidates.join(',') });
@@ -79,9 +92,11 @@ export async function submitNewDrink(db: Db, user: UserRow, input: NewDrinkInput
   // A retry of the same quick-add: the original result.
   const previous = await db.query.sightings.findFirst({ where: and(eq(sightings.userId, user.id), eq(sightings.clientLogId, input.clientLogId)) });
   if (previous) {
-    const { result } = await logDrink(db, user.id, { clientLogId: input.clientLogId, barcode: gtin, format: 'gtin14', seenAt: input.seenAt, geohash5: undefined }, noLimit, previous.drinkId);
+    // The same clientLogId on an ordinary log is a client bug, not a retry of this quick-add.
     const submission = await db.query.submissions.findFirst({ where: and(eq(submissions.drinkId, previous.drinkId), eq(submissions.type, 'newDrink')) });
-    return { body: await response(db, previous.drinkId, previous.gtin, result, submission?.userId !== user.id), created: false };
+    if (!submission) throw new ApiProblem(409, 'client_log_id_conflict', 'This clientLogId belongs to another log.');
+    const { result } = await logDrink(db, user.id, { clientLogId: input.clientLogId, barcode: gtin, format: 'gtin14', seenAt: input.seenAt, geohash5: undefined }, noLimit, previous.drinkId);
+    return { body: await response(db, previous.drinkId, previous.gtin, result, submission.userId !== user.id), created: false };
   }
   await checkRateLimit();
 
@@ -141,11 +156,22 @@ export async function submitNewDrink(db: Db, user: UserRow, input: NewDrinkInput
   try {
     await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   } catch (e) {
-    // Someone added the same barcode a moment ago: join theirs instead.
+    // Someone added the same barcode a moment ago (join theirs), or made the same new brand
+    // (use it). Once only, so a real failure still surfaces.
+    if (retried) throw e;
     const raced = await db.query.variants.findFirst({ where: eq(variants.gtin, gtin) });
-    if (!raced) throw e;
-    return submitNewDrink(db, user, input, noLimit);
+    if (!raced && !(brand.isNew && (await brandExists(db, brand.key)))) throw e;
+    return submitNewDrink(db, user, input, noLimit, true);
   }
-  const { result, created } = await logDrink(db, user.id, { clientLogId: input.clientLogId, barcode: gtin, format: 'gtin14', seenAt: input.seenAt, geohash5: undefined }, noLimit, drinkId);
-  return { body: await response(db, drinkId, gtin, result, false), created };
+  try {
+    const { result, created } = await logDrink(db, user.id, { clientLogId: input.clientLogId, barcode: gtin, format: 'gtin14', seenAt: input.seenAt, geohash5: undefined }, noLimit, drinkId);
+    return { body: await response(db, drinkId, gtin, result, false), created };
+  } catch (e) {
+    // Not logged, so nobody has the drink: take it back rather than leave its barcode taken.
+    // Someone who merged into it meanwhile keeps it.
+    const orphaned = await unclaimedPending(db, [drinkId]).catch(() => []);
+    const remove = await pendingRemovalStatements(db, orphaned).catch(() => []);
+    if (remove.length > 0) await db.batch(remove as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]).catch(() => undefined);
+    throw e;
+  }
 }

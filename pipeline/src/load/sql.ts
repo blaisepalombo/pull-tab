@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { CatalogBrand, CatalogDrink, CatalogVariant } from '../types';
-import type { NumberFile } from './catalogNumbers';
+import { PIPELINE_MAX_NUMBER, type NumberFile } from './catalogNumbers';
 import { drinkColors, type SampledColors } from './colors';
 
 type Value = string | number | boolean | null;
@@ -53,12 +53,13 @@ function changed(table: string, columns: string[]): string {
   return columns.map((c) => `${table}.${c} IS NOT excluded.${c}`).join(' OR ');
 }
 
-function upsert(table: string, columns: string[], conflict: string, update: string[], rows: Value[][], now: string): string[] {
+function upsert(table: string, columns: string[], conflict: string, update: string[], rows: Value[][], now: string, onlyWhere?: string): string[] {
   const set = [...update.map((c) => `${c} = excluded.${c}`), `updated_at = ${sqlValue(now)}`].join(', ');
+  const where = onlyWhere ? `(${changed(table, update)}) AND ${onlyWhere}` : changed(table, update);
   return chunks(rows).map(
     (part) =>
       `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${part.map(row).join(', ')} ` +
-      `ON CONFLICT(${conflict}) DO UPDATE SET ${set} WHERE ${changed(table, update)};`,
+      `ON CONFLICT(${conflict}) DO UPDATE SET ${set} WHERE ${where};`,
   );
 }
 
@@ -183,6 +184,9 @@ export function catalogSql(catalog: Catalog, numbers: NumberFile, opts: SqlOptio
         return [v.gtin, id, v.sizeMl, v.packCount, variantCountry(v, region), v.caffeineMg, v.sugarG, now];
       }),
       now,
+      // A barcode on a drink the API created (D-38) stays on it, with its logs, until the pipeline
+      // can adopt those drinks: it's never moved onto the pipeline's drink.
+      `(SELECT catalog_number FROM drinks WHERE id = variants.drink_id) <= ${PIPELINE_MAX_NUMBER}`,
     ),
   );
   statements.push(

@@ -34,7 +34,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => 'client-log-1' }));
 jest.mock('./frontPhoto', () => ({ takeFrontPhoto: jest.fn(async () => null) }));
 
 const mockParams: Record<string, string> = {};
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissAll: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true };
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
@@ -212,8 +212,54 @@ describe('Add this drink form', () => {
     await act(async () => {
       await fireEvent.press(screen.getByRole('button', { name: /Sign in to add it/ }));
     });
-    expect(mockRouter.push).toHaveBeenCalledWith('/sign-in');
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/sign-in', params: { addingDrink: '1' } });
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('finishes the add on its own once the guest signs in', async () => {
+    const request = jest.fn(async () => response());
+    const s = await makeServices(request, false);
+    await renderWith(s, <AddDrinkScreen />);
+    await fillForm();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: /Sign in to add it/ }));
+    });
+    await act(async () => {
+      await s.auth.signIn('google');
+      await s.collection.setUser(s.auth.getSnapshot()!.user.id);
+      await s.pending.setUser(s.auth.getSnapshot()!.user.id);
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/drink/[id]', params: { id: 'drink-new' } });
+  });
+
+  it('sends once for a double tap, and the scanned format with the barcode', async () => {
+    mockParams.code = '12345670';
+    mockParams.format = 'ean8';
+    let answer: (r: NewDrinkResponse) => void = () => undefined;
+    const request = jest.fn(() => new Promise<NewDrinkResponse>((resolve) => (answer = resolve)));
+    const s = await makeServices(request);
+    await renderWith(s, <AddDrinkScreen />);
+    await fillForm();
+    await act(async () => {
+      const button = screen.getByRole('button', { name: /Add to my collection/ });
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    await act(async () => answer(response()));
+    expect(request).toHaveBeenCalledTimes(1);
+    const body = (request.mock.calls[0] as unknown as [string, string, { body: Record<string, unknown> }])[2].body;
+    expect(body).toMatchObject({ barcode: '12345670', format: 'ean8' });
+  });
+
+  it("says when you joined someone else's pending drink", async () => {
+    const s = await makeServices(jest.fn(async () => ({ ...response(), merged: true })));
+    await renderWith(s, <AddDrinkScreen />);
+    await fillForm();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: /Add to my collection/ }));
+    });
+    expect(toasts.getSnapshot()?.text).toBe('Someone added this one already · Kestrel Fizz Cream Soda');
   });
 });
 

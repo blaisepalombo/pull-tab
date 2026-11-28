@@ -216,6 +216,19 @@ describe('catalogSql against the API migrations', () => {
     expect(count(db, 'SELECT count(*) AS n FROM collection')).toBe(1);
   });
 
+  it("never moves a barcode off a drink the API created onto the pipeline's drink (D-38)", () => {
+    const db = freshDb();
+    const gtin = catalog.variants[0]!.gtin;
+    db.exec(`
+      INSERT INTO brands (id, name, slug, country, updated_at) VALUES ('api-brand', 'Volt Rush', 'volt-rush', NULL, 'x');
+      INSERT INTO drinks (id, catalog_number, brand_id, flavor, status, color_primary, color_secondary, color_accent, source, updated_at)
+        VALUES ('live-drink', 10001, 'api-brand', 'Cream Soda', 'active', '#000000', '#000000', '#000000', 'openfoodfacts', 'x');
+      INSERT INTO variants (gtin, drink_id, pack_count, updated_at) VALUES ('${gtin}', 'live-drink', 1, 'x');
+    `);
+    run(db, catalogSql(catalog, numbers, opts));
+    expect((db.prepare('SELECT drink_id AS d FROM variants WHERE gtin = ?').get(gtin) as { d: string }).d).toBe('live-drink');
+  });
+
   it('refuses to hand out numbers in the API range (D-38)', () => {
     const nearlyFull = { ...emptyNumberFile(), next: 10000 };
     expect(() => assignNumbers(nearlyFull, catalog.brands, catalog.drinks, testId)).toThrow(/10001 and up belong to the API/);
