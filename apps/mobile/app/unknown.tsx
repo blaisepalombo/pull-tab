@@ -29,13 +29,11 @@ export default function UnknownBarcodeScreen() {
           </Text>
         ) : null}
         <Text variant="body">We don't have this one yet. It may be new, or sold under a barcode we haven't added. If you know the drink, try searching for it.</Text>
-        {/* The submit action arrives with #14; until then, say so instead of showing a dead button. */}
-        <Text variant="bodySmall" color="textMuted">
-          Adding new drinks comes in a later update.
-        </Text>
       </View>
       <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>
-        <Button label="Scan another" onPress={() => router.back()} />
+        {/* #14: logs it now as a pending drink and sends it to review. */}
+        <Button label="Add this drink" onPress={() => router.push({ pathname: '/add-drink', params: { code: barcode ?? '' } })} />
+        <Button kind="outline" label="Scan another" onPress={() => router.back()} />
         <Button kind="plain" label="Search instead" onPress={() => router.replace('/search')} />
       </View>
     </Screen>

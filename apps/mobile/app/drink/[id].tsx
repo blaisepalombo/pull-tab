@@ -46,7 +46,8 @@ export default function DrinkScreen() {
 
   const drink = id ? catalog.drink(id) : undefined;
   const brandDrinks = useMemo(
-    () => (drink ? catalog.drinksInRegion(REGION).filter((d) => d.brandId === drink.brandId) : []),
+    // Pending drinks (D-37) count once review adds them to the catalog.
+    () => (drink ? catalog.drinksInRegion(REGION).filter((d) => d.brandId === drink.brandId && d.status !== 'pending') : []),
     [catalog, drink],
   );
 
@@ -69,6 +70,8 @@ export default function DrinkScreen() {
   const gtin = scanned && isGtin14(scanned) ? scanned : undefined;
   // Collection progress for the brand, one quiet line (D-36). It counts drinks, not logs (D-12).
   const inBrand = brandDrinks.filter((d) => entries.has(d.id)).length;
+  const pending = drink.status === 'pending';
+  const brandLine = pending || brandDrinks.length === 0 ? brandName : `${brandName} · ${inBrand} of ${brandDrinks.length}`;
 
   const rows: Row[] = [
     ...(drink.line ? [{ label: 'Line', value: drink.line }] : []),
@@ -136,8 +139,12 @@ export default function DrinkScreen() {
               <CanIllustration colors={drink.colors} mark={brandName} flavor={drink.flavor} brandId={drink.brandId} shape={canShapeFor(catalog, drink.id)} {...size.canDetail} />
             </View>
             <View style={{ flex: 1, gap: space.xs, minWidth: 0 }}>
-              <Text variant="monoLabel" color="textMuted" accessibilityLabel={`${brandName}, ${inBrand} of ${brandDrinks.length} in your collection`}>
-                {`${brandName} · ${inBrand} of ${brandDrinks.length}`}
+              <Text
+                variant="monoLabel"
+                color="textMuted"
+                accessibilityLabel={brandLine === brandName ? brandName : `${brandName}, ${inBrand} of ${brandDrinks.length} in your collection`}
+              >
+                {brandLine}
               </Text>
               {tags.length > 0 ? (
                 // One fact per line, set apart from the brand above (D-33).
@@ -164,6 +171,12 @@ export default function DrinkScreen() {
                   Not yet found
                 </Text>
               )}
+              {pending ? (
+                // You added it (#14); only you see it until review adds it to the catalog.
+                <Text variant="dataSmall" color="textMuted">
+                  Pending review
+                </Text>
+              ) : null}
             </View>
           </View>
           {/* Full width under the can, so long names have room; words never break (D-25). */}
