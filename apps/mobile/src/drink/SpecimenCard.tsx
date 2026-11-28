@@ -31,10 +31,17 @@ interface Props {
 export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logged, width, height = size.gridCardHeight, can = size.canGrid, flavorHeight, shape, onPress }: Props) {
   const { colors } = useTheme();
   const number = formatCatalogNumber(drink.catalogNumber);
+  // A drink you added that isn't reviewed yet (D-37) shows that in place of its number.
+  const pending = drink.status === 'pending';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[number, `${brandName} ${drink.flavor}`, ...drinkTags(drink), logged ? 'in your collection' : 'not yet found'].join(', ')}
+      accessibilityLabel={[
+        pending ? 'pending review' : number,
+        `${brandName} ${drink.flavor}`,
+        ...drinkTags(drink),
+        logged ? 'in your collection' : 'not yet found',
+      ].join(', ')}
       onPress={() => onPress(drink.id)}
       style={({ pressed }) => ({
         width,
@@ -49,7 +56,7 @@ export const SpecimenCard = memo(function SpecimenCard({ drink, brandName, logge
       })}
     >
       <Text variant="catalogNumber" color="textMuted" numberOfLines={1}>
-        {number}
+        {pending ? 'Pending' : number}
       </Text>
       {/* No flavor on the can at grid size: it would be unreadable, and the card prints it below. */}
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

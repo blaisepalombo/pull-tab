@@ -29,7 +29,7 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-23 | Account deletion is a hard delete (drops `users.deleted_at`) | Accepted |
 | D-24 | Token formats, lifetimes and test auth by injected keys | Accepted |
 | D-25 | The type scale is closed; mockup in-between sizes map to existing tokens | Accepted |
-| D-26 | Logging happens from Scan only; search is the fallback for cans that won't scan | Accepted (updated 2026-11-25) |
+| D-26 | Logging happens from Scan only; search is the fallback for cans that won't scan | Accepted (updated 2026-11-25, D-37) |
 | D-27 | Dark mode is true black with neutral greys | Accepted |
 | D-28 | The test import reads the Open Food Facts search API, not a dump | Accepted |
 | D-29 | Three tabs, Feed first; Profile opens from an avatar | Accepted |
@@ -40,3 +40,5 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-34 | Illustrated cans only for now; photos give colors, not images | Accepted |
 | D-35 | Ratings belong to each log; the drink shows your average | Accepted |
 | D-36 | Quick log from the drink page | Accepted |
+| D-37 | A barcode we don't have is looked up live, or added as a pending drink | Accepted |
+| D-38 | Drinks the API creates take catalog numbers from 10001 up | Interim |

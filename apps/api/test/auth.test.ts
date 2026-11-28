@@ -90,7 +90,7 @@ describe('POST /auth/sign-in', () => {
   it('rejects every sign-in when no audience is configured', async () => {
     const { createApp } = await import('../src/app');
     const { testIdTokenKeys } = await import('./helpers/idTokens');
-    const app = createApp({ idTokenKeys: testIdTokenKeys, logRateLimiter: async () => true });
+    const app = createApp({ idTokenKeys: testIdTokenKeys, logRateLimiter: async () => true, offProduct: async () => null });
     const res = await app.request(
       '/auth/sign-in',
       {

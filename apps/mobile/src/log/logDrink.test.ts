@@ -7,6 +7,7 @@ import { demoDrinkId } from '../data/seed/demoCatalog';
 import { startServices, type Services } from '../data/services';
 import { Connection } from '../data/connection';
 import { memoryStorage } from '../data/storage';
+import { PendingDrinksStore } from '../data/catalog/PendingDrinksStore';
 import { ReminderStore } from '../reminders/ReminderStore';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
 import { logDrink, remindAbout } from './logDrink';
@@ -28,6 +29,7 @@ async function makeServices(): Promise<Services> {
     api: null,
     sizes: new SizeAnswerStore(storage),
     reminders: new ReminderStore(storage, null),
+    pending: new PendingDrinksStore(storage),
   };
 }
 
@@ -120,6 +122,7 @@ describe('startServices', () => {
       api: null,
       sizes: new SizeAnswerStore(storage),
       reminders: new ReminderStore(storage, null),
+      pending: new PendingDrinksStore(storage),
     };
     const { stop, synced } = await startServices(s);
     await synced;

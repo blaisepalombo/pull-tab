@@ -4,15 +4,26 @@
  * deleted; reviewed ones are kept without the user id or the submitter's name. Everything else
  * (identities, tokens, collection, sightings, badges, hides, reports) cascades from `users`.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { drinks, submissions, users } from '../db/schema';
+import { collection, drinks, submissions, users } from '../db/schema';
 import { nowIso } from '../lib/time';
+import { pendingRemovalStatements, unclaimedPending } from './pendingCleanup';
 
 export const DELETED_USER_NAME = 'Deleted user';
 
 export async function deleteAccount(db: Db, userId: string): Promise<void> {
   const now = nowIso();
+  // Only this user's pending drinks (D-37) that nobody else has: never someone else's, even one
+  // whose quick-add is still between creating the drink and logging it.
+  // A join, not an id list: a collection can be longer than D1's 100 bound parameters.
+  const mine = await db
+    .select({ id: collection.drinkId })
+    .from(collection)
+    .innerJoin(drinks, eq(drinks.id, collection.drinkId))
+    .where(and(eq(collection.userId, userId), eq(drinks.status, 'pending')));
+  const orphaned = await unclaimedPending(db, mine.map((r) => r.id), userId);
+  const removePending = await pendingRemovalStatements(db, orphaned);
   await db.batch([
     db
       .update(drinks)
@@ -27,7 +38,9 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
         updatedAt: now,
       })
       .where(eq(drinks.photoCreditUserId, userId)),
-    db.delete(submissions).where(and(eq(submissions.userId, userId), eq(submissions.status, 'pending'))),
+    // A pending quick-add (#14) may be shared by others who merged into it, so it isn't deleted
+    // here; it goes below only if nobody else has the drink.
+    db.delete(submissions).where(and(eq(submissions.userId, userId), eq(submissions.status, 'pending'), ne(submissions.type, 'newDrink'))),
     db
       .update(submissions)
       .set({
@@ -38,5 +51,8 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
       })
       .where(eq(submissions.userId, userId)),
     db.delete(users).where(eq(users.id, userId)),
+    // Then those pending drinks, with what only they use. Others' merged pending drinks stay,
+    // with the submission kept without this user.
+    ...removePending,
   ]);
 }

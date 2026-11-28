@@ -6,12 +6,13 @@
  * skipped.
  */
 import type { CatalogSyncResponse, Gtin14 } from '@app/shared';
-import { and, asc, eq, gt, lte, max } from 'drizzle-orm';
+import { and, asc, eq, gt, lte, max, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { regionsByDrink, toBrand, toDrink, toVariant } from '../db/mappers';
 import { brands, catalogChanges, catalogMeta, drinkRegions, drinks, variants } from '../db/schema';
 import { decodeCursor, encodeCursor } from '../lib/cursor';
 import { ApiProblem } from '../lib/errors';
+import { drinkIsPublic } from './visibility';
 
 const isSeq = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -59,19 +60,32 @@ export async function syncCatalog(db: Db, since: string | undefined, limit: numb
       lte(catalogChanges.seq, toSeq),
     );
 
+  // Pending drinks (D-37) and anything only they use stay out of sync until approved. Their
+  // change rows are skipped; approval touches them again, so they arrive then with a new seq.
+  const brandIsPublic = sql`EXISTS (SELECT 1 FROM ${drinks} WHERE ${drinks.brandId} = ${brands.id} AND ${drinkIsPublic})`;
   const [brandRows, drinkRows, regionRows, variantRows] = await db.batch([
-    db.select({ row: brands }).from(brands).innerJoin(catalogChanges, eq(catalogChanges.entityId, brands.id)).where(inPage('brand')),
-    db.select({ row: drinks }).from(drinks).innerJoin(catalogChanges, eq(catalogChanges.entityId, drinks.id)).where(inPage('drink')),
+    db
+      .select({ row: brands })
+      .from(brands)
+      .innerJoin(catalogChanges, eq(catalogChanges.entityId, brands.id))
+      .where(and(inPage('brand'), brandIsPublic)),
+    db
+      .select({ row: drinks })
+      .from(drinks)
+      .innerJoin(catalogChanges, eq(catalogChanges.entityId, drinks.id))
+      .where(and(inPage('drink'), drinkIsPublic)),
     db
       .select({ drinkId: drinkRegions.drinkId, region: drinkRegions.region })
       .from(drinkRegions)
       .innerJoin(catalogChanges, eq(catalogChanges.entityId, drinkRegions.drinkId))
-      .where(inPage('drink')),
+      .innerJoin(drinks, eq(drinks.id, drinkRegions.drinkId))
+      .where(and(inPage('drink'), drinkIsPublic)),
     db
       .select({ row: variants })
       .from(variants)
       .innerJoin(catalogChanges, eq(catalogChanges.entityId, variants.gtin))
-      .where(inPage('variant')),
+      .innerJoin(drinks, eq(drinks.id, variants.drinkId))
+      .where(and(inPage('variant'), drinkIsPublic)),
   ]);
 
   const regions = regionsByDrink(regionRows);

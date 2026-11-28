@@ -8,12 +8,11 @@ import { ScreenHeader } from '../src/ui/ScreenHeader';
 import { Text } from '../src/ui/Text';
 
 /**
- * A scanned barcode the catalog doesn't have (#11). Adding a drink is #14; until then the
- * submit action is shown but not available, and search is offered in case the can is listed
- * under another barcode.
+ * A scanned barcode that neither the catalog nor Open Food Facts has (#11, #14). You can add it
+ * (D-37), or search in case the can is listed under another barcode.
  */
 export default function UnknownBarcodeScreen() {
-  const { code } = useLocalSearchParams<{ code?: string }>();
+  const { code, format } = useLocalSearchParams<{ code?: string; format?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // The digits as scanned, so they match what's printed on the can.
@@ -28,14 +27,14 @@ export default function UnknownBarcodeScreen() {
             {barcode}
           </Text>
         ) : null}
-        <Text variant="body">We don't have this one yet. It may be new, or sold under a barcode we haven't added. If you know the drink, try searching for it.</Text>
-        {/* The submit action arrives with #14; until then, say so instead of showing a dead button. */}
-        <Text variant="bodySmall" color="textMuted">
-          Adding new drinks comes in a later update.
-        </Text>
+        <Text variant="body">We don't have this one yet. It may be new, or sold under a barcode we haven't added. You can add it, or search in case it's listed under another barcode.</Text>
       </View>
       <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>
-        <Button label="Scan another" onPress={() => router.back()} />
+        {barcode ? (
+          // Logs it now as a pending drink and sends it to review (D-37).
+          <Button label="Add this drink" onPress={() => router.push({ pathname: '/add-drink', params: { code: barcode, ...(format ? { format } : null) } })} />
+        ) : null}
+        <Button kind={barcode ? 'outline' : 'primary'} label="Scan another" onPress={() => router.back()} />
         <Button kind="plain" label="Search instead" onPress={() => router.replace('/search')} />
       </View>
     </Screen>

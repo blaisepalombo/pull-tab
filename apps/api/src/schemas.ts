@@ -3,7 +3,14 @@
  * docs. Response schemas mirror the `@app/shared` types; handlers build values typed with the
  * shared types, so a mismatch fails the typecheck.
  */
-import { COLLECTION_SORTS, SUPPORTED_REGIONS } from '@app/shared';
+import {
+  COLLECTION_SORTS,
+  NEW_DRINK_BRAND_MAX,
+  NEW_DRINK_CAFFEINE_MAX_MG,
+  NEW_DRINK_FLAVOR_MAX,
+  NEW_DRINK_SUGAR_MAX_G,
+  SUPPORTED_REGIONS,
+} from '@app/shared';
 import { z } from '@hono/zod-openapi';
 
 const isoDateTime = z.string().openapi({ format: 'date-time', example: '2026-11-23T18:04:00.000Z' });
@@ -46,7 +53,7 @@ export const DrinkSchema = z
     sugarFree: z.boolean(),
     limitedEdition: z.boolean().openapi({ description: 'Only when the product data says "limited edition" or "limited release" (D-33).' }),
     regions: z.array(z.string()),
-    status: z.enum(['active', 'discontinued']),
+    status: z.enum(['active', 'discontinued', 'pending']),
     colors: z.object({ primary: z.string(), secondary: z.string(), accent: z.string() }),
     image: z
       .object({
@@ -251,6 +258,43 @@ export const LogResultSchema = z
     newBadges: z.array(UserBadgeSchema),
   })
   .openapi('LogResult');
+
+/** Quick-add (#14, D-37). Plain text, trimmed; the reviewer fixes spelling at approval. */
+const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+export const NewDrinkRequestSchema = z
+  .object({
+    clientLogId: uuid,
+    barcode: z.string().min(1).max(32),
+    format: barcodeFormat.optional(),
+    seenAt: phoneTime('seenAt'),
+    brandId: uuid.optional(),
+    brandName: shortText(NEW_DRINK_BRAND_MAX).optional(),
+    flavor: shortText(NEW_DRINK_FLAVOR_MAX),
+    sizeMl: z.number().int().min(1).max(SIZE_SUGGESTION_MAX_ML).nullable(),
+    sugarFree: z.boolean(),
+    caffeineMg: z.number().min(0).max(NEW_DRINK_CAFFEINE_MAX_MG).nullable().optional(),
+    sugarG: z.number().min(0).max(NEW_DRINK_SUGAR_MAX_G).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => (v.brandId === undefined) !== (v.brandName === undefined), { message: 'Send brandId or brandName, not both.' })
+  .refine((v) => !(v.sugarFree && (v.sugarG ?? 0) > 0), { message: 'A sugar-free drink has no sugar.', path: ['sugarG'] })
+  .openapi('NewDrinkRequest');
+
+export const NewDrinkResponseSchema = z
+  .object({ drink: DrinkSchema, brand: BrandSchema, variant: VariantSchema, log: LogResultSchema, merged: z.boolean() })
+  .openapi('NewDrinkResponse');
+
+export const PendingDrinkSchema = z.object({ drink: DrinkSchema, brand: BrandSchema, variants: z.array(VariantSchema) }).openapi('PendingDrink');
+
+export const PendingDrinkPageSchema = z
+  .object({ items: z.array(PendingDrinkSchema), nextCursor: z.string().nullable() })
+  .openapi('PendingDrinkPage');
+
+export const PendingDrinksQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
 
 export const NOTES_MAX_LENGTH = 500;
 

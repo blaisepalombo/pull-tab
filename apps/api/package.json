@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply pull-tab-db --local",
-    "seed:local": "tsx scripts/seed.ts && npm run db:migrate:local && wrangler d1 execute pull-tab-db --local --file=seed/demo.sql"
+    "seed:local": "tsx scripts/seed.ts && npm run db:migrate:local && wrangler d1 execute pull-tab-db --local --file=seed/demo.sql",
+    "approve:local": "tsx scripts/approveLocal.ts"
   },
   "dependencies": {
     "@app/shared": "0.1.0",

@@ -41,7 +41,11 @@ export const drinks = sqliteTable(
     sugarFree: bool('sugar_free').notNull().default(false),
     /** Only when the product data says "limited edition" or "limited release" (D-33). */
     limitedEdition: bool('limited_edition').notNull().default(false),
-    status: text('status', { enum: ['active', 'discontinued'] }).notNull().default('active'),
+    /**
+     * `pending`: added by a user's quick-add (#14, D-37), visible only to users who have it in
+     * their collection, until review approves it. Catalog sync and every public read skip it.
+     */
+    status: text('status', { enum: ['active', 'discontinued', 'pending'] }).notNull().default('active'),
     colorPrimary: text('color_primary').notNull(),
     colorSecondary: text('color_secondary').notNull(),
     colorAccent: text('color_accent').notNull(),
@@ -130,6 +134,11 @@ export const catalogMeta = sqliteTable(
   {
     id: integer('id').primaryKey(),
     catalogId: text('catalog_id').notNull(),
+    /**
+     * The next catalog number the API hands out, for live Open Food Facts imports and quick-adds
+     * (D-38). It starts at 10001 and only grows; the pipeline numbers stay below 10000.
+     */
+    nextCatalogNumber: integer('next_catalog_number').notNull().default(10001),
   },
   (t) => [check('catalog_meta_single_row', sql`${t.id} = 1`)],
 );
@@ -249,9 +258,26 @@ export const submissions = sqliteTable(
     reviewNote: text('review_note'),
     createdAt: text('created_at').notNull(),
     reviewedAt: text('reviewed_at'),
+    /** The pending drink a `newDrink` submission created (#14, D-37). One submission per drink. */
+    drinkId: text('drink_id').references(() => drinks.id, { onDelete: 'set null' }),
   },
-  (t) => [index('submissions_status_idx').on(t.status, t.createdAt), index('submissions_user_idx').on(t.userId)],
+  (t) => [
+    index('submissions_status_idx').on(t.status, t.createdAt),
+    index('submissions_user_idx').on(t.userId),
+    uniqueIndex('submissions_new_drink_idx').on(t.drinkId).where(sql`${t.type} = 'newDrink'`),
+  ],
 );
+
+/**
+ * Barcodes Open Food Facts had nothing usable for (#14): not found, or not an energy drink. Kept
+ * so the same miss isn't fetched again on every scan; retried after `OFF_MISS_TTL_DAYS`.
+ * Only the barcode is stored, never who scanned it.
+ */
+export const offMisses = sqliteTable('off_misses', {
+  gtin: text('gtin').primaryKey(),
+  reason: text('reason', { enum: ['not_found', 'not_energy_drink', 'unusable'] }).notNull(),
+  checkedAt: text('checked_at').notNull(),
+});
 
 export const badges = sqliteTable('badges', {
   id: id(),

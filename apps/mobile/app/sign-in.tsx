@@ -15,7 +15,7 @@ import { Text } from '../src/ui/Text';
 
 /** Asked for the first time someone logs a drink (D-06). Browsing never needs it. */
 export default function SignInScreen() {
-  const { logDrinkId, gtin: scanned } = useLocalSearchParams<{ logDrinkId?: string; gtin?: string }>();
+  const { logDrinkId, gtin: scanned, addingDrink } = useLocalSearchParams<{ logDrinkId?: string; gtin?: string; addingDrink?: string }>();
   const gtin = scanned && isGtin14(scanned) ? scanned : undefined;
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -47,7 +47,7 @@ export default function SignInScreen() {
       <View style={{ flex: 1, gap: space.md }}>
         <ScreenHeader title="Sign in" small />
         <Text variant="body">
-          {logDrinkId ? 'Sign in to add this drink to your collection.' : 'Sign in to keep a collection.'}
+          {logDrinkId || addingDrink ? 'Sign in to add this drink to your collection.' : 'Sign in to keep a collection.'}
         </Text>
         <Text variant="bodySmall" color="textMuted">
           Your collection, ratings and notes are saved to your account. You can browse the catalog without one.

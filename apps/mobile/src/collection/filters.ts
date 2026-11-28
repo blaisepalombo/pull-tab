@@ -75,7 +75,11 @@ export interface Completion {
   total: number;
 }
 
-/** How many of `drinks` are in the collection. Entries for drinks outside the list are ignored. */
+/**
+ * How many of `drinks` are in the collection. Entries for drinks outside the list are ignored, and
+ * so are your pending drinks (D-37): they count once review makes them part of the catalog.
+ */
 export function completion(drinks: readonly Drink[], entries: ReadonlyMap<Id, CollectionEntry>): Completion {
-  return { logged: drinks.filter((d) => entries.has(d.id)).length, total: drinks.length };
+  const catalog = drinks.filter((d) => d.status !== 'pending');
+  return { logged: catalog.filter((d) => entries.has(d.id)).length, total: catalog.length };
 }

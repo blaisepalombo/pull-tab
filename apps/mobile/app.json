@@ -15,7 +15,8 @@
       ["expo-splash-screen", { "backgroundColor": "#ECEEEA", "dark": { "backgroundColor": "#000000" } }],
       "expo-secure-store",
       "expo-notifications",
-      ["expo-camera", { "cameraPermission": "Pull Tab uses the camera to read the barcode on a can.", "microphonePermission": false, "recordAudioAndroid": false }]
+      ["expo-camera", { "cameraPermission": "Pull Tab uses the camera to read the barcode on a can, and to take a photo of a drink you add.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-image-picker", { "cameraPermission": "Pull Tab uses the camera to read the barcode on a can, and to take a photo of a drink you add.", "photosPermission": false, "microphonePermission": false }]
     ],
     "experiments": { "typedRoutes": false }
   }
