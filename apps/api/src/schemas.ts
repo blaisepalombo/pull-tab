@@ -3,7 +3,14 @@
  * docs. Response schemas mirror the `@app/shared` types; handlers build values typed with the
  * shared types, so a mismatch fails the typecheck.
  */
-import { COLLECTION_SORTS, NEW_DRINK_BRAND_MAX, NEW_DRINK_FLAVOR_MAX, SUPPORTED_REGIONS } from '@app/shared';
+import {
+  COLLECTION_SORTS,
+  NEW_DRINK_BRAND_MAX,
+  NEW_DRINK_CAFFEINE_MAX_MG,
+  NEW_DRINK_FLAVOR_MAX,
+  NEW_DRINK_SUGAR_MAX_G,
+  SUPPORTED_REGIONS,
+} from '@app/shared';
 import { z } from '@hono/zod-openapi';
 
 const isoDateTime = z.string().openapi({ format: 'date-time', example: '2026-11-23T18:04:00.000Z' });
@@ -266,9 +273,12 @@ export const NewDrinkRequestSchema = z
     flavor: shortText(NEW_DRINK_FLAVOR_MAX),
     sizeMl: z.number().int().min(1).max(SIZE_SUGGESTION_MAX_ML).nullable(),
     sugarFree: z.boolean(),
+    caffeineMg: z.number().min(0).max(NEW_DRINK_CAFFEINE_MAX_MG).nullable().optional(),
+    sugarG: z.number().min(0).max(NEW_DRINK_SUGAR_MAX_G).nullable().optional(),
   })
   .strict()
   .refine((v) => (v.brandId === undefined) !== (v.brandName === undefined), { message: 'Send brandId or brandName, not both.' })
+  .refine((v) => !(v.sugarFree && (v.sugarG ?? 0) > 0), { message: 'A sugar-free drink has no sugar.', path: ['sugarG'] })
   .openapi('NewDrinkRequest');
 
 export const NewDrinkResponseSchema = z

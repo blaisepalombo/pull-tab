@@ -30,6 +30,8 @@ export interface NewDrinkInput {
   flavor: string;
   sizeMl: number | null;
   sugarFree: boolean;
+  caffeineMg: number | null;
+  sugarG: number | null;
 }
 
 export interface NewDrinkOutcome {
@@ -59,6 +61,8 @@ async function merge(db: Db, user: UserRow, input: NewDrinkInput, gtin: Gtin14, 
       flavor: input.flavor,
       sizeMl: input.sizeMl,
       sugarFree: input.sugarFree,
+      caffeineMg: input.caffeineMg,
+      sugarG: input.sugarG,
       reportedAt: nowIso(),
     };
     // The first submitter keeps the submission; later ones add what they saw, without their id.
@@ -128,6 +132,8 @@ export async function submitNewDrink(
     flavor: input.flavor,
     sizeMl: input.sizeMl,
     sugarFree: input.sugarFree,
+    caffeineMg: input.caffeineMg,
+    sugarG: input.sugarG,
     photo: null,
     alsoReported: [],
   };
@@ -150,7 +156,7 @@ export async function submitNewDrink(
       updatedAt: now,
     }),
     db.insert(drinkRegions).values({ drinkId, region: user.region }),
-    db.insert(variants).values({ gtin, drinkId, sizeMl: input.sizeMl, packCount: 1, country: user.region, caffeineMg: null, sugarG: null, updatedAt: now }),
+    db.insert(variants).values({ gtin, drinkId, sizeMl: input.sizeMl, packCount: 1, country: user.region, caffeineMg: input.caffeineMg, sugarG: input.sugarG, updatedAt: now }),
     db.insert(submissions).values({ id: crypto.randomUUID(), type: 'newDrink', payload: JSON.stringify(payload), status: 'pending', userId: user.id, createdAt: now, drinkId }),
   ];
   try {

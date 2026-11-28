@@ -3,10 +3,10 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, T
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
-import { NEW_DRINK_BRAND_MAX, NEW_DRINK_FLAVOR_MAX } from '@app/shared';
+import { NEW_DRINK_BRAND_MAX, NEW_DRINK_CAFFEINE_MAX_MG, NEW_DRINK_FLAVOR_MAX, NEW_DRINK_SUGAR_MAX_G } from '@app/shared';
 import type { BarcodeFormat } from '@app/shared/gtin';
 import { takeFrontPhoto } from '../src/addDrink/frontPhoto';
-import { canSubmit, submitNewDrink, type NewDrinkResult } from '../src/addDrink/submitNewDrink';
+import { canSubmit, parseCaffeine, parseSugar, submitNewDrink, type NewDrinkResult } from '../src/addDrink/submitNewDrink';
 import { useCatalog, useServices, useSession } from '../src/data/services';
 import { SIZE_CHOICES } from '../src/scan/SizeAnswerStore';
 import { minTapTarget, opacity, radius, size, space, stroke, text, useTheme } from '../src/theme';
@@ -50,7 +50,22 @@ export default function AddDrinkScreen() {
   const [flavor, setFlavor] = useState('');
   // Null is "not sure" (D-30): nothing chosen.
   const [sizeMl, setSizeMl] = useState<number | null>(null);
-  const [sugarFree, setSugarFree] = useState(false);
+  const [sugarFree, setSugarFreeState] = useState(false);
+  const [caffeine, setCaffeine] = useState('');
+  const [sugar, setSugarText] = useState('');
+  // Sugar-free and a sugar amount never disagree: setting one adjusts the other.
+  const setSugarFree = (on: boolean) => {
+    setSugarFreeState(on);
+    const g = parseSugar(sugar);
+    if (on && typeof g === 'number' && g > 0) setSugarText('');
+  };
+  const setSugar = (t: string) => {
+    setSugarText(t);
+    const g = parseSugar(t);
+    if (typeof g === 'number' && g > 0) setSugarFreeState(false);
+  };
+  const caffeineBad = parseCaffeine(caffeine) === 'invalid';
+  const sugarBad = parseSugar(sugar) === 'invalid';
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +85,7 @@ export default function AddDrinkScreen() {
     return [...starts, ...matches.filter((b) => !starts.includes(b))].slice(0, BRAND_SUGGESTIONS);
   }, [catalog, brandName, brandId]);
 
-  const form = { code, format, brandId, brandName, flavor, sizeMl, sugarFree, photoUri };
+  const form = { code, format, brandId, brandName, flavor, sizeMl, sugarFree, caffeine, sugar, photoUri };
   const ready = canSubmit(form) && !busy;
 
   const signInFirst = () => {
@@ -225,6 +240,47 @@ export default function AddDrinkScreen() {
               thumbColor={colors.card}
             />
           </Pressable>
+
+          <View style={{ gap: space.xs }}>
+            <Text variant="monoLabel" color="textMuted">
+              From the can, per can
+            </Text>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <View style={{ flex: 1, gap: space.xxs }}>
+                <Text variant="caption" color="textMuted" nativeID="caffeine-label">
+                  Caffeine, mg
+                </Text>
+                <TextInput
+                  accessibilityLabel="Caffeine in milligrams"
+                  value={caffeine}
+                  onChangeText={setCaffeine}
+                  keyboardType="decimal-pad"
+                  maxLength={6}
+                  style={input}
+                />
+              </View>
+              <View style={{ flex: 1, gap: space.xxs }}>
+                <Text variant="caption" color="textMuted" nativeID="sugar-label">
+                  Sugar, g
+                </Text>
+                <TextInput
+                  accessibilityLabel="Sugar in grams"
+                  value={sugar}
+                  onChangeText={setSugar}
+                  keyboardType="decimal-pad"
+                  maxLength={6}
+                  style={input}
+                />
+              </View>
+            </View>
+            <Text variant="caption" color={caffeineBad || sugarBad ? 'text' : 'textMuted'} accessibilityLiveRegion="polite">
+              {caffeineBad
+                ? `Caffeine is a number from 0 to ${NEW_DRINK_CAFFEINE_MAX_MG} mg.`
+                : sugarBad
+                  ? `Sugar is a number from 0 to ${NEW_DRINK_SUGAR_MAX_G} g.`
+                  : "Optional. Leave blank if the can doesn't say."}
+            </Text>
+          </View>
 
           {Platform.OS !== 'web' ? (
             <View style={{ gap: space.xs }}>

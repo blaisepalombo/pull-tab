@@ -56,10 +56,16 @@ describe('drinkFacts', () => {
   });
 
   it('says when nutrition data is missing', () => {
-    const d = drink(412);
+    const d = { ...drink(412), sugarFree: false };
     const facts = drinkFacts(d, variantsOf(d).map((v) => ({ ...v, caffeineMg: null, sugarG: null })));
     expect(facts.caffeine).toBe('Not on file');
     expect(facts.sugar).toBe('Not on file');
+  });
+
+  it('says "Sugar-free" for a sugar-free drink with no sugar amount, and the amount when there is one', () => {
+    const d = { ...drink(412), sugarFree: true };
+    expect(drinkFacts(d, variantsOf(d).map((v) => ({ ...v, sugarG: null }))).sugar).toBe('Sugar-free');
+    expect(drinkFacts(d, variantsOf(d).map((v) => ({ ...v, sugarG: 0 }))).sugar).toBe('0 g');
   });
 });
 

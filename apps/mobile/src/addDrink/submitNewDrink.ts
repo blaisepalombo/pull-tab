@@ -1,4 +1,4 @@
-import type { NewDrinkRequest, NewDrinkResponse } from '@app/shared';
+import { NEW_DRINK_CAFFEINE_MAX_MG, NEW_DRINK_SUGAR_MAX_G, type NewDrinkRequest, type NewDrinkResponse } from '@app/shared';
 import type { BarcodeFormat } from '@app/shared/gtin';
 import { ApiFailure, NetworkFailure } from '../data/api/ApiClient';
 import type { Services } from '../data/services';
@@ -17,6 +17,9 @@ export interface NewDrinkForm {
   /** Null for "Not sure" (D-30). */
   sizeMl: number | null;
   sugarFree: boolean;
+  /** As typed, per can. Blank is "not given" (D-30). */
+  caffeine: string;
+  sugar: string;
   /** A local front photo, EXIF already stripped, or null. */
   photoUri: string | null;
 }
@@ -40,9 +43,29 @@ export function quickAddToastText(res: Pick<NewDrinkResponse, 'merged' | 'brand'
   return addedToastText(res.log.addedToCollection ? 'added' : 'alreadyLogged', res.brand.name, res.drink.flavor);
 }
 
-/** A form that can be sent: a brand and a flavor, trimmed. */
-export function canSubmit(form: Pick<NewDrinkForm, 'brandId' | 'brandName' | 'flavor'>): boolean {
-  return (form.brandId !== null || form.brandName.trim().length > 0) && form.flavor.trim().length > 0;
+/**
+ * An amount typed off the can: null when blank, the number when it's plausible, or 'invalid'.
+ * A comma works as the decimal point.
+ */
+export function parseAmount(raw: string, max: number): number | null | 'invalid' {
+  const t = raw.trim().replace(',', '.');
+  if (t === '') return null;
+  if (!/^\d+(\.\d+)?$/.test(t)) return 'invalid';
+  const n = Number(t);
+  return n <= max ? n : 'invalid';
+}
+
+export const parseCaffeine = (raw: string) => parseAmount(raw, NEW_DRINK_CAFFEINE_MAX_MG);
+export const parseSugar = (raw: string) => parseAmount(raw, NEW_DRINK_SUGAR_MAX_G);
+
+/** A form that can be sent: a brand and a flavor, and any amounts plausible. */
+export function canSubmit(form: Pick<NewDrinkForm, 'brandId' | 'brandName' | 'flavor' | 'caffeine' | 'sugar'>): boolean {
+  return (
+    (form.brandId !== null || form.brandName.trim().length > 0) &&
+    form.flavor.trim().length > 0 &&
+    parseCaffeine(form.caffeine) !== 'invalid' &&
+    parseSugar(form.sugar) !== 'invalid'
+  );
 }
 
 /**
@@ -55,6 +78,8 @@ export async function submitNewDrink(s: Services, form: NewDrinkForm, now: Date,
   const session = s.auth.getSnapshot();
   if (!session) return { kind: 'needsSignIn' };
   if (!s.api) return { kind: 'noServer' };
+  const caffeine = parseCaffeine(form.caffeine);
+  const sugar = parseSugar(form.sugar);
   const body: NewDrinkRequest = {
     clientLogId,
     barcode: form.code,
@@ -64,6 +89,9 @@ export async function submitNewDrink(s: Services, form: NewDrinkForm, now: Date,
     flavor: form.flavor.trim(),
     sizeMl: form.sizeMl,
     sugarFree: form.sugarFree,
+    caffeineMg: caffeine === 'invalid' ? null : caffeine,
+    // Sugar-free with a sugar amount never goes out (the form keeps them apart too).
+    sugarG: sugar === 'invalid' || (form.sugarFree && sugar !== 0) ? null : sugar,
   };
   let res: NewDrinkResponse;
   try {

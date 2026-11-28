@@ -341,9 +341,20 @@ export interface NewDrinkPayload {
   flavor: string;
   sizeMl: number | null;
   sugarFree: boolean | null;
+  /** Per can, as the submitter read it off the can; null when not given (D-30). */
+  caffeineMg?: number | null;
+  sugarG?: number | null;
   photo: SubmittedPhoto | null;
   /** What later users reported for the same barcode (#14). Values and dates only, no user ids. */
-  alsoReported?: { brandName: string; flavor: string; sizeMl: number | null; sugarFree: boolean | null; reportedAt: IsoDateTime }[];
+  alsoReported?: {
+    brandName: string;
+    flavor: string;
+    sizeMl: number | null;
+    sugarFree: boolean | null;
+    caffeineMg?: number | null;
+    sugarG?: number | null;
+    reportedAt: IsoDateTime;
+  }[];
 }
 
 export interface PhotoPayload {

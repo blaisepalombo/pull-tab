@@ -65,6 +65,8 @@ export const submissionRoutes = router()
         flavor: body.flavor,
         sizeMl: body.sizeMl,
         sugarFree: body.sugarFree,
+        caffeineMg: body.caffeineMg ?? null,
+        sugarG: body.sugarG ?? null,
       },
       checkRateLimit,
     );

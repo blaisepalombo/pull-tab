@@ -219,6 +219,23 @@ describe('POST /submissions/new-drink (quick-add)', () => {
     expectError(await quickAdd({ barcode: '123', brandName: 'A' }), 400, 'invalid_barcode');
   });
 
+  it('stores caffeine and sugar as given on the variant and in the submission, and blank as null', async () => {
+    const { body } = await quickAdd({ barcode: upc('82000000040').code, brandName: 'Fizzwick', caffeineMg: 160, sugarG: 54.5 });
+    expect(body.variant).toMatchObject({ caffeineMg: 160, sugarG: 54.5 });
+    const sub = await env.DB.prepare('SELECT payload FROM submissions WHERE drink_id = ?').bind(body.drink.id).first<{ payload: string }>();
+    expect(JSON.parse(sub!.payload)).toMatchObject({ caffeineMg: 160, sugarG: 54.5 });
+    const blank = await quickAdd({ barcode: upc('82000000041').code, brandName: 'Fizzwick', flavor: 'Lime' });
+    expect(blank.body.variant).toMatchObject({ caffeineMg: null, sugarG: null });
+  });
+
+  it('refuses implausible amounts, and sugar on a sugar-free drink', async () => {
+    expectError(await quickAdd({ barcode: upc('82000000042').code, brandName: 'Fizzwick', caffeineMg: 501 }), 400, 'validation_failed');
+    expectError(await quickAdd({ barcode: upc('82000000042').code, brandName: 'Fizzwick', sugarG: -1 }), 400, 'validation_failed');
+    expectError(await quickAdd({ barcode: upc('82000000042').code, brandName: 'Fizzwick', sugarG: 101 }), 400, 'validation_failed');
+    expectError(await quickAdd({ barcode: upc('82000000042').code, brandName: 'Fizzwick', sugarFree: true, sugarG: 12 }), 400, 'validation_failed');
+    expect((await quickAdd({ barcode: upc('82000000042').code, brandName: 'Fizzwick', sugarFree: true, sugarG: 0 })).status).toBe(201);
+  });
+
   it('refuses an unknown brand id, an ambiguous 8-digit barcode, and too many adds', async () => {
     expectError(await quickAdd({ barcode: upc('82000000030').code, brandId: crypto.randomUUID() }), 404, 'not_found');
     expectError(await quickAdd({ barcode: '12345670', brandName: 'Fizzwick' }), 409, 'ambiguous_barcode');

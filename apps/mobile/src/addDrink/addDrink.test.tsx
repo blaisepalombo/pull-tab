@@ -263,6 +263,45 @@ describe('Add this drink form', () => {
   });
 });
 
+describe('caffeine and sugar from the can', () => {
+  it('sends them as numbers, blank as null', async () => {
+    const request = jest.fn(async () => response());
+    const s = await makeServices(request);
+    await renderWith(s, <AddDrinkScreen />);
+    await fillForm();
+    await fireEvent.changeText(screen.getByLabelText('Caffeine in milligrams'), '160');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: /Add to my collection/ }));
+    });
+    const body = (request.mock.calls[0] as unknown as [string, string, { body: Record<string, unknown> }])[2].body;
+    expect(body).toMatchObject({ caffeineMg: 160, sugarG: null });
+  });
+
+  it('keeps sugar-free and a sugar amount from contradicting each other', async () => {
+    const s = await makeServices(jest.fn());
+    await renderWith(s, <AddDrinkScreen />);
+    const toggle = () => screen.getByRole('switch', { name: 'Sugar-free' });
+    await fireEvent.press(toggle());
+    expect(toggle().props.accessibilityState.checked).toBe(true);
+    // Sugar above 0 turns sugar-free off.
+    await fireEvent.changeText(screen.getByLabelText('Sugar in grams'), '27');
+    expect(toggle().props.accessibilityState.checked).toBe(false);
+    // Turning sugar-free on clears the amount.
+    await fireEvent.press(toggle());
+    expect(toggle().props.accessibilityState.checked).toBe(true);
+    expect(screen.getByLabelText('Sugar in grams').props.value).toBe('');
+  });
+
+  it('holds the button and says why for an implausible amount', async () => {
+    const s = await makeServices(jest.fn());
+    await renderWith(s, <AddDrinkScreen />);
+    await fillForm();
+    await fireEvent.changeText(screen.getByLabelText('Caffeine in milligrams'), '900');
+    expect(screen.getByRole('button', { name: /Add to my collection/ })).toBeDisabled();
+    expect(screen.getByText('Caffeine is a number from 0 to 500 mg.')).toBeTruthy();
+  });
+});
+
 describe('pending drink display', () => {
   it('shows "Pending review" on the drink page, without brand progress', async () => {
     const s = await makeServices(jest.fn());

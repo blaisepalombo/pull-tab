@@ -52,6 +52,9 @@ export interface SizeSuggestionResponse {
 /** Longest brand and flavor a quick-add takes (#14). */
 export const NEW_DRINK_BRAND_MAX = 60;
 export const NEW_DRINK_FLAVOR_MAX = 80;
+/** Plausible amounts per can for what a user reads off the can (#14). Blank is null (D-30). */
+export const NEW_DRINK_CAFFEINE_MAX_MG = 500;
+export const NEW_DRINK_SUGAR_MAX_G = 100;
 
 export interface NewDrinkRequest {
   clientLogId: string;
@@ -64,6 +67,9 @@ export interface NewDrinkRequest {
   /** Null when the user tapped "Not sure" (D-30). */
   sizeMl: number | null;
   sugarFree: boolean;
+  /** Per can, as printed. Null or absent when not given. Sugar above 0 can't be sugar-free. */
+  caffeineMg?: number | null;
+  sugarG?: number | null;
 }
 
 export interface NewDrinkResponse {
