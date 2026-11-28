@@ -32,11 +32,13 @@ export default function RateScreen() {
 
 function NotHere() {
   const router = useRouter();
+  const session = useSession();
   return (
     <Screen>
       <View style={{ gap: space.md }}>
         <ScreenHeader title="Rate it" small />
-        <Text variant="body">This log isn't on this phone.</Text>
+        <Text variant="body">{session ? "This log isn't on this phone." : 'Sign in to rate this.'}</Text>
+        {!session ? <Button label="Sign in" onPress={() => router.replace('/sign-in')} /> : null}
         <Button kind="outline" label="Close" onPress={() => router.back()} />
       </View>
     </Screen>
@@ -141,8 +143,9 @@ function RateForm({ log }: { log: LogRecord }) {
               <View style={{ gap: space.xs }}>
                 <Text variant="bodySmall">Clear this rating and its note?</Text>
                 <View style={{ flexDirection: 'row', gap: space.sm }}>
-                  <Button kind="outline" label="Clear" disabled={busy} onPress={() => void save(null)} />
-                  <Button kind="plain" label="Keep it" onPress={() => setConfirmClear(false)} />
+                  {/* Keeping it is the stronger choice; clearing is the quiet one. */}
+                  <Button kind="outline" label="Keep it" onPress={() => setConfirmClear(false)} />
+                  <Button kind="plain" label="Clear" disabled={busy} onPress={() => void save(null)} />
                 </View>
               </View>
             ) : (
