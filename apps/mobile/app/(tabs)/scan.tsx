@@ -3,7 +3,8 @@ import { AppState, Linking, Platform, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useCatalog } from '../../src/data/services';
+import { lastLog } from '../../src/data/collection/ratings';
+import { useCatalog, useCollection } from '../../src/data/services';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
 import { SizePrompt } from '../../src/scan/SizePrompt';
 import { useScanHandler, type ScanNotice } from '../../src/scan/useScanHandler';
@@ -153,7 +154,9 @@ function PermissionPanel({ loading, canAsk, onAllow }: { loading: boolean; canAs
 }
 
 function NoticeLine({ notice }: { notice: ScanNotice }) {
+  const router = useRouter();
   const catalog = useCatalog();
+  const snapshot = useCollection();
   if (notice.kind === 'looking') {
     return (
       <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
@@ -170,6 +173,8 @@ function NoticeLine({ notice }: { notice: ScanNotice }) {
   }
   const drink = catalog.drink(notice.drinkId);
   const brand = drink ? catalog.brand(drink.brandId)?.name : undefined;
+  // The log just made is this drink's newest.
+  const justLogged = lastLog(snapshot, notice.drinkId);
   return (
     <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
       <View style={{ gap: space.xxs }}>
@@ -177,6 +182,11 @@ function NoticeLine({ notice }: { notice: ScanNotice }) {
         {drink ? <Text variant="bodySmall" color="textMuted">{[brand, drink.flavor].filter(Boolean).join(' ')}. It's already in your collection.</Text> : null}
       </View>
       {notice.askSize ? <SizePrompt gtin={notice.gtin} /> : null}
+      {justLogged ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button kind="outline" label="Rate this one" onPress={() => router.push(`/rate/${justLogged.clientLogId}`)} />
+        </View>
+      ) : null}
     </View>
   );
 }

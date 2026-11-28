@@ -187,15 +187,13 @@ export const collection = sqliteTable(
       .references(() => drinks.id, { onDelete: 'restrict' }),
     firstLoggedAt: text('first_logged_at').notNull(),
     firstVariantGtin: text('first_variant_gtin').notNull(),
-    rating: integer('rating'),
-    notes: text('notes'),
+    /** Bumped when a log of this drink is rated (D-35), so sync picks up the new average. */
     updatedAt: text('updated_at').notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.drinkId] }),
     index('collection_user_first_logged_idx').on(t.userId, t.firstLoggedAt, t.drinkId),
     index('collection_user_updated_idx').on(t.userId, t.updatedAt, t.drinkId),
-    check('collection_rating_range', sql`${t.rating} IS NULL OR ${t.rating} BETWEEN 1 AND 5`),
   ],
 );
 
@@ -216,12 +214,18 @@ export const sightings = sqliteTable(
     clientLogId: text('client_log_id').notNull(),
     /** Whether this log added the drink to the collection, so a retried request gets the same answer. */
     createdCollection: bool('created_collection').notNull(),
+    /** This log's rating, 1-5 (D-35). Averaged per drink on read; never counted or totalled (D-12). */
+    rating: integer('rating'),
+    note: text('note'),
+    /** When the rating was last set or cleared on the phone. The newest wins. */
+    ratedAt: text('rated_at'),
     createdAt: text('created_at').notNull(),
   },
   (t) => [
     uniqueIndex('sightings_user_client_log_idx').on(t.userId, t.clientLogId),
     index('sightings_user_drink_idx').on(t.userId, t.drinkId, t.seenAt),
     index('sightings_seen_at_idx').on(t.seenAt),
+    check('sightings_rating_range', sql`${t.rating} IS NULL OR ${t.rating} BETWEEN 1 AND 5`),
     check('sightings_geohash5_len', sql`${t.geohash5} IS NULL OR length(${t.geohash5}) <= 5`),
   ],
 );

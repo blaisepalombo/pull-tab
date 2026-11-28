@@ -35,7 +35,6 @@ export const logMoment = {
     fromScale: 1.9,
     /** The scale dips to this just before settling at 1, for a slight press. */
     settleScale: 0.96,
-    rotationDeg: -8,
     easing: [0.3, 0.7, 0.3, 1] as Bezier,
     /** Fired when the stamp touches down (expo-haptics ImpactFeedbackStyle). */
     haptic: 'heavy',

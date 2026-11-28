@@ -7,11 +7,12 @@
 import type { BarcodeFormat, Gtin14, LogResult } from '@app/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { toCollectionEntry, toSighting } from '../db/mappers';
+import { toSighting } from '../db/mappers';
 import { collection, sightings, variants } from '../db/schema';
 import { ApiProblem } from '../lib/errors';
 import { nowIso } from '../lib/time';
 import { barcodeCandidates } from './catalog';
+import { loadEntry } from './ratings';
 
 export interface LogInput {
   clientLogId: string;
@@ -43,14 +44,12 @@ async function replay(
   if (!candidates.includes(sighting.gtin as Gtin14)) {
     throw new ApiProblem(409, 'client_log_id_conflict', 'This clientLogId was already used for a different barcode.');
   }
-  const entry = await db.query.collection.findFirst({
-    where: and(eq(collection.userId, userId), eq(collection.drinkId, sighting.drinkId)),
-  });
+  const entry = await loadEntry(db, userId, sighting.drinkId);
   if (!entry) throw new Error('Collection row missing for an existing sighting.');
   return {
     created: false,
     result: {
-      entry: toCollectionEntry(entry),
+      entry,
       sighting: toSighting(sighting),
       addedToCollection: sighting.createdCollection,
       newBadges: [],
@@ -129,14 +128,12 @@ export async function logDrink(
   // Lost a race with a concurrent request carrying the same clientLogId.
   if (sighting.id !== sightingId) return replay(db, userId, sighting, candidates);
 
-  const entry = await db.query.collection.findFirst({
-    where: and(eq(collection.userId, userId), eq(collection.drinkId, variant.drinkId)),
-  });
+  const entry = await loadEntry(db, userId, variant.drinkId);
   if (!entry) throw new Error('Collection row missing after insert.');
   return {
     created: true,
     result: {
-      entry: toCollectionEntry(entry),
+      entry,
       sighting: toSighting(sighting),
       addedToCollection: sighting.createdCollection,
       newBadges: [],

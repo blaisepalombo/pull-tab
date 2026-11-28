@@ -1,23 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { CollectionEntry, Drink } from '@app/shared/types';
-import { NOTES_MAX_LENGTH } from '../../src/data/collection/CollectionStore';
-import { useCatalog, useCollection, useServices } from '../../src/data/services';
+import { averageRating, formatAverage } from '../../src/data/collection/ratings';
+import { useCatalog, useCollection } from '../../src/data/services';
 import { CanIllustration } from '../../src/drink/CanIllustration';
 import { canShapeFor } from '../../src/drink/canShape';
 import { creditLine } from '../../src/drink/credit';
 import { drinkFacts } from '../../src/drink/drinkFacts';
 import { drinkTags } from '../../src/drink/tags';
+import { YourRatings } from '../../src/drink/YourRatings';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
-import { radius, size, space, stroke, text, useTheme } from '../../src/theme';
+import { radius, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { BackButton } from '../../src/ui/BackButton';
-import { RatingMarks } from '../../src/ui/RatingMarks';
 import { RuledTable, type Row } from '../../src/ui/RuledTable';
 import { Stamp } from '../../src/ui/Stamp';
-import { platformText, Text } from '../../src/ui/Text';
+import { Text } from '../../src/ui/Text';
 import { WholeWordHeading } from '../../src/ui/WholeWordHeading';
 
 export default function DrinkScreen() {
@@ -25,9 +23,9 @@ export default function DrinkScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const services = useServices();
   const catalog = useCatalog();
-  const { entries } = useCollection();
+  const collection = useCollection();
+  const { entries } = collection;
 
   const drink = id ? catalog.drink(id) : undefined;
 
@@ -54,17 +52,9 @@ export default function DrinkScreen() {
     { label: 'Sizes', value: facts.sizes },
     { label: 'Barcodes', value: facts.barcodes },
   ];
-  if (entry) {
-    rows.push({
-      label: 'Rating',
-      value: (
-        <RatingMarks
-          value={entry.rating}
-          onChange={(rating) => void services.collection.update(drink.id, { rating }, new Date().toISOString())}
-        />
-      ),
-    });
-  }
+  // Your average of rated logs, never with a count (D-35, D-12).
+  const average = entry ? averageRating(collection, drink.id) : null;
+  if (average !== null) rows.push({ label: 'Your average', value: formatAverage(average) });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -132,80 +122,12 @@ export default function DrinkScreen() {
             {drink.flavor}
           </WholeWordHeading>
           <RuledTable rows={rows} />
-          {entry ? <Notes drink={drink} entry={entry} /> : null}
+          {entry ? <YourRatings drinkId={drink.id} /> : null}
         </View>
         <Text variant="caption" color="textMuted">
           {creditLine(drink)}
         </Text>
       </ScrollView>
-    </View>
-  );
-}
-
-function Notes({ drink, entry }: { drink: Drink; entry: CollectionEntry }) {
-  const { collection } = useServices();
-  const { colors } = useTheme();
-  const [value, setValue] = useState(entry.notes ?? '');
-  const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
-  const latest = useRef({ value, saved: entry.notes ?? '' });
-  latest.current = { value, saved: entry.notes ?? '' };
-
-  // Leaving the screen doesn't always blur the field first, so save on the way out too.
-  useEffect(
-    () => () => {
-      const { value: v, saved } = latest.current;
-      if (saved !== v.trim()) void collection.update(drink.id, { notes: v }, new Date().toISOString()).catch(() => undefined);
-    },
-    [collection, drink.id],
-  );
-
-  const save = async () => {
-    if ((entry.notes ?? '') === value.trim()) return;
-    try {
-      await collection.update(drink.id, { notes: value }, new Date().toISOString());
-      setStatus('saved');
-    } catch {
-      setStatus('error');
-    }
-  };
-
-  return (
-    <View style={{ gap: space.xxs }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text variant="monoLabel" color="textMuted" nativeID="notes-label">
-          Notes
-        </Text>
-        {status !== 'idle' ? (
-          <Text variant="monoLabel" color="textMuted" accessibilityLiveRegion="polite">
-            {status === 'saved' ? 'Saved' : 'Not saved. Tap outside the box to try again.'}
-          </Text>
-        ) : null}
-      </View>
-      <TextInput
-        accessibilityLabelledBy="notes-label"
-        accessibilityLabel="Notes"
-        value={value}
-        onChangeText={(t) => {
-          setValue(t);
-          setStatus('idle');
-        }}
-        onBlur={() => void save()}
-        placeholder="How was it?"
-        placeholderTextColor={colors.textMuted}
-        maxLength={NOTES_MAX_LENGTH}
-        multiline
-        style={{
-          ...text.body,
-          ...platformText,
-          color: colors.text,
-          minHeight: size.notesMinHeight,
-          textAlignVertical: 'top',
-          borderWidth: stroke.hairline,
-          borderColor: colors.line,
-          borderRadius: radius.control,
-          padding: space.sm,
-        }}
-      />
     </View>
   );
 }

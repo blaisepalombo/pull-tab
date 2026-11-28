@@ -55,8 +55,6 @@ export const can = {
 export const opacity = {
   /** Pressed state for text buttons and cards. */
   pressed: 0.6,
-  /** Backdrop behind the large stamp, so it reads over the can. */
-  stampBackdrop: 0.6,
   /** Disabled controls. */
   disabled: 0.4,
 } as const;

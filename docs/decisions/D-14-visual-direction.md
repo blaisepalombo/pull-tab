@@ -8,4 +8,5 @@
 **Follows from this:**
 - **Light paper is the primary theme.** A dark "ink" theme is derived from it, not the other way around (this updates principle 7 in `design-principles.md`).
 - The stamp is the signature moment: it lands on the drink card when you log a can (D-16).
+- **Update, 2026-11-27 (owner):** the stamp is now a straight, subtle "Logged" mark in a quiet green (`logged` on `loggedWash`), not a tilted cobalt stamp. The landing animation stays, without the tilt. See `design-principles.md` → Signature elements.
 - Tokens are recorded in `design-principles.md` → Direction, and get built into `packages/shared/tokens`.

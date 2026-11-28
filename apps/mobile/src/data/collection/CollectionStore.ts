@@ -1,8 +1,9 @@
 import type { Gtin14 } from '@app/shared/gtin';
-import type { CollectionEntry, Id, IsoDateTime, LogRequest, UpdateEntryRequest } from '@app/shared/types';
+import type { CollectionEntry, Id, IsoDateTime, LogRequest, RatedLog, RateLogResult } from '@app/shared/types';
 import { Emitter, type KeyValueStorage } from '../storage';
+import { RATING_MAX, type LogRecord, type PendingRating } from './ratings';
 
-/** Matches the API's limit for notes. */
+/** Matches the API's limit for a rating's note. */
 export const NOTES_MAX_LENGTH = 500;
 
 /**
@@ -20,6 +21,10 @@ export interface CollectionSnapshot {
   userId: Id | null;
   entries: ReadonlyMap<Id, CollectionEntry>;
   history: ReadonlyMap<Id, LogHistory>;
+  /** Your logs by `clientLogId`, each with its own rating (D-35). */
+  logs: ReadonlyMap<string, LogRecord>;
+  /** Drinks whose every rating is on the phone, so their average is worked out here. */
+  ratingsKnown: ReadonlySet<Id>;
 }
 
 /** A log waiting to be sent to `POST /collection`. `drinkId` is local only (older saves lack it). */
@@ -31,8 +36,9 @@ interface Persisted {
   entries: CollectionEntry[];
   outbox: QueuedLog[];
   history?: (LogHistory & { drinkId: Id })[];
-  /** Rating and notes edits not yet sent to `PATCH /collection/:drinkId`. */
-  pendingUpdates?: { drinkId: Id; patch: UpdateEntryRequest }[];
+  logs?: LogRecord[];
+  pendingRatings?: PendingRating[];
+  ratingsKnown?: Id[];
 }
 
 export interface LogInput {
@@ -41,20 +47,26 @@ export interface LogInput {
   seenAt: IsoDateTime;
 }
 
+export interface RatingInput {
+  /** 1-5, or null to clear the rating and its note. */
+  rating: number | null;
+  note: string | null;
+}
+
 export class CollectionError extends Error {}
 
-const EMPTY: CollectionSnapshot = { userId: null, entries: new Map(), history: new Map() };
+const EMPTY: CollectionSnapshot = { userId: null, entries: new Map(), history: new Map(), logs: new Map(), ratingsKnown: new Set() };
 
 /**
- * The signed-in user's collection, kept on the phone (D-04, D-11). Every log is queued in
- * an outbox and every rating/notes edit in a pending list; `CollectionSync` sends them and
- * merges the server's list back. The first log of a drink adds the entry right away, so the
- * "added" moment never waits on the network.
+ * The signed-in user's collection, kept on the phone (D-04, D-11). Every log is queued in an
+ * outbox and every rating in a pending list, keyed by the log's `clientLogId` (D-35);
+ * `CollectionSync` sends them and merges the server's list back. The first log of a drink adds
+ * the entry right away, so the "added" moment never waits on the network.
  */
 export class CollectionStore extends Emitter {
   private snapshot: CollectionSnapshot = EMPTY;
   private outboxItems: QueuedLog[] = [];
-  private pendingUpdates = new Map<Id, UpdateEntryRequest>();
+  private pending = new Map<string, PendingRating>();
   /** Bumped by every setUser call, so a slower earlier load can't overwrite a later one. */
   private generation = 0;
 
@@ -71,16 +83,16 @@ export class CollectionStore extends Emitter {
     return this.outboxItems;
   }
 
-  pending(): [Id, UpdateEntryRequest][] {
-    return [...this.pendingUpdates];
+  pendingRatings(): PendingRating[] {
+    return [...this.pending.values()];
   }
 
-  /** Called after the user logs or edits (not after server merges), so sync can start. */
+  /** Called after the user logs or rates (not after server merges), so sync can start. */
   onLocalChange: () => void = () => undefined;
 
   /** True when anything is waiting to be sent. */
   hasUnsent(): boolean {
-    return this.outboxItems.length > 0 || this.pendingUpdates.size > 0;
+    return this.outboxItems.length > 0 || this.pending.size > 0;
   }
 
   /** Switches to a user's saved collection, or clears it for a guest. */
@@ -90,7 +102,7 @@ export class CollectionStore extends Emitter {
     if (userId === this.snapshot.userId) return;
     if (!userId) {
       this.outboxItems = [];
-      this.pendingUpdates = new Map();
+      this.pending = new Map();
       this.publish(EMPTY);
       return;
     }
@@ -100,44 +112,56 @@ export class CollectionStore extends Emitter {
     if (raw && !saved) await this.storage.remove(key(userId));
     if (generation !== this.generation) return;
     this.outboxItems = saved?.outbox ?? [];
-    this.pendingUpdates = new Map((saved?.pendingUpdates ?? []).map((u) => [u.drinkId, u.patch]));
-    const entries = saved?.entries ?? [];
+    this.pending = new Map((saved?.pendingRatings ?? []).map((p) => [p.clientLogId, p]));
+    // Saves from before D-35 carry rating/notes on entries and no average; the next sync fixes them.
+    const entries = (saved?.entries ?? []).map((e) => ({ ...e, averageRating: e.averageRating ?? null, lastLog: e.lastLog ?? null }));
     // Collections saved before history existed count each entry as one log.
     const history = saved?.history ?? entries.map((e) => ({ drinkId: e.drinkId, count: 1, lastLoggedAt: e.firstLoggedAt }));
+    // Logs still in the outbox are logs made here, even in saves from before logs were kept.
+    const logs = new Map((saved?.logs ?? []).map((l) => [l.clientLogId, l]));
+    for (const q of this.outboxItems) {
+      if (q.drinkId && !logs.has(q.clientLogId)) logs.set(q.clientLogId, newLog(q.clientLogId, q.drinkId, q.seenAt));
+    }
     this.publish({
       userId,
       entries: new Map(entries.map((e) => [e.drinkId, e])),
       history: new Map(history.map(({ drinkId, count, lastLoggedAt }) => [drinkId, { count, lastLoggedAt }])),
+      logs,
+      ratingsKnown: new Set(saved?.ratingsKnown ?? []),
     });
   }
 
-  /** Logs a drink. `addedToCollection` is true only the first time (it triggers the stamp moment). */
-  async log(input: LogInput): Promise<{ addedToCollection: boolean; entry: CollectionEntry }> {
+  /**
+   * Logs a drink. `addedToCollection` is true only the first time (it triggers the stamp moment).
+   * `clientLogId` names this log, so it can be rated.
+   */
+  async log(input: LogInput): Promise<{ addedToCollection: boolean; entry: CollectionEntry; clientLogId: string }> {
     const userId = this.requireUser();
-    this.outboxItems = [
-      ...this.outboxItems,
-      { clientLogId: this.newId(), barcode: input.gtin, format: 'gtin14', seenAt: input.seenAt, drinkId: input.drinkId },
-    ];
+    const clientLogId = this.newId();
+    this.outboxItems = [...this.outboxItems, { clientLogId, barcode: input.gtin, format: 'gtin14', seenAt: input.seenAt, drinkId: input.drinkId }];
     const history = this.withLog(input.drinkId, input.seenAt);
+    const logs = new Map(this.snapshot.logs).set(clientLogId, newLog(clientLogId, input.drinkId, input.seenAt));
     const existing = this.snapshot.entries.get(input.drinkId);
     if (existing) {
-      this.publish({ ...this.snapshot, history });
+      this.publish({ ...this.snapshot, history, logs });
       await this.save(userId);
       this.onLocalChange();
-      return { addedToCollection: false, entry: existing };
+      return { addedToCollection: false, entry: existing, clientLogId };
     }
     const entry: CollectionEntry = {
       drinkId: input.drinkId,
       firstLoggedAt: input.seenAt,
       firstVariantGtin: input.gtin,
-      rating: null,
-      notes: null,
+      averageRating: null,
+      lastLog: { clientLogId, seenAt: input.seenAt, rating: null, note: null, ratedAt: null },
       updatedAt: input.seenAt,
     };
-    this.publish({ userId, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), history });
+    // A drink first logged here has all its ratings here, so its average is worked out locally.
+    const ratingsKnown = new Set(this.snapshot.ratingsKnown).add(input.drinkId);
+    this.publish({ ...this.snapshot, userId, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), history, logs, ratingsKnown });
     await this.save(userId);
     this.onLocalChange();
-    return { addedToCollection: true, entry };
+    return { addedToCollection: true, entry, clientLogId };
   }
 
   private withLog(drinkId: Id, seenAt: IsoDateTime): Map<Id, LogHistory> {
@@ -146,27 +170,21 @@ export class CollectionStore extends Emitter {
     return new Map(this.snapshot.history).set(drinkId, { count: (prev?.count ?? 0) + 1, lastLoggedAt });
   }
 
-  /** Sets rating (whole number 1–5, or null) and notes (trimmed, empty clears them). */
-  async update(drinkId: Id, patch: UpdateEntryRequest, now: IsoDateTime): Promise<CollectionEntry> {
+  /**
+   * Saves (or, with a null rating, clears) one log's rating (D-35). Applied here at once and
+   * queued for the server; the note is trimmed, and empty clears it.
+   */
+  async rate(clientLogId: string, input: RatingInput, now: IsoDateTime): Promise<LogRecord> {
     const userId = this.requireUser();
-    const existing = this.snapshot.entries.get(drinkId);
-    if (!existing) throw new CollectionError('That drink is not in your collection.');
-    const next: CollectionEntry = { ...existing, updatedAt: now };
-    if (patch.rating !== undefined) {
-      const r = patch.rating;
-      if (r !== null && (!Number.isInteger(r) || r < 1 || r > 5)) throw new CollectionError('Rating must be 1 to 5.');
-      next.rating = r;
-    }
-    if (patch.notes !== undefined) {
-      const notes = patch.notes?.trim() ?? '';
-      if (notes.length > NOTES_MAX_LENGTH) throw new CollectionError(`Notes can be up to ${NOTES_MAX_LENGTH} characters.`);
-      next.notes = notes === '' ? null : notes;
-    }
-    const queued = { ...this.pendingUpdates.get(drinkId) };
-    if (patch.rating !== undefined) queued.rating = next.rating;
-    if (patch.notes !== undefined) queued.notes = next.notes;
-    this.pendingUpdates = new Map(this.pendingUpdates).set(drinkId, queued);
-    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(drinkId, next) });
+    const log = this.snapshot.logs.get(clientLogId);
+    if (!log) throw new CollectionError('That log is not on this phone.');
+    const { rating } = input;
+    if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > RATING_MAX)) throw new CollectionError('Rating must be 1 to 5.');
+    const note = rating === null ? null : input.note?.trim() || null;
+    if (note && note.length > NOTES_MAX_LENGTH) throw new CollectionError(`Notes can be up to ${NOTES_MAX_LENGTH} characters.`);
+    const next: LogRecord = { ...log, rating, note, ratedAt: now };
+    this.pending = new Map(this.pending).set(clientLogId, { clientLogId, drinkId: log.drinkId, rating, note, ratedAt: now });
+    this.publish({ ...this.snapshot, logs: new Map(this.snapshot.logs).set(clientLogId, next) });
     await this.save(userId);
     this.onLocalChange();
     return next;
@@ -175,11 +193,13 @@ export class CollectionStore extends Emitter {
   // ---- Server reconciliation (CollectionSync). Each call names the user it was made for and
   // does nothing if the store has switched users since.
 
-  /** The server accepted a queued log; its entry is the authority, with unsent edits on top. */
+  /** The server accepted a queued log; its entry is the authority. */
   async ackLog(userId: Id, clientLogId: string, entry: CollectionEntry): Promise<void> {
     if (!this.isCurrent(userId)) return;
     this.outboxItems = this.outboxItems.filter((l) => l.clientLogId !== clientLogId);
-    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, this.overlay(entry)) });
+    const logs = new Map(this.snapshot.logs);
+    this.takeLastLog(logs, entry);
+    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), logs });
     await this.save(userId);
   }
 
@@ -190,49 +210,90 @@ export class CollectionStore extends Emitter {
     await this.save(userId);
   }
 
-  /** The server applied an edit. Keeps any newer edit made while the request was in flight. */
-  async ackUpdate(userId: Id, drinkId: Id, sent: UpdateEntryRequest, entry: CollectionEntry): Promise<void> {
+  /**
+   * The server applied (or, holding a newer one, kept its own) rating. Keeps a newer change made
+   * while the request was in flight, and takes the server's average for the drink.
+   */
+  async ackRating(userId: Id, sent: PendingRating, result: RateLogResult): Promise<void> {
     if (!this.isCurrent(userId)) return;
-    const current = this.pendingUpdates.get(drinkId);
-    if (current && JSON.stringify(current) === JSON.stringify(sent)) {
-      this.pendingUpdates = new Map(this.pendingUpdates);
-      this.pendingUpdates.delete(drinkId);
+    const current = this.pending.get(sent.clientLogId);
+    let logs = this.snapshot.logs;
+    if (current && current.ratedAt === sent.ratedAt) {
+      this.pending = new Map(this.pending);
+      this.pending.delete(sent.clientLogId);
+      // The server kept a newer rating from another phone: show that one.
+      const log = logs.get(sent.clientLogId);
+      if (log && result.log && result.log.ratedAt > sent.ratedAt) logs = new Map(logs).set(log.clientLogId, fromServer(result.log));
     }
-    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(drinkId, this.overlay(entry)) });
+    const entry = this.snapshot.entries.get(sent.drinkId);
+    const entries = entry ? new Map(this.snapshot.entries).set(sent.drinkId, { ...entry, averageRating: result.averageRating }) : this.snapshot.entries;
+    this.publish({ ...this.snapshot, entries, logs });
     await this.save(userId);
   }
 
-  async dropUpdate(userId: Id, drinkId: Id): Promise<void> {
+  /** A rating the server will never take (its log was refused). */
+  async dropRating(userId: Id, clientLogId: string): Promise<void> {
     if (!this.isCurrent(userId)) return;
-    this.pendingUpdates = new Map(this.pendingUpdates);
-    this.pendingUpdates.delete(drinkId);
+    this.pending = new Map(this.pending);
+    this.pending.delete(clientLogId);
     await this.save(userId);
   }
 
   /**
-   * Replaces the collection with the server's list (`GET /collection`), keeping entries whose
-   * first log hasn't been sent yet and laying unsent edits on top.
+   * Lays the server's rated logs of a drink over the phone's (`GET /collection/:drinkId/ratings`).
+   * Unsent changes win. With `complete`, a rating here the server doesn't list was cleared
+   * elsewhere, and from then on the drink's average is worked out here.
    */
+  async mergeRatings(userId: Id, drinkId: Id, serverLogs: RatedLog[], complete: boolean): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    const logs = new Map(this.snapshot.logs);
+    const listed = new Set(serverLogs.map((l) => l.clientLogId));
+    for (const l of serverLogs) if (!this.pending.has(l.clientLogId)) logs.set(l.clientLogId, fromServer(l));
+    if (complete) {
+      for (const l of logs.values()) {
+        const sent = !this.outboxItems.some((q) => q.clientLogId === l.clientLogId);
+        if (l.drinkId === drinkId && l.rating !== null && !listed.has(l.clientLogId) && !this.pending.has(l.clientLogId) && sent) {
+          logs.set(l.clientLogId, { ...l, rating: null, note: null });
+        }
+      }
+    }
+    const ratingsKnown = complete ? new Set(this.snapshot.ratingsKnown).add(drinkId) : this.snapshot.ratingsKnown;
+    this.publish({ ...this.snapshot, logs, ratingsKnown });
+    await this.save(userId);
+  }
+
+  /** Replaces the collection with the server's list (`GET /collection`), keeping entries whose first log hasn't been sent yet. */
   async mergeServer(userId: Id, serverEntries: CollectionEntry[]): Promise<void> {
     if (!this.isCurrent(userId)) return;
     const waiting = new Set(this.outboxItems.map((l) => l.drinkId).filter((id): id is Id => !!id));
     const entries = new Map<Id, CollectionEntry>();
-    for (const e of serverEntries) entries.set(e.drinkId, this.overlay(e));
+    for (const e of serverEntries) entries.set(e.drinkId, e);
     for (const [id, e] of this.snapshot.entries) if (!entries.has(id) && waiting.has(id)) entries.set(id, e);
     const history = new Map(this.snapshot.history);
     for (const e of entries.values()) if (!history.has(e.drinkId)) history.set(e.drinkId, { count: 1, lastLoggedAt: e.firstLoggedAt });
-    this.publish({ userId, entries, history });
+    const logs = new Map(this.snapshot.logs);
+    for (const e of serverEntries) this.takeLastLog(logs, e);
+    // A drink rated on another phone since its ratings were fetched: the server's average is newer.
+    const ratingsKnown = new Set(this.snapshot.ratingsKnown);
+    for (const e of serverEntries) {
+      const prev = this.snapshot.entries.get(e.drinkId);
+      const local = [...this.pending.values()].some((p) => p.drinkId === e.drinkId);
+      if (prev && prev.updatedAt !== e.updatedAt && !local && prev.averageRating !== e.averageRating) ratingsKnown.delete(e.drinkId);
+    }
+    this.publish({ ...this.snapshot, userId, entries, history, logs, ratingsKnown });
     await this.save(userId);
   }
 
-  private overlay(entry: CollectionEntry): CollectionEntry {
-    const patch = this.pendingUpdates.get(entry.drinkId);
-    if (!patch) return entry;
-    return {
-      ...entry,
-      ...(patch.rating !== undefined ? { rating: patch.rating } : null),
-      ...(patch.notes !== undefined ? { notes: patch.notes } : null),
-    };
+  /**
+   * Keeps the server's most recent log of a drink, so "Rate your last log" works on a phone that
+   * didn't make it. An unsent change to that log wins, and so does a newer rating made here.
+   */
+  private takeLastLog(logs: Map<string, LogRecord>, entry: CollectionEntry): void {
+    const last = entry.lastLog;
+    if (!last || this.pending.has(last.clientLogId)) return;
+    const here = logs.get(last.clientLogId);
+    if (here?.ratedAt && (!last.ratedAt || here.ratedAt > last.ratedAt)) return;
+    logs.set(last.clientLogId, { clientLogId: last.clientLogId, drinkId: entry.drinkId, seenAt: last.seenAt, rating: last.rating, note: last.note, ratedAt: last.ratedAt });
   }
 
   private isCurrent(userId: Id): boolean {
@@ -253,7 +314,9 @@ export class CollectionStore extends Emitter {
       entries: [...this.snapshot.entries.values()],
       outbox: this.outboxItems,
       history: [...this.snapshot.history].map(([drinkId, h]) => ({ drinkId, ...h })),
-      pendingUpdates: [...this.pendingUpdates].map(([drinkId, patch]) => ({ drinkId, patch })),
+      logs: [...this.snapshot.logs.values()],
+      pendingRatings: [...this.pending.values()],
+      ratingsKnown: [...this.snapshot.ratingsKnown],
     };
     await this.storage.set(key(userId), JSON.stringify(data));
   }
@@ -264,39 +327,45 @@ export class CollectionStore extends Emitter {
   }
 }
 
+function newLog(clientLogId: string, drinkId: Id, seenAt: IsoDateTime): LogRecord {
+  return { clientLogId, drinkId, seenAt, rating: null, note: null, ratedAt: null };
+}
+
+function fromServer(l: RatedLog): LogRecord {
+  return { clientLogId: l.clientLogId, drinkId: l.drinkId, seenAt: l.seenAt, rating: l.rating, note: l.note, ratedAt: l.ratedAt };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const isRatingOrNull = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= RATING_MAX);
+
+const validLog = (l: unknown): l is LogRecord =>
+  isObject(l) && isStr(l.clientLogId) && isStr(l.drinkId) && isStr(l.seenAt) && isRatingOrNull(l.rating) && (l.note === null || isStr(l.note)) && (l.ratedAt === null || isStr(l.ratedAt));
+
+const validPending = (p: unknown): p is PendingRating =>
+  isObject(p) && isStr(p.clientLogId) && isStr(p.drinkId) && isRatingOrNull(p.rating) && (p.note === null || isStr(p.note)) && isStr(p.ratedAt);
+
 /** Saved data from an older or broken build is dropped rather than trusted. */
 function parsePersisted(raw: string | null): Persisted | null {
   if (!raw) return null;
   try {
     const data: unknown = JSON.parse(raw);
-    if (typeof data !== 'object' || data === null) return null;
-    const { entries, outbox, history, pendingUpdates } = data as Record<string, unknown>;
+    if (!isObject(data)) return null;
+    const { entries, outbox, history, logs, pendingRatings, ratingsKnown } = data;
     if (!Array.isArray(entries) || !Array.isArray(outbox)) return null;
-    const validEntry = (e: unknown) =>
-      typeof e === 'object' && e !== null && typeof (e as CollectionEntry).drinkId === 'string' && typeof (e as CollectionEntry).firstLoggedAt === 'string';
+    const validEntry = (e: unknown) => isObject(e) && isStr(e.drinkId) && isStr(e.firstLoggedAt);
     if (!entries.every(validEntry)) return null;
-    const validHistory = (h: unknown) =>
-      typeof h === 'object' &&
-      h !== null &&
-      typeof (h as { drinkId: unknown }).drinkId === 'string' &&
-      Number.isInteger((h as LogHistory).count) &&
-      typeof (h as LogHistory).lastLoggedAt === 'string';
-    // History only orders the grid, so a bad one is rebuilt from the entries rather than
-    // costing the user their collection or unsent logs.
+    const validHistory = (h: unknown) => isObject(h) && isStr(h.drinkId) && Number.isInteger(h.count) && isStr(h.lastLoggedAt);
+    // History, logs and unsent ratings with a bad shape are dropped one by one (or rebuilt); the
+    // rest of the save is kept, so the user never loses their collection or unsent logs.
     const historyOk = Array.isArray(history) && history.every(validHistory);
     return {
       entries: entries as CollectionEntry[],
       outbox: outbox as QueuedLog[],
-      // Unsent edits with a bad shape are dropped one by one; the rest of the save is kept.
-      ...(Array.isArray(pendingUpdates)
-        ? {
-            pendingUpdates: pendingUpdates.filter(
-              (u): u is { drinkId: Id; patch: UpdateEntryRequest } =>
-                typeof u === 'object' && u !== null && typeof u.drinkId === 'string' && typeof u.patch === 'object' && u.patch !== null,
-            ),
-          }
-        : null),
       ...(historyOk ? { history: history as NonNullable<Persisted['history']> } : null),
+      ...(Array.isArray(logs) ? { logs: logs.filter(validLog) } : null),
+      ...(Array.isArray(pendingRatings) ? { pendingRatings: pendingRatings.filter(validPending) } : null),
+      ...(Array.isArray(ratingsKnown) ? { ratingsKnown: ratingsKnown.filter(isStr) } : null),
     };
   } catch {
     return null;

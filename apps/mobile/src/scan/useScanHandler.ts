@@ -120,8 +120,8 @@ export function useScanHandler() {
           if (Platform.OS !== 'web') void Haptics.selectionAsync();
           // SizePrompt marks the barcode as asked once it's shown.
           const asking = shouldAskSize(services, result.drinkId, result.gtin);
-          // Stays up while it asks for the size; otherwise it clears so the next can is the focus.
-          show({ kind: 'loggedAgain', drinkId: result.drinkId, gtin: result.gtin, askSize: asking }, !asking);
+          // Stays up until the next scan or leaving the tab, so "Rate this one" can be reached.
+          show({ kind: 'loggedAgain', drinkId: result.drinkId, gtin: result.gtin, askSize: asking });
         } else {
           show({ kind: 'message', text: MESSAGES.failed }, true);
         }

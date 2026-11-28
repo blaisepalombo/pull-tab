@@ -7,8 +7,10 @@ const drinks: Drink[] = demoCatalog.drinks.filter((d) => d.regions.includes('US'
 const brandOf = (id: string) => demoCatalog.brands.find((b) => b.id === id);
 const id = demoDrinkId;
 
-function entry(no: number, firstLoggedAt: string, rating: number | null = null): [string, CollectionEntry] {
-  return [id(no), { drinkId: id(no), firstLoggedAt, firstVariantGtin: '' as never, rating, notes: null, updatedAt: firstLoggedAt }];
+const averages = new Map<string, number>();
+function entry(no: number, firstLoggedAt: string, average: number | null = null): [string, CollectionEntry] {
+  if (average !== null) averages.set(id(no), average);
+  return [id(no), { drinkId: id(no), firstLoggedAt, firstVariantGtin: '' as never, averageRating: average, lastLog: null, updatedAt: firstLoggedAt }];
 }
 
 const entries = new Map([entry(412, '2026-11-01T00:00:00Z', 3), entry(533, '2026-11-05T00:00:00Z', 5), entry(88, '2026-11-03T00:00:00Z')]);
@@ -17,7 +19,7 @@ const history = new Map<string, LogHistory>([
   [id(533), { count: 2, lastLoggedAt: '2026-11-06T00:00:00Z' }],
   [id(88), { count: 1, lastLoggedAt: '2026-11-03T00:00:00Z' }],
 ]);
-const ctx: SortContext = { entries, history, brand: brandOf };
+const ctx: SortContext = { entries, history, brand: brandOf, average: (drinkId) => averages.get(drinkId) ?? null };
 const numbers = (list: Drink[]) => list.map((d) => d.catalogNumber);
 
 describe('sortDrinks', () => {

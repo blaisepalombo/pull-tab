@@ -1,5 +1,5 @@
 import type { Gtin14 } from '@app/shared/gtin';
-import type { CollectionEntry, LogRequest, Me } from '@app/shared/types';
+import type { CollectionEntry, LogRequest, Me, RatedLog, RateLogRequest } from '@app/shared/types';
 import { ApiClient } from '../api/ApiClient';
 import { fakeFetch, type Call } from '../api/fakeFetch';
 import { ApiAuthService, devIdTokenSource } from '../auth/ApiAuthService';
@@ -15,17 +15,25 @@ const T1 = '2026-11-25T10:00:00.000Z';
 const T2 = '2026-11-25T11:00:00.000Z';
 
 function serverEntry(drinkId: string, firstLoggedAt = T1, extra: Partial<CollectionEntry> = {}): CollectionEntry {
-  return { drinkId, firstLoggedAt, firstVariantGtin: GTIN, rating: null, notes: null, updatedAt: firstLoggedAt, ...extra };
+  return { drinkId, firstLoggedAt, firstVariantGtin: GTIN, averageRating: null, lastLog: null, updatedAt: firstLoggedAt, ...extra };
 }
 
 /** A tiny in-memory stand-in for the API's collection: idempotent on clientLogId. */
 function fakeServer(opts: { down?: () => boolean; refuse?: (body: LogRequest) => string | null } = {}) {
   const entries = new Map<string, CollectionEntry>();
   const seen = new Map<string, CollectionEntry>();
+  const logs = new Map<string, { drinkId: string; seenAt: string }>();
+  const ratings = new Map<string, RatedLog>();
+  const average = (drinkId: string) => {
+    const r = [...ratings.values()].filter((l) => l.drinkId === drinkId).map((l) => l.rating);
+    return r.length ? Math.round((r.reduce((a, b) => a + b, 0) / r.length) * 10) / 10 : null;
+  };
+  const logIdOf = (c: Call) => c.path.split('/')[3]!;
   const drinkFor = (barcode: string) => `drink-${barcode}`;
   const down = () => (opts.down?.() ? 'network-error' as const : null);
   return {
     entries,
+    ratings,
     ...fakeFetch({
       'POST /auth/sign-in': () => ({ status: 200, body: { accessToken: 'a', expiresIn: 900, refreshToken: 'r', user: me, isNewUser: false } }),
       'POST /collection': (c: Call) => {
@@ -40,19 +48,33 @@ function fakeServer(opts: { down?: () => boolean; refuse?: (body: LogRequest) =>
         const entry = entries.get(id) ?? serverEntry(id, body.seenAt);
         entries.set(id, entry);
         seen.set(body.clientLogId, entry);
+        logs.set(body.clientLogId, { drinkId: id, seenAt: body.seenAt });
         return { status: 201, body: { entry, addedToCollection: true, sighting: {}, newBadges: [] } };
       },
-      'PATCH /collection/:id': (c: Call) => {
+      'PUT /collection/logs/:id/rating': (c: Call) => {
         const off = down();
         if (off) return off;
-        const id = c.path.split('/').pop()!;
-        const e = entries.get(id);
-        if (!e) return { status: 404, body: { error: { code: 'not_in_collection', message: 'no' } } };
-        const next = { ...e, ...(c.body as object), updatedAt: T2 };
-        entries.set(id, next);
-        return { status: 200, body: next };
+        const log = logs.get(logIdOf(c));
+        if (!log) return { status: 404, body: { error: { code: 'log_not_found', message: 'no' } } };
+        const body = c.body as RateLogRequest;
+        const prior = ratings.get(logIdOf(c));
+        if (!prior || prior.ratedAt <= body.ratedAt) {
+          ratings.set(logIdOf(c), { clientLogId: logIdOf(c), ...log, rating: body.rating, note: body.note ?? null, ratedAt: body.ratedAt });
+        }
+        return { status: 200, body: { log: ratings.get(logIdOf(c)) ?? null, averageRating: average(log.drinkId) } };
       },
-      'GET /collection': () => down() ?? { status: 200, body: { items: [...entries.values()], nextCursor: null } },
+      'DELETE /collection/logs/:id/rating': (c: Call) => {
+        const log = logs.get(logIdOf(c));
+        if (!log) return { status: 404, body: { error: { code: 'log_not_found', message: 'no' } } };
+        ratings.delete(logIdOf(c));
+        return { status: 200, body: { log: null, averageRating: average(log.drinkId) } };
+      },
+      'GET /collection/:id/ratings': (c: Call) => {
+        const drinkId = c.path.split('/')[2]!;
+        return { status: 200, body: { items: [...ratings.values()].filter((l) => l.drinkId === drinkId), nextCursor: null } };
+      },
+      'GET /collection': () =>
+        down() ?? { status: 200, body: { items: [...entries.values()].map((e) => ({ ...e, averageRating: average(e.drinkId) ?? e.averageRating })), nextCursor: null } },
     }),
   };
 }
@@ -130,36 +152,67 @@ describe('CollectionSync', () => {
     expect(sync.getSnapshot().refused).toEqual([]);
   });
 
-  it('sends edits after the first log, and keeps an edit made while offline', async () => {
+  it('sends a rating after its log, keeps it queued while offline, and takes the server average', async () => {
     let offline = false;
     const server = fakeServer({ down: () => offline });
     const { store, sync } = await setup(server);
-    await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+    const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
     offline = true;
-    await store.update(drinkId, { rating: 4, notes: 'Good cold.' }, T2);
+    await store.rate(clientLogId, { rating: 4, note: 'Good cold.' }, T2);
     await sync.run();
-    expect(store.pending()).toHaveLength(1);
+    expect(store.pendingRatings()).toHaveLength(1);
 
     offline = false;
     await sync.run();
-    expect(store.pending()).toHaveLength(0);
-    expect(server.entries.get(drinkId)).toMatchObject({ rating: 4, notes: 'Good cold.' });
-    const patchIndex = server.calls.findIndex((c) => c.method === 'PATCH');
+    expect(store.pendingRatings()).toHaveLength(0);
+    expect(server.ratings.get(clientLogId)).toMatchObject({ rating: 4, note: 'Good cold.' });
+    const putIndex = server.calls.findIndex((c) => c.method === 'PUT');
     const postIndex = server.calls.findIndex((c) => c.method === 'POST' && c.path === '/collection');
-    expect(postIndex).toBeLessThan(patchIndex);
+    expect(postIndex).toBeLessThan(putIndex);
+    expect(store.getSnapshot().entries.get(drinkId)?.averageRating).toBe(4);
   });
 
-  it('pulls the server list, keeping unsent first logs and unsent edits on top', async () => {
+  it('clears a rating on the server', async () => {
     const server = fakeServer();
-    server.entries.set('drink-other', serverEntry('drink-other', T1, { rating: 2 }));
+    const { store, sync } = await setup(server);
+    const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+    await store.rate(clientLogId, { rating: 4, note: null }, T2);
+    await sync.run();
+    await store.rate(clientLogId, { rating: null, note: null }, '2026-11-25T12:00:00.000Z');
+    await sync.run();
+    expect(server.ratings.has(clientLogId)).toBe(false);
+    expect(server.calls.find((c) => c.method === 'DELETE')?.query.get('ratedAt')).toBe('2026-11-25T12:00:00.000Z');
+  });
+
+  it("drops a rating whose log the server refused, since it can never land", async () => {
+    const server = fakeServer({ refuse: () => 'unknown_barcode' });
+    const { store, sync } = await setup(server);
+    const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+    await store.rate(clientLogId, { rating: 3, note: null }, T2);
+    await sync.run();
+    expect(store.pendingRatings()).toEqual([]);
+    expect(store.hasUnsent()).toBe(false);
+  });
+
+  it('fetches ratings of a drink made on other phones, then works out the average here', async () => {
+    const server = fakeServer();
+    const { store, sync } = await setup(server);
+    server.entries.set('drink-other', serverEntry('drink-other', T1, { averageRating: 3 }));
+    server.ratings.set('far-away', { clientLogId: 'far-away', drinkId: 'drink-other', seenAt: T1, rating: 3, note: 'Elsewhere', ratedAt: T1 });
+    await sync.run();
+    expect(store.getSnapshot().ratingsKnown.has('drink-other')).toBe(false);
+    await sync.fetchRatings('drink-other');
+    const snap = store.getSnapshot();
+    expect(snap.logs.get('far-away')).toMatchObject({ rating: 3, note: 'Elsewhere' });
+    expect(snap.ratingsKnown.has('drink-other')).toBe(true);
+  });
+
+  it('pulls the server list, keeping unsent first logs', async () => {
+    const server = fakeServer();
+    server.entries.set('drink-other', serverEntry('drink-other', T1, { averageRating: 2 }));
     const { store, sync } = await setup(server);
     await sync.run();
-    expect(store.getSnapshot().entries.get('drink-other')?.rating).toBe(2);
-
-    await store.mergeServer('u1', [serverEntry('drink-other', T1, { rating: 2 })]);
-    await store.update('drink-other', { rating: 5 }, T2);
-    await store.mergeServer('u1', [serverEntry('drink-other', T1, { rating: 2 })]);
-    expect(store.getSnapshot().entries.get('drink-other')?.rating).toBe(5);
+    expect(store.getSnapshot().entries.get('drink-other')?.averageRating).toBe(2);
   });
 
   it('stops sending when the user changes partway through, so no log lands in another account', async () => {

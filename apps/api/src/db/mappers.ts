@@ -1,5 +1,5 @@
 /** D1 rows → the shared API types. */
-import type { Brand, CollectionEntry, Credit, Drink, Gtin14, Me, Sighting, Variant } from '@app/shared';
+import type { Brand, CollectionEntry, Credit, Drink, Gtin14, LastLog, Me, Sighting, Variant } from '@app/shared';
 import type { brands, collection, drinks, sightings, users, variants } from './schema';
 
 type BrandRow = typeof brands.$inferSelect;
@@ -78,13 +78,17 @@ export function toMe(row: UserRow, providers: readonly string[]): Me {
   };
 }
 
-export function toCollectionEntry(row: CollectionRow): CollectionEntry {
+/**
+ * `averageRating` and `lastLog` (JSON from SQLite's json_object) come from the user's logs of the
+ * drink (D-35), computed on read.
+ */
+export function toCollectionEntry(row: CollectionRow, averageRating: number | null, lastLogJson: string | null): CollectionEntry {
   return {
     drinkId: row.drinkId,
     firstLoggedAt: row.firstLoggedAt,
     firstVariantGtin: row.firstVariantGtin as Gtin14,
-    rating: row.rating,
-    notes: row.notes,
+    averageRating,
+    lastLog: lastLogJson ? (JSON.parse(lastLogJson) as LastLog) : null,
     updatedAt: row.updatedAt,
   };
 }
@@ -96,6 +100,8 @@ export function toSighting(row: SightingRow): Sighting {
     gtin: row.gtin as Gtin14,
     seenAt: row.seenAt,
     geohash5: row.geohash5,
+    rating: row.rating,
+    note: row.note,
   };
 }
 

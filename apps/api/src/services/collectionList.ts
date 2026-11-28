@@ -8,6 +8,7 @@ import type { Db } from '../db/client';
 import { toCollectionEntry } from '../db/mappers';
 import { collection } from '../db/schema';
 import { decodeCursor, encodeCursor } from '../lib/cursor';
+import { entryColumns } from './ratings';
 
 const SORT_COLUMNS = {
   firstLoggedAt: collection.firstLoggedAt,
@@ -50,14 +51,14 @@ export async function listCollection(db: Db, userId: string, query: CollectionLi
   const direction = query.order === 'desc' ? desc : asc;
 
   const rows = await db
-    .select()
+    .select(entryColumns)
     .from(collection)
     .where(and(eq(collection.userId, userId), keyset))
     .orderBy(direction(column), direction(collection.drinkId))
     .limit(query.limit + 1);
 
   const items = rows.slice(0, query.limit);
-  const last = items.at(-1);
+  const last = items.at(-1)?.row;
   const nextCursor =
     rows.length > query.limit && last
       ? encodeCursor({
@@ -67,5 +68,5 @@ export async function listCollection(db: Db, userId: string, query: CollectionLi
           drinkId: last.drinkId,
         } satisfies CollectionCursor)
       : null;
-  return { items: items.map(toCollectionEntry), nextCursor };
+  return { items: items.map((i) => toCollectionEntry(i.row, i.averageRating, i.lastLog)), nextCursor };
 }

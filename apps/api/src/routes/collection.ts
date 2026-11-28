@@ -1,21 +1,22 @@
 import { createRoute } from '@hono/zod-openapi';
-import { and, eq } from 'drizzle-orm';
 import { requireUser } from '../auth/middleware';
-import { toCollectionEntry } from '../db/mappers';
-import { collection } from '../db/schema';
 import { ApiProblem } from '../lib/errors';
-import { nowIso } from '../lib/time';
 import {
-  CollectionEntrySchema,
+  ClearRatingQuerySchema,
+  ClientLogIdPathSchema,
   CollectionPageSchema,
   CollectionQuerySchema,
   DrinkIdPathSchema,
   LogRequestSchema,
   LogResultSchema,
-  UpdateEntryRequestSchema,
+  RatedLogPageSchema,
+  RateLogRequestSchema,
+  RateLogResultSchema,
+  RatingsQuerySchema,
 } from '../schemas';
 import { listCollection } from '../services/collectionList';
 import { logDrink } from '../services/logDrink';
+import { listRatings, setLogRating } from '../services/ratings';
 import { bearer, errorResponses, jsonBody, router } from './common';
 
 const logRoute = createRoute({
@@ -37,17 +38,50 @@ const logRoute = createRoute({
   },
 });
 
-const updateRoute = createRoute({
-  method: 'patch',
-  path: '/collection/{drinkId}',
+const rateRoute = createRoute({
+  method: 'put',
+  path: '/collection/logs/{clientLogId}/rating',
   tags: ['Collection'],
-  summary: 'Rate a drink or edit its notes',
+  summary: 'Rate one log of a drink',
+  description:
+    'Sets the rating (1-5) and optional note of one log (D-35). The newest ratedAt wins: an older change is ignored and ' +
+    'the stored rating is returned. 404 log_not_found: the log has not been sent yet; keep the rating queued.',
   security: bearer,
   middleware: [requireUser] as const,
-  request: { params: DrinkIdPathSchema, body: jsonBody(UpdateEntryRequestSchema) },
+  request: { params: ClientLogIdPathSchema, body: jsonBody(RateLogRequestSchema) },
   responses: {
-    200: { description: 'Updated', content: { 'application/json': { schema: CollectionEntrySchema } } },
+    200: { description: 'The log and the new average of the drink', content: { 'application/json': { schema: RateLogResultSchema } } },
     ...errorResponses(400, 401, 404),
+  },
+});
+
+const clearRatingRoute = createRoute({
+  method: 'delete',
+  path: '/collection/logs/{clientLogId}/rating',
+  tags: ['Collection'],
+  summary: 'Clear the rating of one log',
+  description: 'Clears the rating and note. The newest ratedAt wins, as for PUT. 404 log_not_found: keep it queued.',
+  security: bearer,
+  middleware: [requireUser] as const,
+  request: { params: ClientLogIdPathSchema, query: ClearRatingQuerySchema },
+  responses: {
+    200: { description: 'The new average of the drink', content: { 'application/json': { schema: RateLogResultSchema } } },
+    ...errorResponses(400, 401, 404),
+  },
+});
+
+const ratingsRoute = createRoute({
+  method: 'get',
+  path: '/collection/{drinkId}/ratings',
+  tags: ['Collection'],
+  summary: "The user's rated logs of a drink",
+  description: 'Newest first. Only rated logs: unrated logs never appear, and no count is given (D-12).',
+  security: bearer,
+  middleware: [requireUser] as const,
+  request: { params: DrinkIdPathSchema, query: RatingsQuerySchema },
+  responses: {
+    200: { description: 'A page of rated logs', content: { 'application/json': { schema: RatedLogPageSchema } } },
+    ...errorResponses(400, 401),
   },
 });
 
@@ -90,22 +124,20 @@ export const collectionRoutes = router()
     );
     return created ? c.json(result, 201) : c.json(result, 200);
   })
-  .openapi(updateRoute, async (c) => {
-    const { drinkId } = c.req.valid('param');
+  .openapi(rateRoute, async (c) => {
+    const { clientLogId } = c.req.valid('param');
     const body = c.req.valid('json');
-    const changes: { rating?: number | null; notes?: string | null; updatedAt: string } = { updatedAt: nowIso() };
-    if (body.rating !== undefined) changes.rating = body.rating;
-    if (body.notes !== undefined) {
-      const notes = body.notes?.trim() ?? '';
-      changes.notes = notes.length > 0 ? notes : null;
-    }
-    const [row] = await c.var.db
-      .update(collection)
-      .set(changes)
-      .where(and(eq(collection.userId, c.var.user.id), eq(collection.drinkId, drinkId)))
-      .returning();
-    if (!row) throw new ApiProblem(404, 'not_in_collection', 'This drink is not in your collection.');
-    return c.json(toCollectionEntry(row), 200);
+    return c.json(await setLogRating(c.var.db, c.var.user.id, clientLogId, { rating: body.rating, note: body.note ?? null, ratedAt: body.ratedAt }), 200);
+  })
+  .openapi(clearRatingRoute, async (c) => {
+    const { clientLogId } = c.req.valid('param');
+    const { ratedAt } = c.req.valid('query');
+    return c.json(await setLogRating(c.var.db, c.var.user.id, clientLogId, { rating: null, note: null, ratedAt }), 200);
+  })
+  .openapi(ratingsRoute, async (c) => {
+    const { drinkId } = c.req.valid('param');
+    const { cursor, limit } = c.req.valid('query');
+    return c.json(await listRatings(c.var.db, c.var.user.id, drinkId, cursor, limit), 200);
   })
   .openapi(listRoute, async (c) => {
     const query = c.req.valid('query');

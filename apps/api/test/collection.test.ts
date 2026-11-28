@@ -29,7 +29,7 @@ describe('POST /collection', () => {
     expect(res.status).toBe(201);
     expect(res.body.addedToCollection).toBe(true);
     expect(res.body.newBadges).toEqual([]);
-    expect(res.body.entry).toMatchObject({ drinkId: v.drinkId, firstLoggedAt: seenAt, firstVariantGtin: v.gtin, rating: null, notes: null });
+    expect(res.body.entry).toMatchObject({ drinkId: v.drinkId, firstLoggedAt: seenAt, firstVariantGtin: v.gtin, averageRating: null });
     expect(res.body.sighting).toMatchObject({ drinkId: v.drinkId, gtin: v.gtin, seenAt, geohash5: '9q8yy' });
   });
 
@@ -187,49 +187,6 @@ describe('POST /collection', () => {
   });
 });
 
-describe('PATCH /collection/:drinkId', () => {
-  it('sets and clears the rating and notes', async () => {
-    const v = variantOf(0);
-    await log({ barcode: v.code });
-    const rated = await call('PATCH', `/collection/${v.drinkId}`, {
-      token: session.accessToken,
-      body: { rating: 4, notes: '  Crisp.  ' },
-    });
-    expect(rated.status).toBe(200);
-    expect(rated.body).toMatchObject({ drinkId: v.drinkId, rating: 4, notes: 'Crisp.' });
-    const cleared = await call('PATCH', `/collection/${v.drinkId}`, { token: session.accessToken, body: { rating: null, notes: '   ' } });
-    expect(cleared.body).toMatchObject({ rating: null, notes: null });
-    const onlyNotes = await call('PATCH', `/collection/${v.drinkId}`, { token: session.accessToken, body: { notes: 'Again' } });
-    expect(onlyNotes.body).toMatchObject({ rating: null, notes: 'Again' });
-  });
-
-  it("returns 404 for a drink not in the user's collection, including another user's", async () => {
-    const v = variantOf(0);
-    const other = await signIn('apple');
-    await log({ barcode: v.code }, other.accessToken);
-    expectError(await call('PATCH', `/collection/${v.drinkId}`, { token: session.accessToken, body: { rating: 3 } }), 404, 'not_in_collection');
-    expectError(
-      await call('PATCH', `/collection/${crypto.randomUUID()}`, { token: session.accessToken, body: { rating: 3 } }),
-      404,
-      'not_in_collection',
-    );
-  });
-
-  it.each([[{ rating: 0 }], [{ rating: 6 }], [{ rating: 2.5 }], [{ notes: 'x'.repeat(501) }], [{}], [{ rating: 3, drinkId: 'x' }]])(
-    'rejects %j',
-    async (body) => {
-      const v = variantOf(0);
-      await log({ barcode: v.code });
-      expectError(await call('PATCH', `/collection/${v.drinkId}`, { token: session.accessToken, body }), 400, 'validation_failed');
-    },
-  );
-
-  it('rejects a non-uuid drink id and requires sign-in', async () => {
-    expectError(await call('PATCH', '/collection/nope', { token: session.accessToken, body: { rating: 3 } }), 400, 'validation_failed');
-    expectError(await call('PATCH', `/collection/${demoDrinks[0].id}`, { body: { rating: 3 } }), 401, 'unauthorized');
-  });
-});
-
 describe('GET /collection', () => {
   async function logAll() {
     // Six drinks with distinct first-logged times; two share a timestamp to test tie-breaking.
@@ -268,7 +225,10 @@ describe('GET /collection', () => {
     await logAll();
     const asc = await pageAll('limit=4&order=asc');
     expect(asc.map((i) => i.firstLoggedAt)).toEqual([...asc.map((i) => i.firstLoggedAt)].sort());
-    await call('PATCH', `/collection/${demoDrinks[0].id}`, { token: session.accessToken, body: { rating: 5 } });
+    // Rating a log moves its drink's updatedAt, so a sync by updatedAt brings the new average (D-35).
+    const clientLogId = crypto.randomUUID();
+    await log({ barcode: variantOf(0).code, clientLogId });
+    await call('PUT', `/collection/logs/${clientLogId}/rating`, { token: session.accessToken, body: { rating: 5, ratedAt: minutesAgo(0) } });
     const byUpdated = await pageAll('sort=updatedAt&limit=5');
     expect(byUpdated[0]!.drinkId).toBe(demoDrinks[0].id);
   });

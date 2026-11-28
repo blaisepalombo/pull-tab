@@ -38,3 +38,4 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-32 | iOS launches first; Android waits for a Play account | Accepted |
 | D-33 | No guessed rarity; only factual tags | Accepted |
 | D-34 | Illustrated cans only for now; photos give colors, not images | Accepted |
+| D-35 | Ratings belong to each log; the drink shows your average | Accepted |

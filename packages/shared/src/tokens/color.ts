@@ -2,7 +2,8 @@
  * Archive color tokens (D-14). The paper theme is primary; the dark "ink" theme is neutral black (D-27).
  * (`paper` and `ink` name themes. The text color itself is the `text` token in both.)
  * Components use these semantic names only, never raw hex values.
- * The stamp is the one accent: it marks a logged drink and nothing else (principle 1).
+ * The Logged mark is the one accent: a quiet green that marks a logged drink and nothing else
+ * (principle 1, updated 2026-11-27 by the owner: straight and subtle, not a tilted cobalt stamp).
  */
 export interface ColorTokens {
   /** Screen background. */
@@ -19,8 +20,10 @@ export interface ColorTokens {
   line: string;
   /** Dashed outlines of cans not yet found. At least 3:1 on background and card (WCAG 1.4.11). */
   lineStrong: string;
-  /** The single accent: the LOGGED stamp. */
-  stamp: string;
+  /** The Logged mark's border and text: the single accent. At least 4.5:1 on its wash, card and well. */
+  logged: string;
+  /** The Logged mark's fill: a very pale green, barely off the card. */
+  loggedWash: string;
   /** Primary button fill. */
   primary: string;
   /** Text and icons on the primary button. */
@@ -35,7 +38,8 @@ export const paper: ColorTokens = {
   textMuted: '#5E6863',
   line: '#C3C9C4',
   lineStrong: '#7D8680',
-  stamp: '#1F4FD8',
+  logged: '#3A7350',
+  loggedWash: '#E6F0E8',
   primary: '#16201C',
   onPrimary: '#ECEEEA',
 };
@@ -49,7 +53,8 @@ export const ink: ColorTokens = {
   textMuted: '#9A9A9A',
   line: '#2A2A2A',
   lineStrong: '#6B6B6B',
-  stamp: '#8AA4FF',
+  logged: '#7FBF94',
+  loggedWash: '#14281C',
   primary: '#EDEDED',
   onPrimary: '#000000',
 };

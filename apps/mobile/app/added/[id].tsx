@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { isGtin14 } from '@app/shared/gtin';
+import { lastLog } from '../../src/data/collection/ratings';
 import { useCatalog, useCollection, useServices } from '../../src/data/services';
 import { SizePrompt } from '../../src/scan/SizePrompt';
 import { shouldAskSize } from '../../src/scan/useScanHandler';
@@ -34,7 +35,8 @@ function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string 
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const catalog = useCatalog();
-  const { entries } = useCollection();
+  const collection = useCollection();
+  const { entries } = collection;
   const services = useServices();
   const { cardStyle, stampStyle } = useLogMoment();
 
@@ -68,6 +70,7 @@ function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string 
   const brandName = catalog.brand(drink.brandId)?.name ?? '';
   const inSet = setDrinks.filter((d) => entries.has(d.id)).length;
   const tags = drinkTags(drink);
+  const justLogged = lastLog(collection, drink.id);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter }}>
@@ -127,7 +130,8 @@ function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string 
         {askSizeFor ? <SizePrompt gtin={askSizeFor} /> : null}
       </ScrollView>
       <View style={{ gap: space.xs, paddingTop: space.sm, paddingBottom: insets.bottom + space.lg }}>
-        <Button label="Rate it" onPress={() => router.dismissTo(`/drink/${drink.id}`)} />
+        {/* Rates this log, the drink's newest, in the rating sheet (D-35). */}
+        {justLogged ? <Button label="Rate it" onPress={() => router.push(`/rate/${justLogged.clientLogId}`)} /> : null}
         <Button kind="plain" label="Back to collection" onPress={() => router.dismissTo('/collection')} />
       </View>
     </View>

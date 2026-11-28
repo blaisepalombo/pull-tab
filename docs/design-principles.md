@@ -33,18 +33,18 @@ The standard every screen is judged against. The design critic agent cites these
 - Default component-library styling of any kind
 
 ## Direction: Archive (D-14)
-Your collection is a catalogue of specimen cards. It's cool paper, ink and narrow uppercase headings, with every number in monospace. Cobalt ink is the only accent, used for the stamp. Source mockup: `design/canvas/project/Archive.dc.html`.
+Your collection is a catalogue of specimen cards. It's cool paper, ink and narrow uppercase headings, with every number in monospace. A quiet green is the only accent, used for the Logged mark. Source mockup: `design/canvas/project/Archive.dc.html`.
 
 ### Signature elements
 - **Specimen card:** a 1px hairline border, 2px radius, `No.0412` across the top, a hairline above the name. No rarity letter (D-33).
 - **Not-yet-found card:** no fill, a dashed can outline, "Not yet found" in muted text.
-- **Stamp:** a cobalt border with cobalt text, rotated −8°, uppercase. Says "LOGGED" plus the date and a coarse area if location is on. It appears on the drink page and in the "added to your collection" moment, and nowhere else.
+- **Logged mark:** straight (no rotation) and subtle. It has a hairline border and uppercase text in `logged` green on a very pale `loggedWash` fill. It says "LOGGED" plus the date and a coarse area if location is on. It appears on the drink page and in the "added to your collection" moment, and nowhere else. In the added moment it still drops in and lands with a haptic, just without the tilt. (Changed 2026-11-27 by the owner, replacing the tilted cobalt stamp.)
 - **Ruled tables:** a 1px ink rule at the top and bottom, hairlines between rows, labels muted, values in mono.
 - **Headings:** uppercase, condensed (Archivo `wdth` ~68–70%), weight 800, line-height 1, sitting on a 2px ink rule.
 
 ### Tokens
 The source of truth is `packages/shared/src/tokens/`. The values below are the paper theme; the dark ink theme (black and neutral greys, D-27) lives in `color.ts`, and tests enforce AA contrast for both.
-- **Color:** `background` #ECEEEA · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `text` #16201C (text, rules) · `textMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #7D8680 (dashed outlines, 3:1) · `stamp` #1F4FD8 (the only accent) · `primary` / `onPrimary` (button)
+- **Color:** `background` #ECEEEA · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `text` #16201C (text, rules) · `textMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #7D8680 (dashed outlines, 3:1) · `logged` #3A7350 and `loggedWash` #E6F0E8 (the Logged mark, the only accent; ink theme #7FBF94 on #14281C; at least 4.5:1 on its wash, card and well) · `primary` / `onPrimary` (button)
 - **Type:** `display`: Archivo 800, wdth 68–70%, uppercase · `ui`: Archivo 400–600, normal width · `mono`: DM Mono 400–500, tabular digits
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
 - **Space:** 4, 8, 12, 16, 20, 24, 32, 48, 64 (20 is the screen gutter)
