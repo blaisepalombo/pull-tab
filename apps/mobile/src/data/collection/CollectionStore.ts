@@ -1,7 +1,7 @@
 import type { Gtin14 } from '@app/shared/gtin';
 import type { CollectionEntry, Id, IsoDateTime, LogRequest, RatedLog, RateLogResult } from '@app/shared/types';
 import { Emitter, type KeyValueStorage } from '../storage';
-import { RATING_MAX, type LogRecord, type PendingRating } from './ratings';
+import { meanRating, RATING_MAX, type LogRecord, type PendingRating } from './ratings';
 
 /** Matches the API's limit for a rating's note. */
 export const NOTES_MAX_LENGTH = 500;
@@ -199,7 +199,9 @@ export class CollectionStore extends Emitter {
     this.outboxItems = this.outboxItems.filter((l) => l.clientLogId !== clientLogId);
     const logs = new Map(this.snapshot.logs);
     this.takeLastLog(logs, entry);
-    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), logs });
+    // A drink first logged on this phone may already have ratings from another one.
+    const ratingsKnown = this.checkKnown(this.snapshot.ratingsKnown, logs, [entry]);
+    this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), logs, ratingsKnown });
     await this.save(userId);
   }
 
@@ -207,6 +209,12 @@ export class CollectionStore extends Emitter {
   async dropLog(userId: Id, clientLogId: string): Promise<void> {
     if (!this.isCurrent(userId)) return;
     this.outboxItems = this.outboxItems.filter((l) => l.clientLogId !== clientLogId);
+    // The log will never exist on the server, so it can't be rated or counted in the average either.
+    this.pending = new Map(this.pending);
+    this.pending.delete(clientLogId);
+    const logs = new Map(this.snapshot.logs);
+    logs.delete(clientLogId);
+    this.publish({ ...this.snapshot, logs });
     await this.save(userId);
   }
 
@@ -221,13 +229,19 @@ export class CollectionStore extends Emitter {
     if (current && current.ratedAt === sent.ratedAt) {
       this.pending = new Map(this.pending);
       this.pending.delete(sent.clientLogId);
-      // The server kept a newer rating from another phone: show that one.
       const log = logs.get(sent.clientLogId);
-      if (log && result.log && result.log.ratedAt > sent.ratedAt) logs = new Map(logs).set(log.clientLogId, fromServer(result.log));
+      if (log && result.log && result.log.ratedAt > sent.ratedAt) {
+        // The server kept a newer rating from another phone: show that one.
+        logs = new Map(logs).set(log.clientLogId, fromServer(result.log));
+      } else if (log && sent.rating !== null && result.log === null) {
+        // The server holds a newer clear from another phone: the rating is gone there, so here too.
+        logs = new Map(logs).set(log.clientLogId, { ...log, rating: null, note: null });
+      }
     }
     const entry = this.snapshot.entries.get(sent.drinkId);
     const entries = entry ? new Map(this.snapshot.entries).set(sent.drinkId, { ...entry, averageRating: result.averageRating }) : this.snapshot.entries;
-    this.publish({ ...this.snapshot, entries, logs });
+    const ratingsKnown = this.checkKnown(this.snapshot.ratingsKnown, logs, [{ drinkId: sent.drinkId, averageRating: result.averageRating }]);
+    this.publish({ ...this.snapshot, entries, logs, ratingsKnown });
     await this.save(userId);
   }
 
@@ -244,15 +258,21 @@ export class CollectionStore extends Emitter {
    * Unsent changes win. With `complete`, a rating here the server doesn't list was cleared
    * elsewhere, and from then on the drink's average is worked out here.
    */
-  async mergeRatings(userId: Id, drinkId: Id, serverLogs: RatedLog[], complete: boolean): Promise<void> {
+  async mergeRatings(userId: Id, drinkId: Id, serverLogs: RatedLog[], complete: boolean, pendingAtStart: ReadonlySet<string> = new Set()): Promise<void> {
     if (!this.isCurrent(userId)) return;
+    // A rating unsent when the fetch started may have landed after the server answered it.
+    const held = (id: string) => this.pending.has(id) || pendingAtStart.has(id);
     const logs = new Map(this.snapshot.logs);
     const listed = new Set(serverLogs.map((l) => l.clientLogId));
-    for (const l of serverLogs) if (!this.pending.has(l.clientLogId)) logs.set(l.clientLogId, fromServer(l));
+    for (const l of serverLogs) {
+      const here = logs.get(l.clientLogId);
+      if (held(l.clientLogId) || (here?.ratedAt && here.ratedAt > l.ratedAt)) continue;
+      logs.set(l.clientLogId, fromServer(l));
+    }
     if (complete) {
       for (const l of logs.values()) {
         const sent = !this.outboxItems.some((q) => q.clientLogId === l.clientLogId);
-        if (l.drinkId === drinkId && l.rating !== null && !listed.has(l.clientLogId) && !this.pending.has(l.clientLogId) && sent) {
+        if (l.drinkId === drinkId && l.rating !== null && !listed.has(l.clientLogId) && !held(l.clientLogId) && sent) {
           logs.set(l.clientLogId, { ...l, rating: null, note: null });
         }
       }
@@ -273,13 +293,7 @@ export class CollectionStore extends Emitter {
     for (const e of entries.values()) if (!history.has(e.drinkId)) history.set(e.drinkId, { count: 1, lastLoggedAt: e.firstLoggedAt });
     const logs = new Map(this.snapshot.logs);
     for (const e of serverEntries) this.takeLastLog(logs, e);
-    // A drink rated on another phone since its ratings were fetched: the server's average is newer.
-    const ratingsKnown = new Set(this.snapshot.ratingsKnown);
-    for (const e of serverEntries) {
-      const prev = this.snapshot.entries.get(e.drinkId);
-      const local = [...this.pending.values()].some((p) => p.drinkId === e.drinkId);
-      if (prev && prev.updatedAt !== e.updatedAt && !local && prev.averageRating !== e.averageRating) ratingsKnown.delete(e.drinkId);
-    }
+    const ratingsKnown = this.checkKnown(this.snapshot.ratingsKnown, logs, serverEntries);
     this.publish({ ...this.snapshot, userId, entries, history, logs, ratingsKnown });
     await this.save(userId);
   }
@@ -294,6 +308,21 @@ export class CollectionStore extends Emitter {
     const here = logs.get(last.clientLogId);
     if (here?.ratedAt && (!last.ratedAt || here.ratedAt > last.ratedAt)) return;
     logs.set(last.clientLogId, { clientLogId: last.clientLogId, drinkId: entry.drinkId, seenAt: last.seenAt, rating: last.rating, note: last.note, ratedAt: last.ratedAt });
+  }
+
+  /**
+   * A drink's average is worked out here only while the phone agrees with the server. When the
+   * server's average differs and nothing is waiting to be sent, a rating was made elsewhere (or the
+   * drink had ratings before this phone): the server's figure is used until the drink page fetches them.
+   */
+  private checkKnown(known: ReadonlySet<Id>, logs: ReadonlyMap<string, LogRecord>, server: { drinkId: Id; averageRating: number | null }[]): ReadonlySet<Id> {
+    let next: Set<Id> | null = null;
+    for (const { drinkId, averageRating } of server) {
+      if (!known.has(drinkId) || [...this.pending.values()].some((p) => p.drinkId === drinkId)) continue;
+      const here = meanRating([...logs.values()].filter((l) => l.drinkId === drinkId && l.rating !== null).map((l) => l.rating as number));
+      if (here !== averageRating) (next ??= new Set(known)).delete(drinkId);
+    }
+    return next ?? known;
   }
 
   private isCurrent(userId: Id): boolean {

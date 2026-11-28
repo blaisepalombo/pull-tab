@@ -21,6 +21,10 @@ export const size = {
   gridColumnsLargeText: 2,
   /** One rating square (filled squares are this size; empty ones draw a hairline inside it). */
   ratingMark: 14,
+  /** Rating squares in the rating sheet, where they're the input: larger, in the same 44pt targets. */
+  ratingMarkInput: 24,
+  /** One square per drink in a brand's set: smaller than rating squares, so the two never read alike. */
+  setMark: 8,
   /** Rating squares on the drink page are tappable, so each sits in a tap target this wide. */
   ratingTapTarget: 44,
   /** Bar at the bottom of the main tabs, above the safe-area inset. */

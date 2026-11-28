@@ -4,7 +4,8 @@ import { size, space, stroke, useTheme } from '../theme';
 
 /**
  * One square per drink in the brand's set: filled for logged (including the new one),
- * outlines for the rest. Cobalt stays reserved for the stamp (principle 1). It describes the collection, not how much you drink (D-12).
+ * outlines for the rest, smaller than rating squares so the two never read alike. The accent stays
+ * reserved for the Logged mark (principle 1). It describes the collection, not how much you drink (D-12).
  */
 export function SetProgress({ drinks, entries }: { drinks: Drink[]; entries: ReadonlyMap<Id, CollectionEntry> }) {
   const { colors } = useTheme();
@@ -16,8 +17,8 @@ export function SetProgress({ drinks, entries }: { drinks: Drink[]; entries: Rea
           <View
             key={d.id}
             style={{
-              width: size.ratingMark,
-              height: size.ratingMark,
+              width: size.setMark,
+              height: size.setMark,
               ...(logged
                 ? { backgroundColor: colors.text }
                 : { borderWidth: stroke.hairline, borderColor: colors.lineStrong }),

@@ -17,6 +17,9 @@ import { CollectionSync, type SyncSnapshot } from './collection/CollectionSync';
 import { Connection, type ConnectionState } from './connection';
 import { asyncStorage } from './storage';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
+import { expoNotifier } from '../reminders/expoNotifier';
+import { ReminderStore, type ReminderSnapshot } from '../reminders/ReminderStore';
+import { reminderTiming } from '../reminders/schedule';
 
 export interface Services {
   /** `api` talks to the configured API; `seed` runs offline on the bundled demo catalog. */
@@ -32,12 +35,19 @@ export interface Services {
   api: ApiClient | null;
   /** Answers to "What size was it?" (#11). */
   sizes: SizeAnswerStore;
+  /** Opt-in local reminders to rate a log (D-35, #38). */
+  reminders: ReminderStore;
 }
 
 export function createServices(cfg: AppConfig = config): Services {
   const connection = new Connection();
   const collection = new CollectionStore(asyncStorage, randomUUID);
   const sizes = new SizeAnswerStore(asyncStorage);
+  const reminders = new ReminderStore(
+    asyncStorage,
+    expoNotifier(),
+    reminderTiming({ dev: __DEV__, delayMin: process.env.EXPO_PUBLIC_REMINDER_DELAY_MIN }),
+  );
   if (!cfg.apiBaseUrl) {
     const providers: AuthProvider[] = Platform.OS === 'android' ? ['google'] : ['apple', 'google'];
     return {
@@ -50,6 +60,7 @@ export function createServices(cfg: AppConfig = config): Services {
       connection,
       api: null,
       sizes,
+      reminders,
     };
   }
   const api = new ApiClient(cfg.apiBaseUrl, undefined, connection.reportServer);
@@ -65,6 +76,7 @@ export function createServices(cfg: AppConfig = config): Services {
     connection,
     api,
     sizes,
+    reminders,
   };
 }
 
@@ -90,6 +102,7 @@ export interface Started {
 export async function startServices(s: Services): Promise<Started> {
   await s.catalog.load();
   await s.sizes.load();
+  await s.reminders.load();
   await s.auth.restore();
   await s.collection.setUser(s.auth.getSnapshot()?.user.id ?? null);
 
@@ -105,6 +118,11 @@ export async function startServices(s: Services): Promise<Started> {
       .catch(() => undefined);
   });
   s.collection.onLocalChange = () => void s.sync?.run().catch(() => undefined);
+  // A log rated before its reminder fires (here or, after a sync, on another phone) cancels it.
+  const stopReminders = s.collection.subscribe(() => {
+    const { logs } = s.collection.getSnapshot();
+    void s.reminders.cancelRated((id) => logs.get(id)?.rating != null, new Date());
+  });
   const stopNet = s.mode === 'api' ? s.connection.watch(() => void syncNow(s)) : () => undefined;
   const appState = AppState.addEventListener('change', (state) => {
     if (state === 'active') void syncNow(s);
@@ -113,6 +131,7 @@ export async function startServices(s: Services): Promise<Started> {
   const synced = syncNow(s);
   const stop = () => {
     stopAuth();
+    stopReminders();
     stopNet();
     appState.remove();
     s.sync?.stop();
@@ -160,6 +179,11 @@ export function useConnection(): ConnectionState {
 
 const SYNCED: SyncSnapshot = { state: 'synced', refused: [] };
 const noop = () => () => undefined;
+
+export function useReminders(): ReminderSnapshot {
+  const { reminders } = useServices();
+  return useSyncExternalStore(reminders.subscribe, reminders.getSnapshot);
+}
 
 export function useSync(): SyncSnapshot {
   const { sync } = useServices();

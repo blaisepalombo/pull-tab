@@ -14,7 +14,7 @@ import { scannerFormat } from './scannerFormat';
 /** What the Scan tab shows under the camera after a scan that didn't open another screen. */
 export type ScanNotice =
   /** `askSize`: decided once, so answering doesn't make the prompt vanish before its thanks. */
-  | { kind: 'loggedAgain'; drinkId: string; gtin: Gtin14; askSize: boolean }
+  | { kind: 'loggedAgain'; drinkId: string; gtin: Gtin14; askSize: boolean; clientLogId: string | null }
   | { kind: 'looking' }
   | { kind: 'message'; text: string };
 
@@ -107,21 +107,21 @@ export function useScanHandler() {
           show({ kind: 'message', text: MESSAGES[result.kind] }, true);
           return;
         }
-        const outcome = await logDrink(services, result.drinkId, new Date(), result.gtin);
+        const { outcome, clientLogId } = await logDrink(services, result.drinkId, new Date(), result.gtin);
         if (left()) return;
         if (outcome === 'needsSignIn') {
           show(null);
           router.push({ pathname: '/sign-in', params: { logDrinkId: result.drinkId, gtin: result.gtin } });
         } else if (outcome === 'added') {
           show(null);
-          router.push({ pathname: '/added/[id]', params: { id: result.drinkId, gtin: result.gtin } });
+          router.push({ pathname: '/added/[id]', params: { id: result.drinkId, gtin: result.gtin, log: clientLogId ?? '' } });
         } else if (outcome === 'alreadyLogged') {
           // A light tap, not the "new drink" feedback: rewards are for new drinks only (D-12).
           if (Platform.OS !== 'web') void Haptics.selectionAsync();
           // SizePrompt marks the barcode as asked once it's shown.
           const asking = shouldAskSize(services, result.drinkId, result.gtin);
           // Stays up until the next scan or leaving the tab, so "Rate this one" can be reached.
-          show({ kind: 'loggedAgain', drinkId: result.drinkId, gtin: result.gtin, askSize: asking });
+          show({ kind: 'loggedAgain', drinkId: result.drinkId, gtin: result.gtin, askSize: asking, clientLogId });
         } else {
           show({ kind: 'message', text: MESSAGES.failed }, true);
         }
@@ -143,5 +143,5 @@ export function useScanHandler() {
   /** The tab is back: a can still in view isn't read again until it's moved away. */
   const resume = useCallback(() => gate.resume(Date.now()), [gate]);
 
-  return { handle, notice, suspend, resume };
+  return { handle, notice, suspend, resume, dismiss: () => show(null) };
 }

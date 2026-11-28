@@ -16,7 +16,7 @@ export const space = {
 export const radius = {
   /** Specimen cards. */
   card: 2,
-  /** Buttons, inputs, the stamp. */
+  /** Buttons and inputs. */
   control: 4,
   /** Avatars only. */
   full: 9999,
@@ -26,10 +26,6 @@ export const stroke = {
   hairline: 1,
   /** Rule under screen titles and around ruled tables. */
   rule: 2,
-  /** Stamp border on the drink page. */
-  stamp: 2,
-  /** Stamp border in the "added to your collection" moment. */
-  stampLarge: 3,
   /** Dash pattern for cans not yet found. */
   dash: [3, 3] as const,
 } as const;

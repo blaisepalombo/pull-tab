@@ -11,6 +11,7 @@ import { Button } from '../src/ui/Button';
 import { RuledTable } from '../src/ui/RuledTable';
 import { Screen } from '../src/ui/Screen';
 import { averageRating } from '../src/data/collection/ratings';
+import { ReminderToggle } from '../src/reminders/ReminderToggle';
 import { BackButton } from '../src/ui/BackButton';
 import { ScreenHeader } from '../src/ui/ScreenHeader';
 import { Text } from '../src/ui/Text';
@@ -73,6 +74,7 @@ export default function ProfileScreen() {
                 { label: 'Rated', value: `${rated} of ${logged}` },
               ]}
             />
+            <ReminderToggle />
             {DEMO_LOGGING ? (
               <Button kind="outline" label="Load demo collection" onPress={() => void loadDemo()} />
             ) : null}

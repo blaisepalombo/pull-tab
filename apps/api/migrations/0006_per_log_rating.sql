@@ -1,7 +1,8 @@
 -- D-35: a rating (and note) belongs to each log, not to the drink. Hand-edited from the generated
 -- file: the new sightings columns are added in place, each drink's old collection rating and notes
 -- move onto that user's most recent log of the drink, then collection is rebuilt without them
--- (SQLite can't drop a column a CHECK constraint uses).
+-- (SQLite can't drop a column a CHECK constraint uses). Notes saved with no rating are not
+-- carried over: a log's note is shown only beside its rating (D-35), so it would be unreachable.
 ALTER TABLE `sightings` ADD `rating` integer CONSTRAINT `sightings_rating_range` CHECK (`rating` IS NULL OR `rating` BETWEEN 1 AND 5);--> statement-breakpoint
 ALTER TABLE `sightings` ADD `note` text;--> statement-breakpoint
 ALTER TABLE `sightings` ADD `rated_at` text;--> statement-breakpoint
@@ -10,7 +11,7 @@ SET `rating` = c.`rating`, `note` = c.`notes`, `rated_at` = c.`updated_at`
 FROM `collection` AS c
 WHERE `sightings`.`user_id` = c.`user_id`
   AND `sightings`.`drink_id` = c.`drink_id`
-  AND (c.`rating` IS NOT NULL OR c.`notes` IS NOT NULL)
+  AND c.`rating` IS NOT NULL
   AND `sightings`.`id` = (
     SELECT s2.`id` FROM `sightings` AS s2
     WHERE s2.`user_id` = c.`user_id` AND s2.`drink_id` = c.`drink_id`

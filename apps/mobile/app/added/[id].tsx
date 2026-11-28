@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 import { isGtin14 } from '@app/shared/gtin';
 import { lastLog } from '../../src/data/collection/ratings';
 import { useCatalog, useCollection, useServices } from '../../src/data/services';
+import { ReminderPrompt } from '../../src/reminders/ReminderPrompt';
 import { SizePrompt } from '../../src/scan/SizePrompt';
 import { shouldAskSize } from '../../src/scan/useScanHandler';
 import { CanIllustration } from '../../src/drink/CanIllustration';
@@ -25,12 +26,12 @@ const REGION = 'US';
 
 /** "Added to your collection": the card files in, a beat of stillness, then the stamp lands (principle 6). */
 export default function AddedScreen() {
-  const { id, gtin } = useLocalSearchParams<{ id: string; gtin?: string }>();
+  const { id, gtin, log } = useLocalSearchParams<{ id: string; gtin?: string; log?: string }>();
   // Keyed, so a new log always gets a fresh moment and its own size question.
-  return <AddedMoment key={`${id}:${gtin ?? ''}`} id={id} scanned={gtin} />;
+  return <AddedMoment key={`${id}:${gtin ?? ''}:${log ?? ''}`} id={id} scanned={gtin} logId={log || undefined} />;
 }
 
-function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string | undefined }) {
+function AddedMoment({ id, scanned, logId }: { id: string | undefined; scanned: string | undefined; logId: string | undefined }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -70,7 +71,8 @@ function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string 
   const brandName = catalog.brand(drink.brandId)?.name ?? '';
   const inSet = setDrinks.filter((d) => entries.has(d.id)).length;
   const tags = drinkTags(drink);
-  const justLogged = lastLog(collection, drink.id);
+  // The log this screen is for; the drink's newest only when opened without one.
+  const justLogged = (logId && collection.logs.get(logId)) || lastLog(collection, drink.id);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + space.md, paddingHorizontal: space.gutter }}>
@@ -110,7 +112,7 @@ function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string 
             pointerEvents="none"
             accessible
             accessibilityLabel="Logged"
-            style={[{ position: 'absolute', right: -space.sm, top: size.canHeroWellHeight / 2 }, stampStyle]}
+            style={[{ position: 'absolute', right: space.md, top: size.canHeroWellHeight / 2 }, stampStyle]}
           >
             <LargeStamp />
           </Animated.View>
@@ -128,11 +130,12 @@ function AddedMoment({ id, scanned }: { id: string | undefined; scanned: string 
           ) : null}
         </View>
         {askSizeFor ? <SizePrompt gtin={askSizeFor} /> : null}
+        {justLogged ? <ReminderPrompt clientLogId={justLogged.clientLogId} loggedAt={justLogged.seenAt} flavor={drink.flavor} /> : null}
       </ScrollView>
       <View style={{ gap: space.xs, paddingTop: space.sm, paddingBottom: insets.bottom + space.lg }}>
-        {/* Rates this log, the drink's newest, in the rating sheet (D-35). */}
-        {justLogged ? <Button label="Rate it" onPress={() => router.push(`/rate/${justLogged.clientLogId}`)} /> : null}
-        <Button kind="plain" label="Back to collection" onPress={() => router.dismissTo('/collection')} />
+        <Button label="Done" onPress={() => router.dismissTo('/collection')} />
+        {/* Quiet: most people log a can before drinking it, so a rating isn't asked for here (D-35). */}
+        {justLogged ? <Button kind="plain" label="Rate now" onPress={() => router.push(`/rate/${justLogged.clientLogId}`)} /> : null}
       </View>
     </View>
   );

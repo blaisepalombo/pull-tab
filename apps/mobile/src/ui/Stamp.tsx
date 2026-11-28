@@ -15,7 +15,7 @@ export function Stamp({ lines }: { lines: string[] }) {
       style={{
         borderWidth: stroke.hairline,
         borderColor: colors.logged,
-        borderRadius: radius.control,
+        borderRadius: radius.card,
         backgroundColor: colors.loggedWash,
         paddingVertical: space.xxs,
         paddingHorizontal: space.xs,
@@ -34,15 +34,15 @@ export function Stamp({ lines }: { lines: string[] }) {
   );
 }
 
-/** The Logged mark in the "added to your collection" moment: the same treatment, larger. Animated by its parent. */
+/** The Logged mark in the "added to your collection" moment: the same hairline treatment, larger type. Animated by its parent. */
 export function LargeStamp() {
   const { colors } = useTheme();
   return (
     <View
       style={{
-        borderWidth: stroke.stamp,
+        borderWidth: stroke.hairline,
         borderColor: colors.logged,
-        borderRadius: radius.control,
+        borderRadius: radius.card,
         backgroundColor: colors.loggedWash,
         paddingVertical: space.xxs,
         paddingHorizontal: space.sm,

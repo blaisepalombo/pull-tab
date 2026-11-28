@@ -54,7 +54,7 @@ export function averageRating(s: CollectionSnapshot, drinkId: Id): number | null
   return s.entries.get(drinkId)?.averageRating ?? null;
 }
 
-/** "4.2", or "4" for a whole number. Never with a count (D-12). */
+/** "4.2 of 5", always one decimal so the digits line up. Never with a count (D-12). */
 export function formatAverage(avg: number): string {
-  return Number.isInteger(avg) ? String(avg) : avg.toFixed(1);
+  return `${avg.toFixed(1)} of ${RATING_MAX}`;
 }

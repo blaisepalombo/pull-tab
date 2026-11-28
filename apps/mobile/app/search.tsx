@@ -35,10 +35,10 @@ export default function SearchScreen() {
     setBusy(true);
     setNotice(null);
     try {
-      const outcome = await logDrink(services, chosen.id, new Date());
+      const { outcome, clientLogId } = await logDrink(services, chosen.id, new Date());
       // Replace, so after sign-in the "Added" screen sits directly on the tabs, not on a stale search.
       if (outcome === 'needsSignIn') router.replace({ pathname: '/sign-in', params: { logDrinkId: chosen.id } });
-      else if (outcome === 'added') router.replace(`/added/${chosen.id}`);
+      else if (outcome === 'added') router.replace({ pathname: '/added/[id]', params: { id: chosen.id, log: clientLogId ?? '' } });
       else if (outcome === 'alreadyLogged') {
         const entry = services.collection.getSnapshot().entries.get(chosen.id);
         setNotice(entry ? `Already in your collection, logged ${formatStampDate(entry.firstLoggedAt)}.` : 'Already in your collection.');

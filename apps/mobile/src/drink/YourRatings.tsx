@@ -30,13 +30,8 @@ export function YourRatings({ drinkId }: { drinkId: Id }) {
 
   return (
     <View style={{ gap: space.sm }}>
-      {last ? (
-        <Button
-          kind="outline"
-          label={last.rating === null ? 'Rate your last log' : 'Edit your last rating'}
-          onPress={() => router.push(`/rate/${last.clientLogId}`)}
-        />
-      ) : null}
+      {/* Once the last log is rated, its row below is the way to edit it. */}
+      {last && last.rating === null ? <Button kind="outline" label="Rate your last log" onPress={() => router.push(`/rate/${last.clientLogId}`)} /> : null}
       {rated.length > 0 ? (
         <View>
           <Text variant="monoLabel" color="textMuted" accessibilityRole="header" style={{ paddingBottom: space.xs }}>
@@ -46,7 +41,7 @@ export function YourRatings({ drinkId }: { drinkId: Id }) {
             <Pressable
               key={log.clientLogId}
               accessibilityRole="button"
-              accessibilityLabel={`${formatStampDate(log.seenAt)}, rated ${log.rating} of 5${log.note ? `, ${log.note}` : ''}. Edit`}
+              accessibilityLabel={[formatStampDate(log.seenAt), `rated ${log.rating} of 5`, log.note?.replace(/[.s]+$/, ''), 'edit'].filter(Boolean).join(', ')}
               onPress={() => router.push(`/rate/${log.clientLogId}`)}
               style={({ pressed }) => ({
                 paddingVertical: space.sm,
@@ -62,7 +57,11 @@ export function YourRatings({ drinkId }: { drinkId: Id }) {
                 </Text>
                 <RatingMarks value={log.rating} />
               </View>
-              {log.note ? <Text variant="bodySmall">{log.note}</Text> : null}
+              {log.note ? (
+                <Text variant="bodySmall" numberOfLines={3}>
+                  {log.note}
+                </Text>
+              ) : null}
             </Pressable>
           ))}
         </View>

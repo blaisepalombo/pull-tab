@@ -166,6 +166,7 @@ export class CollectionSync extends Emitter {
   async fetchRatings(drinkId: string): Promise<void> {
     const userId = this.auth.getSnapshot()?.user.id;
     if (!userId) return;
+    const pendingAtStart = new Set(this.store.pendingRatings().map((p) => p.clientLogId));
     const all: RatedLog[] = [];
     let cursor: string | undefined;
     let pages = 0;
@@ -183,7 +184,7 @@ export class CollectionSync extends Emitter {
     } catch {
       return;
     }
-    await this.store.mergeRatings(userId, drinkId, all, !cursor);
+    await this.store.mergeRatings(userId, drinkId, all, !cursor, pendingAtStart);
   }
 
   private async pull(userId: string): Promise<void> {

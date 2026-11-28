@@ -16,12 +16,14 @@ interface Props {
 export function RatingMarks({ value, onChange }: Props) {
   const { colors } = useTheme();
   const rating = value ?? 0;
+  // As the input (rating sheet), the squares are the largest thing on screen; read-only, they stay small.
+  const side = onChange ? size.ratingMarkInput : size.ratingMark;
 
   const mark = (i: number) => (
     <View
       style={{
-        width: size.ratingMark,
-        height: size.ratingMark,
+        width: side,
+        height: side,
         ...(i <= rating
           ? { backgroundColor: colors.text }
           : { borderWidth: stroke.hairline, borderColor: colors.text }),

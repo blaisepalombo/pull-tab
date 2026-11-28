@@ -44,7 +44,7 @@ Your collection is a catalogue of specimen cards. It's cool paper, ink and narro
 
 ### Tokens
 The source of truth is `packages/shared/src/tokens/`. The values below are the paper theme; the dark ink theme (black and neutral greys, D-27) lives in `color.ts`, and tests enforce AA contrast for both.
-- **Color:** `background` #ECEEEA · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `text` #16201C (text, rules) · `textMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #7D8680 (dashed outlines, 3:1) · `logged` #3A7350 and `loggedWash` #E6F0E8 (the Logged mark, the only accent; ink theme #7FBF94 on #14281C; at least 4.5:1 on its wash, card and well) · `primary` / `onPrimary` (button)
+- **Color:** `background` #ECEEEA · `card` #F6F7F4 · `well` #E3E8E2 (can backdrop) · `text` #16201C (text, rules) · `textMuted` #5E6863 · `line` #C3C9C4 · `lineStrong` #7D8680 (dashed outlines, 3:1) · `logged` #386F51 and `loggedWash` #EAF1EC (the Logged mark, the only accent; ink theme #74AD87 on #132219; at least 4.5:1 on its wash, card and well; picked by the design-critic) · `primary` / `onPrimary` (button)
 - **Type:** `display`: Archivo 800, wdth 68–70%, uppercase · `ui`: Archivo 400–600, normal width · `mono`: DM Mono 400–500, tabular digits
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
 - **Space:** 4, 8, 12, 16, 20, 24, 32, 48, 64 (20 is the screen gutter)

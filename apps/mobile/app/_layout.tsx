@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createServices, ServicesProvider, startServices } from '../src/data/services';
+import { useReminderLinks } from '../src/reminders/useReminderLinks';
 import { fontAssets } from '../src/theme/fonts';
 import { duration, ThemeProvider, useTheme } from '../src/theme';
 
@@ -55,6 +56,7 @@ export default function RootLayout() {
 
 function Navigator() {
   const { name, colors } = useTheme();
+  useReminderLinks();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar style={name === 'ink' ? 'light' : 'dark'} />

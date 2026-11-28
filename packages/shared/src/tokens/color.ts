@@ -38,8 +38,8 @@ export const paper: ColorTokens = {
   textMuted: '#5E6863',
   line: '#C3C9C4',
   lineStrong: '#7D8680',
-  logged: '#3A7350',
-  loggedWash: '#E6F0E8',
+  logged: '#386F51',
+  loggedWash: '#EAF1EC',
   primary: '#16201C',
   onPrimary: '#ECEEEA',
 };
@@ -53,8 +53,8 @@ export const ink: ColorTokens = {
   textMuted: '#9A9A9A',
   line: '#2A2A2A',
   lineStrong: '#6B6B6B',
-  logged: '#7FBF94',
-  loggedWash: '#14281C',
+  logged: '#74AD87',
+  loggedWash: '#132219',
   primary: '#EDEDED',
   onPrimary: '#000000',
 };

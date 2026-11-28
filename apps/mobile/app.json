@@ -14,6 +14,7 @@
       "expo-font",
       ["expo-splash-screen", { "backgroundColor": "#ECEEEA", "dark": { "backgroundColor": "#000000" } }],
       "expo-secure-store",
+      "expo-notifications",
       ["expo-camera", { "cameraPermission": "Pull Tab uses the camera to read the barcode on a can.", "microphonePermission": false, "recordAudioAndroid": false }]
     ],
     "experiments": { "typedRoutes": false }

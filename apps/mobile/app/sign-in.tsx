@@ -6,7 +6,7 @@ import { SignInButtons } from '../src/auth/SignInButtons';
 import { useServices } from '../src/data/services';
 import { formatStampDate } from '../src/format/format';
 import { isGtin14 } from '@app/shared/gtin';
-import { logDrink } from '../src/log/logDrink';
+import { logDrink, type LogOutcome } from '../src/log/logDrink';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { Screen } from '../src/ui/Screen';
@@ -28,14 +28,15 @@ export default function SignInScreen() {
       router.back();
       return;
     }
-    let outcome;
+    let outcome: LogOutcome;
+    let clientLogId: string | null;
     try {
-      outcome = await logDrink(services, logDrinkId, new Date(), gtin);
+      ({ outcome, clientLogId } = await logDrink(services, logDrinkId, new Date(), gtin));
     } catch {
       setError("You're signed in, but the drink couldn't be logged. Close this and try again.");
       return;
     }
-    if (outcome === 'added') router.replace({ pathname: '/added/[id]', params: { id: logDrinkId, ...(gtin ? { gtin } : null) } });
+    if (outcome === 'added') router.replace({ pathname: '/added/[id]', params: { id: logDrinkId, log: clientLogId ?? '', ...(gtin ? { gtin } : null) } });
     else if (outcome === 'alreadyLogged') {
       const entry = services.collection.getSnapshot().entries.get(logDrinkId);
       setNotice(entry ? `Already in your collection, logged ${formatStampDate(entry.firstLoggedAt)}.` : 'Already in your collection.');
