@@ -120,6 +120,22 @@ export const BarcodeLookupResponseSchema = z
   })
   .openapi('BarcodeLookupResponse');
 
+/** The largest single can or bottle a size suggestion can name (a 32 oz can is 946 ml). */
+export const SIZE_SUGGESTION_MAX_ML = 1000;
+
+export const SizeSuggestionRequestSchema = z
+  .object({
+    barcode: z.string().min(1).max(32),
+    format: barcodeFormat.optional(),
+    sizeMl: z.number().int().min(1).max(SIZE_SUGGESTION_MAX_ML),
+  })
+  .strict()
+  .openapi('SizeSuggestionRequest');
+
+export const SizeSuggestionResponseSchema = z
+  .object({ gtin: gtin14, sizeMl: z.number().int(), status: z.literal('pending') })
+  .openapi('SizeSuggestionResponse');
+
 // ---------------------------------------------------------------- Auth and users
 
 const displayName = z.string().trim().min(1).max(40);

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SignInButtons } from '../src/auth/SignInButtons';
 import { useServices } from '../src/data/services';
 import { formatStampDate } from '../src/format/format';
+import { isGtin14 } from '@app/shared/gtin';
 import { logDrink } from '../src/log/logDrink';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
@@ -14,7 +15,8 @@ import { Text } from '../src/ui/Text';
 
 /** Asked for the first time someone logs a drink (D-06). Browsing never needs it. */
 export default function SignInScreen() {
-  const { logDrinkId } = useLocalSearchParams<{ logDrinkId?: string }>();
+  const { logDrinkId, gtin: scanned } = useLocalSearchParams<{ logDrinkId?: string; gtin?: string }>();
+  const gtin = scanned && isGtin14(scanned) ? scanned : undefined;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const services = useServices();
@@ -28,12 +30,12 @@ export default function SignInScreen() {
     }
     let outcome;
     try {
-      outcome = await logDrink(services, logDrinkId, new Date());
+      outcome = await logDrink(services, logDrinkId, new Date(), gtin);
     } catch {
       setError("You're signed in, but the drink couldn't be logged. Close this and try again.");
       return;
     }
-    if (outcome === 'added') router.replace(`/added/${logDrinkId}`);
+    if (outcome === 'added') router.replace({ pathname: '/added/[id]', params: { id: logDrinkId, ...(gtin ? { gtin } : null) } });
     else if (outcome === 'alreadyLogged') {
       const entry = services.collection.getSnapshot().entries.get(logDrinkId);
       setNotice(entry ? `Already in your collection, logged ${formatStampDate(entry.firstLoggedAt)}.` : 'Already in your collection.');

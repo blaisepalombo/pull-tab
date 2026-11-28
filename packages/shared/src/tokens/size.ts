@@ -39,6 +39,8 @@ export const size = {
   avatar: 32,
   /** Lines of notes shown before the field scrolls. */
   notesMinHeight: 88,
+  /** The camera window on the Scan tab: tall enough to frame a can's barcode, short enough to leave the hint and search in view. */
+  viewfinderHeight: 260,
 } as const;
 
 /** Colors of the illustrated can itself (not the interface): the same in both themes. */

@@ -58,7 +58,8 @@ async function replay(
   };
 }
 
-async function resolveVariant(db: Db, candidates: Gtin14[]) {
+/** The one variant a barcode names: 404 if none, 409 if an 8-digit code names two drinks. */
+export async function resolveVariant(db: Db, candidates: Gtin14[]) {
   const rows = await db
     .select({ gtin: variants.gtin, drinkId: variants.drinkId })
     .from(variants)

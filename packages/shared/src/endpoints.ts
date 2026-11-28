@@ -2,7 +2,7 @@
  * Request and response shapes for API endpoints that `types.ts` doesn't cover yet
  * (added with the API skeleton, milestone 1).
  */
-import type { Gtin14 } from './gtin';
+import type { BarcodeFormat, Gtin14 } from './gtin';
 import type { Brand, Drink, RegionCode, Variant } from './types';
 
 /** GET /drinks/:id */
@@ -24,6 +24,23 @@ export interface BarcodeMatch {
 export interface BarcodeLookupResponse {
   candidates: Gtin14[];
   matches: BarcodeMatch[];
+}
+
+/**
+ * POST /suggestions/size (#11): one user's answer to "What size was it?" for a barcode with no
+ * size. Stored as a pending correction; nothing becomes official until review (#14, #15).
+ * One suggestion per user and barcode; sending again returns the first one unchanged.
+ */
+export interface SizeSuggestionRequest {
+  barcode: string;
+  format?: BarcodeFormat;
+  sizeMl: number;
+}
+
+export interface SizeSuggestionResponse {
+  gtin: Gtin14;
+  sizeMl: number;
+  status: 'pending';
 }
 
 /** PATCH /me. At least one field. */
