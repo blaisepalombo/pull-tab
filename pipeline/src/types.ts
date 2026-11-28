@@ -4,52 +4,12 @@
  * when the catalog is loaded into D1.
  */
 import type { Gtin14 } from '@app/shared/gtin';
-import type { CleanupAction } from './normalize/cleanup';
 import type { DrinkImage, DrinkStatus, RegionCode } from '@app/shared/types';
 
-/** An Open Food Facts image with the provenance D-07 requires. Quality is scored later (D-10). */
-export interface PipelineImage extends Omit<DrinkImage, 'quality' | 'source'> {
-  source: 'openfoodfacts';
-  quality: null;
-  width: number;
-  height: number;
-}
-
-export interface BrandRef {
-  key: string;
-  name: string;
-}
-
-/** One OFF product after normalization, before grouping. */
-export interface ProductRecord {
-  offCode: string;
-  gtin: Gtin14;
-  brand: BrandRef | null;
-  productName: string;
-  flavor: string;
-  flavorKey: string;
-  sugarFree: boolean;
-  /** The name says sugar-free but nutrition says otherwise, or the reverse. */
-  sugarFreeConflict: boolean;
-  /** Some signal (name, labels or sugar data) said whether it is sugar-free. Unknowns follow their flavor siblings. */
-  sugarFreeKnown: boolean;
-  sizeMl: number | null;
-  packCount: number;
-  countries: RegionCode[];
-  /** Countries OFF lists, including ones with no ISO mapping. */
-  countryCount: number;
-  caffeineMgPer100Ml: number | null;
-  sugarGPer100Ml: number | null;
-  /** The product had a caffeine value outside the plausible range; it was dropped. */
-  caffeineImplausible: boolean;
-  image: PipelineImage | null;
-  uniqueScans: number;
-  /** The name or OFF labels say "limited edition" / "limited release" outright (D-33). */
-  limitedEdition: boolean;
-  obsolete: boolean;
-  /** What the #40 cleanup changed or flagged on this barcode. */
-  cleanup: CleanupAction[];
-}
+export type { BrandRef, ProductRecord } from '@app/shared/catalog/types';
+/** An Open Food Facts image with the provenance D-07 requires (moved to @app/shared, #14). */
+export type { CatalogImage as PipelineImage } from '@app/shared/catalog/types';
+import type { BrandRef, CatalogImage as PipelineImage, ProductRecord } from '@app/shared/catalog/types';
 
 export interface CatalogBrand {
   key: string;
