@@ -9,6 +9,7 @@ import { catalogRoutes } from './routes/catalog';
 import { collectionRoutes } from './routes/collection';
 import { router } from './routes/common';
 import { meRoutes } from './routes/me';
+import { submissionRoutes } from './routes/submissions';
 import { suggestionRoutes } from './routes/suggestions';
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -37,6 +38,7 @@ export function createApp(deps: AppDeps) {
   app.route('/', catalogRoutes);
   app.route('/', collectionRoutes);
   app.route('/', suggestionRoutes);
+  app.route('/', submissionRoutes);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http',

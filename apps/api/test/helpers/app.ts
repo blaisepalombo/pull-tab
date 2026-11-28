@@ -8,11 +8,22 @@ import { signIdToken, testIdTokenKeys } from './idTokens';
 /** Flip to false to make the log rate limiter refuse. */
 export const rateLimit = { allow: true, calls: 0 };
 
+/**
+ * The Open Food Facts stand-in (#14): products by GTIN-14, or `fail` to act as if OFF can't be
+ * reached. Tests never call the real OFF. `calls` lists every barcode asked for.
+ */
+export const off: { products: Map<string, unknown>; fail: boolean; calls: string[] } = { products: new Map(), fail: false, calls: [] };
+
 export const app = createApp({
   idTokenKeys: testIdTokenKeys,
   logRateLimiter: async () => {
     rateLimit.calls++;
     return rateLimit.allow;
+  },
+  offProduct: async (gtin) => {
+    off.calls.push(gtin);
+    if (off.fail) throw new Error('Open Food Facts is unreachable');
+    return off.products.get(gtin) ?? null;
   },
 });
 
@@ -57,14 +68,19 @@ const TABLES_IN_DELETE_ORDER = [
   'users',
   'brands',
   'catalog_changes',
+  'off_misses',
 ];
 
 /** Empties every table and loads the demo catalog. */
 export async function resetDb(): Promise<void> {
   await env.DB.batch(TABLES_IN_DELETE_ORDER.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(demoCatalogSql().map((s) => env.DB.prepare(s)));
+  await env.DB.prepare('UPDATE catalog_meta SET next_catalog_number = 10001').run();
   rateLimit.allow = true;
   rateLimit.calls = 0;
+  off.products.clear();
+  off.fail = false;
+  off.calls.length = 0;
 }
 
 export async function signIn(

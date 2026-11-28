@@ -5,13 +5,14 @@
  * approved photo (D-08).
  */
 import type { BarcodeFormat, Gtin14, LogResult } from '@app/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { toSighting } from '../db/mappers';
-import { collection, sightings, variants } from '../db/schema';
+import { collection, drinks, sightings, variants } from '../db/schema';
 import { ApiProblem } from '../lib/errors';
 import { nowIso } from '../lib/time';
 import { barcodeCandidates } from './catalog';
+import { drinkVisibleTo } from './visibility';
 import { loadEntry } from './ratings';
 
 export interface LogInput {
@@ -57,12 +58,18 @@ async function replay(
   };
 }
 
-/** The one variant a barcode names: 404 if none, 409 if an 8-digit code names two drinks. */
-export async function resolveVariant(db: Db, candidates: Gtin14[]) {
+/**
+ * The one variant a barcode names: 404 if none, 409 if an 8-digit code names two drinks. A pending
+ * drink's barcode (D-37) counts only for users who have that drink, or for `allowDrinkId`: the
+ * quick-add that is creating it right now.
+ */
+export async function resolveVariant(db: Db, candidates: Gtin14[], viewerId: string | null = null, allowDrinkId?: string) {
+  const visible = allowDrinkId ? or(drinkVisibleTo(viewerId), eq(drinks.id, allowDrinkId)) : drinkVisibleTo(viewerId);
   const rows = await db
     .select({ gtin: variants.gtin, drinkId: variants.drinkId })
     .from(variants)
-    .where(inArray(variants.gtin, candidates));
+    .innerJoin(drinks, eq(drinks.id, variants.drinkId))
+    .where(and(inArray(variants.gtin, candidates), visible));
   if (rows.length === 0) {
     throw new ApiProblem(404, 'unknown_barcode', 'This barcode is not in the catalog yet.');
   }
@@ -81,6 +88,8 @@ export async function logDrink(
   userId: string,
   input: LogInput,
   checkRateLimit: () => Promise<void>,
+  /** The pending drink a quick-add is creating in this request (D-37); its barcode may be logged. */
+  allowDrinkId?: string,
 ): Promise<LogOutcome> {
   const candidates = barcodeCandidates(input.barcode, input.format);
 
@@ -88,7 +97,7 @@ export async function logDrink(
   if (previous) return replay(db, userId, previous, candidates);
   await checkRateLimit();
 
-  const variant = await resolveVariant(db, candidates);
+  const variant = await resolveVariant(db, candidates, userId, allowDrinkId);
   const seenAt = new Date(input.seenAt).toISOString();
   const now = nowIso();
   const sightingId = crypto.randomUUID();

@@ -83,3 +83,18 @@ export function isNotEnergyDrink(
   if (caffeinated) return false;
   return NON_ENERGY_BRANDS.has(brandKey) || categoriesTags.some((c) => NON_ENERGY_CATEGORIES.has(c));
 }
+
+/** Caffeine per 100 ml at or above which a drink reads as an energy drink (a cola is about 10). */
+const ENERGY_CAFFEINE_PER_100ML = 15;
+
+/**
+ * A positive signal that one product is an energy drink, for the API's live lookup (#14). The
+ * pipeline only sees OFF's energy-drink category, but a single barcode can be anything, so it
+ * needs one of: an energy-drink category, "energy" in the name, or real caffeine. Then the
+ * pipeline's exclusions still apply (`isNotEnergyDrink`).
+ */
+export function looksLikeEnergyDrink(categoriesTags: string[] = [], name: string, caffeineMgPer100Ml: number | null): boolean {
+  if (categoriesTags.some((c) => /energy-drink/.test(c))) return true;
+  if (/\benergy\b/i.test(name)) return true;
+  return caffeineMgPer100Ml !== null && caffeineMgPer100Ml >= ENERGY_CAFFEINE_PER_100ML;
+}

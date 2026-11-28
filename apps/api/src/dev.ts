@@ -16,6 +16,7 @@ import { cors } from 'hono/cors';
 import { createApp } from './app';
 import type { AppDeps, AppEnv } from './context';
 import type { Env } from './env';
+import { liveOffProduct } from './services/off';
 
 interface DevEnv extends Env {
   DEV_ID_TOKEN_JWKS?: string;
@@ -32,6 +33,8 @@ function build(env: DevEnv) {
     idTokenKeys: { google: jwks, apple: jwks },
     // No rate limit locally: the binding still works, but resends during testing shouldn't trip it.
     logRateLimiter: async () => true,
+    // The real Open Food Facts, so scanning an unknown can on the phone imports it (#14).
+    offProduct: liveOffProduct,
   };
   const wrapped = new Hono<AppEnv>();
   wrapped.use('*', cors({ origin: (origin) => origin, allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));

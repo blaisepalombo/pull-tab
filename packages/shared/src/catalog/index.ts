@@ -12,3 +12,4 @@ export { canonicalBrand } from './normalize/brand';
 export { flavorKey } from './normalize/flavor';
 export { perCan } from './normalize/nutrition';
 export { slugify } from './normalize/text';
+export { looksLikeEnergyDrink } from './normalize/kind';

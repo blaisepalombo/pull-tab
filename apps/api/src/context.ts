@@ -21,7 +21,12 @@ export type LogRateLimiter = (env: Env, userId: string) => Promise<boolean>;
 export interface AppDeps {
   idTokenKeys: IdTokenKeys;
   logRateLimiter: LogRateLimiter;
+  /** One Open Food Facts product by barcode (#14), or null when OFF doesn't have it. Throws when OFF can't be reached. */
+  offProduct: OffProductFetch;
 }
+
+/** Only the barcode is sent: never anything about the user (#14, privacy policy #36). */
+export type OffProductFetch = (gtin: string) => Promise<unknown | null>;
 
 export interface AppEnv {
   Bindings: Env;
@@ -29,5 +34,7 @@ export interface AppEnv {
     db: Db;
     deps: AppDeps;
     user: UserRow;
+    /** Set by `optionalUser`: the signed-in caller of a public route, or null for a guest. */
+    viewerId: string | null;
   };
 }

@@ -35,7 +35,7 @@ async function findExisting(db: Db, userId: string, gtin: Gtin14): Promise<numbe
 }
 
 export async function suggestSize(db: Db, userId: string, input: SizeSuggestionInput): Promise<SizeSuggestionOutcome> {
-  const variant = await resolveVariant(db, barcodeCandidates(input.barcode, input.format));
+  const variant = await resolveVariant(db, barcodeCandidates(input.barcode, input.format), userId);
   const gtin = variant.gtin as Gtin14;
   const payload: CorrectionPayload = { drinkId: variant.drinkId, gtin, fields: { sizeMl: String(input.sizeMl) }, comment: null };
   // The unique index (migration 0005) turns a resend or a concurrent duplicate into a no-op.
