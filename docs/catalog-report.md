@@ -4,6 +4,8 @@ The D-13 test import: the US energy-drink catalog that Open Food Facts can give 
 
 ## Findings
 
+_Update 2026-11-28 (#40 cleanup): stray US tags on foreign barcodes, generic foreign names and implausible nutrition were cleaned up, so the US set is now **555 drinks / 184 brands** (numbers block below). The analysis in this section describes the first import (571 / 186); the conclusions still hold._
+
 **Launch target: met on paper, but only with the long tail.** Open Food Facts alone gives **571 US drinks from 186 brands** (696 barcodes), against a target of more than 530 drinks and 48 brands. The margin comes from small brands, though:
 - 112 brands have a single barcode, and only 45 brands have 3 or more drinks.
 - Those 45 brands account for 405 drinks.
@@ -47,25 +49,25 @@ So the target holds only if the tail is real. Most of it looks real: small US br
 ## Numbers
 
 <!-- generated:start (npm run build-catalog -w pipeline) -->
-_Generated from the Open Food Facts search API (D-28), data fetched 2026-11-26. US: OFF reports 867 products in `en:energy-drinks` and all 867 were read. Global numbers are not yet collected: OFF reports 5,573 products worldwide, and the throttled search API hasn't returned them all yet._
+_Generated from the Open Food Facts search API (D-28), data fetched 2026-11-24. US: OFF reports 867 products in `en:energy-drinks` and all 867 were read. Global numbers are not yet collected: OFF reports 5,573 products worldwide, and the throttled search API hasn't returned them all yet._
 
 ### Summary
 |  | All regions | US |
 | --- | --- | --- |
-| OFF products read | not yet collected | 867 |
-| Drinks (brand + flavor, sugar-free separate) | not yet collected | 571 |
-| Brands | not yet collected | 186 |
-| Barcodes (GTIN-14 variants) | not yet collected | 696 |
+| OFF products read | not yet collected | 854 |
+| Drinks (brand + flavor, sugar-free separate) | not yet collected | 555 |
+| Brands | not yet collected | 184 |
+| Barcodes (GTIN-14 variants) | not yet collected | 683 |
 | Multipack barcodes | not yet collected | 8 |
-| Sugar-free drinks | not yet collected | 313 |
-| Drinks with caffeine data | not yet collected | 38.2% |
-| Drinks with sugar data | not yet collected | 75.5% |
+| Sugar-free drinks | not yet collected | 306 |
+| Drinks with caffeine data | not yet collected | 38.7% |
+| Drinks with sugar data | not yet collected | 75.7% |
 | Drinks with any credited front image | not yet collected | 79.5% |
-| Drinks with a usable front image (≥ 400 px short side) | not yet collected | 75.1% |
-| Drinks with caffeine data and a usable image | not yet collected | 32.9% |
-| Barcodes with a parsed can size | not yet collected | 56.9% |
+| Drinks with a usable front image (≥ 400 px short side) | not yet collected | 75.3% |
+| Drinks with caffeine data and a usable image | not yet collected | 33.5% |
+| Barcodes with a parsed can size | not yet collected | 56.4% |
 | Brands with 3+ drinks | not yet collected | 45 |
-| Brands with a single barcode | not yet collected | 112 |
+| Brands with a single barcode | not yet collected | 113 |
 | Ambiguous 8-digit codes (kept aside) | not yet collected | 4 |
 | Set aside: bad or unusable barcode | not yet collected | 4 |
 | Set aside: not an energy drink (sports drinks, waters, shakes, bars) | not yet collected | 99 |
@@ -75,15 +77,15 @@ _Generated from the Open Food Facts search API (D-28), data fetched 2026-11-26. 
 ### Launch target (US)
 | Target | Goal | US now | Result |
 | --- | --- | --- | --- |
-| Drinks | > 530 | 571 | beaten |
-| Brands | > 48 | 186 | beaten |
+| Drinks | > 530 | 555 | beaten |
+| Brands | > 48 | 184 | beaten |
 
 ### Top US brands by drink count
 | # | Brand | Drinks | Barcodes |
 | --- | --- | --- | --- |
-| 1 | Monster | 63 | 94 |
-| 2 | Celsius | 37 | 41 |
-| 3 | Red Bull | 32 | 68 |
+| 1 | Monster | 57 | 90 |
+| 2 | Celsius | 36 | 40 |
+| 3 | Red Bull | 30 | 66 |
 | 4 | Rockstar | 20 | 28 |
 | 5 | Alani Nu | 19 | 30 |
 | 6 | Ghost | 18 | 20 |
@@ -103,29 +105,27 @@ _Generated from the Open Food Facts search API (D-28), data fetched 2026-11-26. 
 | 20 | Kirkland Signature | 6 | 7 |
 
 ### Duplicates and grouping problems (US)
-**Near-duplicate flavors** within one brand (1-2 letters apart; likely typos split into two drinks): 2
+**Near-duplicate flavors** within one brand (1-2 letters apart; likely typos split into two drinks): 1
 - Celsius: "Grape Rush" vs "Grape Slush"
-- Monster: "Lando Norris" vs "Landon Norris"
 
-**Caffeine disagrees by more than 2x across a drink's barcodes** (probably two drinks grouped as one, or a data error): 4
+**Caffeine disagrees by more than 2x across a drink's barcodes** (probably two drinks grouped as one, or a data error): 2
 - Jocko Fuel: Go (sugar-free): 95, 26.8 mg/100 ml
-- Monster: Original: 33.8, 120, ?, ?, ?, ?, ?, ?, ? mg/100 ml
-- Monster: Ultra (sugar-free): 31.7, 63.4, ?, ?, ?, ?, 30 mg/100 ml
 - Rockstar: Original: 33.8, 35.3, 80, ?, ?, ? mg/100 ml
 
-**Name says sugar-free but sugar > 2 g/100 ml:** 2
+**Name says sugar-free but sugar > 2 g/100 ml:** 3
 - V8: Orange Pineapple (4.2 g sugar/100 ml)
 - V8: Energy (4.6 g sugar/100 ml)
+- Wilderness Athlete: Hydrate and Recover (8.2 g sugar/100 ml)
 
 **"Original" drinks with 4+ barcodes** (the flavor fell back to "Original" because the name had nothing left after removing the brand; these may hide several flavors): 6
 - Bloom: 5 barcodes: Sparkling Energy / sparkling energy / Bloom Sparkling Energy
 - Bum: 4 barcodes: Energy drink / BUM Energy / energy / Bum Energy
-- Monster: 9 barcodes: Monster Energy / Energy Drink / Energy drink
+- Monster: 11 barcodes: Monster Energy / Energy Drink / Energy drink / Energy energetický nápoj vratná plechovka
 - Red Bull: 19 barcodes: Energy Drink / ENERGY DRINK / Red Bull Energy Drink / Energy drink
 - Red Bull: 15 barcodes: Red Bull Sugarfree / Red Bull Zero / ENERGY DRINK / Energy drink sugar free
 - Rockstar: 6 barcodes: ORIGINAL ROCKSTAR ENERGY DRINK / ENERGY DRINK / Energy drink / Energy Drink
 
-**Other data problems:** 12 barcodes had an implausible caffeine value (dropped), 300 have no parseable size, 17 have a size under 100 ml or over 1 l (shots, powders or bulk bottles).
+**Other data problems:** 11 barcodes had an implausible caffeine value (dropped), 298 have no parseable size, 17 have a size under 100 ml or over 1 l (shots, powders or bulk bottles).
 
 ### Factual tags (US)
 | Tag | Drinks | Share | From |
@@ -139,11 +139,11 @@ There are no rarity tiers: they were guesses (D-33). A real "share of collectors
 | OFF uploader | Drinks |
 | --- | --- |
 | chancewash | 56 |
-| kiliweb | 54 |
-| municorn-calorie-counter-app | 52 |
-| macrofactor | 42 |
-| qalzy | 14 |
-| smoothie-app | 14 |
+| kiliweb | 53 |
+| municorn-calorie-counter-app | 49 |
+| macrofactor | 41 |
+| qalzy | 13 |
 | foodiq | 11 |
-| foodless | 9 |
+| smoothie-app | 11 |
+| foodless | 8 |
 <!-- generated:end -->

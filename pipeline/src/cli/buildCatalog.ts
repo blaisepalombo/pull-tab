@@ -10,6 +10,7 @@
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { groupsInRegion, normalizeAll, toCatalog } from '../build';
+import { cleanupReport } from '../cleanupReport';
 import { queryLabel } from '../off/client';
 import { US } from '../normalize/countries';
 import { mergeReport, renderGenerated } from '../report';
@@ -56,6 +57,8 @@ await mkdir(OUT_DIR, { recursive: true });
 await writeFile(join(OUT_DIR, 'catalog-us.json'), JSON.stringify({ meta, ...usCatalog }, null, 2));
 await writeFile(join(OUT_DIR, 'ambiguous-gtins.json'), JSON.stringify(normalized.ambiguous, null, 2));
 await writeFile(join(OUT_DIR, 'rejected.json'), JSON.stringify(normalized.rejected, null, 2));
+const cleanup = cleanupReport(normalized.groups, usGroups);
+await writeFile(join(OUT_DIR, 'cleanup-us.json'), JSON.stringify(cleanup, null, 2));
 
 const usStats = computeStats('US', US, normalized, usGroups, usCatalog);
 const existing = await readFile(REPORT_PATH, 'utf8').catch(() => null);
@@ -63,3 +66,4 @@ const coverage = { fetchedAt: meta.fetchedAt, globalCategoryCount, usCount, usFe
 await writeFile(REPORT_PATH, mergeReport(existing, renderGenerated(null, usStats, coverage)));
 
 console.log(`US: ${usStats.drinks} drinks, ${usStats.brands} brands, ${usStats.barcodes} barcodes.`);
+console.log(`Cleanup (#40): ${JSON.stringify(cleanup.barcodes)}; ${cleanup.removed.length} barcodes left the US set, ${cleanup.flagged.length} flagged, ${cleanup.fixed.length} fixed.`);

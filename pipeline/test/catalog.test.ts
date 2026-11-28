@@ -115,6 +115,7 @@ function record(overrides: Partial<ProductRecord>): ProductRecord {
     uniqueScans: 1,
     limitedEdition: false,
     obsolete: false,
+    cleanup: [],
     ...overrides,
   };
 }

@@ -1266,7 +1266,8 @@
     },
     "celsius|frost-snowball|sf": {
       "id": "2b70a2e9-5d77-4b0b-a517-2610e8ca9eea",
-      "catalogNumber": 146
+      "catalogNumber": 146,
+      "retired": true
     },
     "celsius|grape-rush|sf": {
       "id": "487c3e45-2faf-4046-a89c-964eb9fe2c20",
@@ -1634,7 +1635,8 @@
     },
     "gonrigy|original|sf": {
       "id": "4d0d5baf-59e6-4315-b4fc-614508183734",
-      "catalogNumber": 224
+      "catalogNumber": 224,
+      "retired": true
     },
     "gorge|hill-jaclyn-orange-s-twist|sf": {
       "id": "2afe6776-5665-426c-bdf2-5474830495c5",
@@ -1726,7 +1728,8 @@
     },
     "hacendado|original|reg": {
       "id": "39993442-f457-49a5-b816-717ec4de68e3",
-      "catalogNumber": 247
+      "catalogNumber": 247,
+      "retired": true
     },
     "hardcore|spike|reg": {
       "id": "170ef257-d7fb-4e2d-8798-77827edd4e06",
@@ -1870,7 +1873,8 @@
     },
     "kongstrong|pineapple|sf": {
       "id": "be8f8dc6-2bfb-4e61-b4eb-094e29104742",
-      "catalogNumber": 283
+      "catalogNumber": 283,
+      "retired": true
     },
     "ks|summit|reg": {
       "id": "ed31da2e-e816-4798-8a9d-5620e23b151b",
@@ -1974,7 +1978,8 @@
     },
     "mio|cafeine-energie|sf": {
       "id": "0f856650-5a21-4c96-a671-83bfd38534dc",
-      "catalogNumber": 309
+      "catalogNumber": 309,
+      "retired": true
     },
     "mio|original|sf": {
       "id": "ec92e66b-b7f3-4ee3-bf93-9cf5bfaba6f0",
@@ -2002,7 +2007,8 @@
     },
     "monster|berry-juice-juiced-viking|reg": {
       "id": "8f3dd9b0-fc7b-4045-ab71-5c3926ac8a59",
-      "catalogNumber": 324
+      "catalogNumber": 324,
+      "retired": true
     },
     "monster|berry-juiced-viking|reg": {
       "id": "15f01ecb-da5c-4df6-baaf-78e3434b9c2b",
@@ -2070,11 +2076,13 @@
     },
     "monster|energeticky-napoj-plechovka-vratna|reg": {
       "id": "72d1e66e-d7b2-4b72-9308-00b3b8257565",
-      "catalogNumber": 314
+      "catalogNumber": 314,
+      "retired": true
     },
     "monster|energiaital|reg": {
       "id": "daa1662b-7410-4d2b-a905-a6ccbf157124",
-      "catalogNumber": 315
+      "catalogNumber": 315,
+      "retired": true
     },
     "monster|fantasia-ultra|reg": {
       "id": "cd23cb6f-6d53-4161-a590-4c8bf436554d",
@@ -2138,7 +2146,8 @@
     },
     "monster|landon-norris|sf": {
       "id": "4f510a8e-9c93-4152-9bcf-b1d3ec246f29",
-      "catalogNumber": 331
+      "catalogNumber": 331,
+      "retired": true
     },
     "monster|lemonade-rehab-strawberry|sf": {
       "id": "5083d087-b7db-45e7-9993-e5660df1cbb3",
@@ -2154,7 +2163,8 @@
     },
     "monster|mega|reg": {
       "id": "ca29c3ed-80eb-496e-bfce-6ed9bd4e71ab",
-      "catalogNumber": 336
+      "catalogNumber": 336,
+      "retired": true
     },
     "monster|monster|reg": {
       "id": "2c2e3aac-6238-4f92-abf4-1ba03ad9e567",
@@ -2174,7 +2184,8 @@
     },
     "monster|pacific-punch|reg": {
       "id": "654894b4-60f2-42fa-bf66-080ce47cfafc",
-      "catalogNumber": 343
+      "catalogNumber": 343,
+      "retired": true
     },
     "monster|paradise-ultra|sf": {
       "id": "529fd399-dbb8-4972-8e37-b79856ff16ec",
@@ -2290,7 +2301,8 @@
     },
     "nocco|ramonade|reg": {
       "id": "33a73da1-4bc7-4798-b099-63e055959d03",
-      "catalogNumber": 388
+      "catalogNumber": 388,
+      "retired": true
     },
     "nooma|organic-sport|reg": {
       "id": "55bae4d7-a9bd-4aa5-9531-dfc482bdabd6",
@@ -2370,7 +2382,8 @@
     },
     "pepsi|original|reg": {
       "id": "9ed36a7f-b24e-40c9-8803-6e3d6090c4d9",
-      "catalogNumber": 408
+      "catalogNumber": 408,
+      "retired": true
     },
     "pepsi|pure|sf": {
       "id": "2348807e-ae3f-483e-9449-dc703b90fd9b",
@@ -2554,7 +2567,8 @@
     },
     "redbull|maca|sf": {
       "id": "d960dc22-7764-4dbc-969d-0594668a8d64",
-      "catalogNumber": 454
+      "catalogNumber": 454,
+      "retired": true
     },
     "redbull|original|reg": {
       "id": "cec9f002-48a9-4d51-bee7-9157ec40f411",
@@ -2586,7 +2600,8 @@
     },
     "redbull|plus-vitamin|sf": {
       "id": "00d92d7a-1e01-4c26-8052-328d28a9745a",
-      "catalogNumber": 444
+      "catalogNumber": 444,
+      "retired": true
     },
     "redbull|pomegranate|reg": {
       "id": "a1ef62b6-b2cd-4418-a5ed-b8c35f155ae6",
@@ -2958,7 +2973,8 @@
     },
     "volt|blueberry-ginseng-soda|reg": {
       "id": "8064e428-ff64-4df5-97b6-3f794350dbc9",
-      "catalogNumber": 555
+      "catalogNumber": 555,
+      "retired": true
     },
     "volt|yellow|reg": {
       "id": "73a89d4d-cf36-42a2-935d-a24991ff53d3",

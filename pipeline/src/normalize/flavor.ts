@@ -1,4 +1,5 @@
 /** Flavor and sugar-free from OFF product data (D-02: a drink is brand + flavor, sugar-free is its own drink). */
+import { FOREIGN_GENERIC } from './cleanup';
 import { escapeRegExp, fold, titleCase } from './text';
 
 const SUGAR_FREE_NAME =
@@ -49,7 +50,7 @@ function stripName(name: string, brandNames: string[]): string {
   for (const phrase of phrases) {
     text = text.replace(new RegExp(`(^|\\s)${escapeRegExp(phrase)}(?=\\s|$)`, 'gi'), ' ');
   }
-  text = text.replace(SUGAR_FREE_TOKENS, ' ').replace(FILLER, ' ');
+  text = text.replace(SUGAR_FREE_TOKENS, ' ').replace(FILLER, ' ').replace(FOREIGN_GENERIC, ' ');
   return text
     .replace(/[.,]/g, ' ')
     .replace(/\s+/g, ' ')

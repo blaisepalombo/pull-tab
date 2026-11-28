@@ -4,6 +4,7 @@
  * when the catalog is loaded into D1.
  */
 import type { Gtin14 } from '@app/shared/gtin';
+import type { CleanupAction } from './normalize/cleanup';
 import type { DrinkImage, DrinkStatus, RegionCode } from '@app/shared/types';
 
 /** An Open Food Facts image with the provenance D-07 requires. Quality is scored later (D-10). */
@@ -46,6 +47,8 @@ export interface ProductRecord {
   /** The name or OFF labels say "limited edition" / "limited release" outright (D-33). */
   limitedEdition: boolean;
   obsolete: boolean;
+  /** What the #40 cleanup changed or flagged on this barcode. */
+  cleanup: CleanupAction[];
 }
 
 export interface CatalogBrand {

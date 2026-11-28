@@ -35,6 +35,7 @@ export function mergeDuplicates(records: ProductRecord[]): MergeResult {
       countryCount: Math.max(...group.map((r) => r.countryCount)),
       uniqueScans: group.reduce((sum, r) => sum + r.uniqueScans, 0),
       obsolete: group.every((r) => r.obsolete),
+      cleanup: [...new Set(group.flatMap((r) => r.cleanup))],
     });
   }
   return { records: out, merged };

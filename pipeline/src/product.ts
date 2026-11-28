@@ -4,6 +4,7 @@ import { selectFrontImage } from './images';
 import { canonicalBrand } from './normalize/brand';
 import { countryCount, toRegionCodes } from './normalize/countries';
 import { deriveFlavor, detectSugarFree, flavorKey, isLimitedEdition } from './normalize/flavor';
+import { chooseName, fixCaffeine, fixSugar, hasForeignGenericWords, trustedCountries, type CleanupAction } from './normalize/cleanup';
 import { normalizeCode } from './normalize/gtin';
 import { isNotEnergyDrink } from './normalize/kind';
 import { readNutrition } from './normalize/nutrition';
@@ -29,7 +30,9 @@ export function toProductRecord(raw: unknown): ProductResult {
     return { kind: 'rejected', offCode: code, reason: 'unparseable', countries: [] };
   }
   const p = parsed.data;
-  const name = (p.product_name_en || p.product_name || '').trim();
+  // Prefer a name field that isn't a foreign generic description (#40).
+  const chosen = chooseName([p.product_name_en, p.product_name]);
+  const name = chosen.name;
   const countries = toRegionCodes(p.countries_tags);
 
   const code = normalizeCode(p.code);
@@ -48,6 +51,16 @@ export function toProductRecord(raw: unknown): ProductResult {
   const rawBrand = p.brands?.split(',')[0] ?? '';
   const flavor = deriveFlavor(name, [brand.name, brand.key, rawBrand, ...(p.brands?.split(',') ?? [])]);
   const pack = parsePack(p.quantity, name, p.product_quantity, p.product_quantity_unit);
+  const caffeine = fixCaffeine(nutrition.caffeineMgPer100Ml, pack.sizeMl);
+  const sugarPer100 = fixSugar(nutrition.sugarGPer100Ml, pack.sizeMl);
+  const trusted = trustedCountries(code.gtin, countries);
+  const genericName = hasForeignGenericWords(name) && flavor === 'Original';
+  const cleanup: CleanupAction[] = [
+    ...chosen.actions,
+    ...(genericName ? (['generic_name'] as const) : []),
+    ...[caffeine.action, sugarPer100.action].filter((a): a is CleanupAction => a !== null),
+    ...trusted.actions,
+  ];
 
   return {
     kind: 'ok',
@@ -63,15 +76,16 @@ export function toProductRecord(raw: unknown): ProductResult {
       sugarFreeKnown: sugar.known,
       sizeMl: pack.sizeMl,
       packCount: pack.packCount,
-      countries,
+      countries: trusted.countries,
       countryCount: countryCount(p.countries_tags),
-      caffeineMgPer100Ml: nutrition.caffeineMgPer100Ml,
-      sugarGPer100Ml: nutrition.sugarGPer100Ml,
+      caffeineMgPer100Ml: caffeine.value,
+      sugarGPer100Ml: sugarPer100.value,
       caffeineImplausible: nutrition.caffeineImplausible,
       image: selectFrontImage(p),
       uniqueScans: Number.isFinite(p.unique_scans_n) ? (p.unique_scans_n ?? 0) : 0,
       limitedEdition: isLimitedEdition(name, p.labels_tags),
       obsolete: isObsolete(p.obsolete),
+      cleanup,
     },
   };
 }
