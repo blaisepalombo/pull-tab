@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ReportRequest } from '@app/shared/types';
+import { ApiFailure, NetworkFailure } from '../src/data/api/ApiClient';
+import { useServices } from '../src/data/services';
+import { hideUser, reportPost } from '../src/feed/feedApi';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { OptionRow } from '../src/ui/OptionRow';
@@ -18,28 +21,63 @@ const REASONS: { value: ReportRequest['reason']; label: string }[] = [
 ];
 
 /**
- * Report a feed entry, its photo or its note (D-20). Reports go to the admin queue
- * (D-21) once the feed API exists; until then this only confirms.
+ * Report a post, its photo or its note (D-20, D-39). Reports go to the review queue (D-21).
+ * You can also hide the person from your own feed here.
  */
 export default function ReportScreen() {
   const router = useRouter();
-  const { hasPhoto, hasNote } = useLocalSearchParams<{ entryId: string; hasPhoto?: string; hasNote?: string }>();
+  const services = useServices();
+  const { postId, userId, name, hasPhoto, hasNote } = useLocalSearchParams<{
+    postId?: string;
+    userId?: string;
+    name?: string;
+    hasPhoto?: string;
+    hasNote?: string;
+  }>();
   const targets: { value: Target; label: string }[] = [
     ...(hasPhoto === '1' ? [{ value: 'photo' as const, label: 'The photo' }] : []),
     ...(hasNote === '1' ? [{ value: 'note' as const, label: 'The note' }] : []),
-    { value: 'entry', label: 'The whole entry' },
+    { value: 'entry', label: 'The whole post' },
   ];
   const [target, setTarget] = useState<Target>(targets[0]?.value ?? 'entry');
   const [reason, setReason] = useState<ReportRequest['reason'] | null>(null);
-  const [sent, setSent] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+
+  const run = async (work: () => Promise<void>, doneText: string) => {
+    if (sending.current || !services.api) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      setDone(doneText);
+    } catch (e) {
+      // A post that's gone (deleted, or hidden meanwhile) needs no report.
+      if (e instanceof ApiFailure && e.status === 404) setDone('This post is no longer in the feed.');
+      else setError(e instanceof NetworkFailure ? "Couldn't send. Check your connection and try again." : "Couldn't send. Try again.");
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+
+  const send = () =>
+    run(() => reportPost(services.api!, postId ?? '', { reason: reason!, target }), 'Thanks. Someone will review it.');
+  const hide = () =>
+    run(async () => {
+      await hideUser(services.api!, userId ?? '');
+    }, `${name ?? 'They'} won't appear in your feed. You can show them again from Profile.`);
 
   return (
     <Screen>
       <View style={{ flex: 1, gap: space.lg }}>
         <ScreenHeader title="Report" small />
-        {sent ? (
+        {done ? (
           <Text variant="body" accessibilityLiveRegion="polite">
-            Thanks. Someone will review it.
+            {done}
           </Text>
         ) : (
           <>
@@ -65,15 +103,21 @@ export default function ReportScreen() {
                 ))}
               </View>
             </View>
+            {error ? (
+              <Text variant="bodySmall" accessibilityLiveRegion="polite">
+                {error}
+              </Text>
+            ) : null}
           </>
         )}
       </View>
       <View style={{ gap: space.xs, paddingBottom: space.xl }}>
-        {sent ? (
+        {done ? (
           <Button label="Done" onPress={() => router.back()} />
         ) : (
           <>
-            <Button label="Send report" disabled={!reason} onPress={() => setSent(true)} />
+            <Button label={busy ? 'Sending…' : 'Send report'} disabled={!reason || busy} onPress={() => void send()} />
+            {userId && name ? <Button kind="outline" label={`Hide ${name} from my feed`} disabled={busy} onPress={() => void hide()} /> : null}
             <Button kind="plain" label="Cancel" onPress={() => router.back()} />
           </>
         )}

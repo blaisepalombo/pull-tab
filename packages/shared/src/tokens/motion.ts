@@ -32,5 +32,7 @@ export const scanTiming = {
  */
 export const toast = {
   visibleMs: 2000,
+  /** With a Post action (D-39): long enough to read the line and reach the button. */
+  actionVisibleMs: 5000,
   fadeMs: duration.quick,
 } as const;

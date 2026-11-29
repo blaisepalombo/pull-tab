@@ -15,20 +15,23 @@ interface Props {
   brand: Brand | undefined;
   now: Date;
   onOpenDrink: (drinkId: string) => void;
+  /** Someone else's post: report it, or hide them (D-39). */
   onReport: (entry: FeedEntry) => void;
+  /** Your own post: delete it. The log stays. */
+  onDelete?: (entry: FeedEntry) => void;
   /** The can's silhouette, from the drink's sizes (canShape). */
   shape?: CanShape;
 }
 
 /**
- * One log in the feed (D-20): who, when, the drink, their rating and note, and an
- * optional photo. Without a photo the drink's illustrated can stands in at the left,
+ * One post in the feed (D-20, D-39): who, when, the drink, the log's rating, the note, and an
+ * optional photo. Your own posts offer Delete; others' offer Report. Without a photo the drink's illustrated can stands in at the left,
  * so text-only entries still have a picture. Never shows a location.
  */
-export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, now, onOpenDrink, onReport, shape = 'standard' }: Props) {
+export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, now, onOpenDrink, onReport, onDelete, shape = 'standard' }: Props) {
   const { colors } = useTheme();
   const brandName = brand?.name ?? '';
-  const ago = formatAgo(entry.loggedAt, now);
+  const ago = formatAgo(entry.postedAt, now);
   const photo = entry.photo ?? null;
 
   return (
@@ -81,7 +84,7 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${entry.user.displayName} logged ${brandName} ${drink.flavor}, ${ago}`}
+          accessibilityLabel={`${entry.user.displayName} posted ${brandName} ${drink.flavor}, ${ago}`}
           onPress={() => onOpenDrink(drink.id)}
           style={({ pressed }) => ({
             flex: 1,
@@ -117,8 +120,8 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Report ${entry.user.displayName}'s entry`}
-          onPress={() => onReport(entry)}
+          accessibilityLabel={entry.isMine ? 'Delete your post' : `Report ${entry.user.displayName}'s post`}
+          onPress={() => (entry.isMine ? onDelete?.(entry) : onReport(entry))}
           style={({ pressed }) => ({
             minHeight: minTapTarget,
             minWidth: minTapTarget,
@@ -128,7 +131,7 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
           })}
         >
           <Text variant="caption" color="textMuted">
-            Report
+            {entry.isMine ? 'Delete' : 'Report'}
           </Text>
         </Pressable>
       </View>

@@ -78,6 +78,9 @@ function Navigator() {
         <Stack.Screen name="unknown" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-drink" options={{ presentation: 'modal' }} />
         <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="post/index" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="post/compose" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="hidden" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="about" options={{ animation: 'slide_from_right' }} />
       </Stack>

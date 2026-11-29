@@ -149,7 +149,7 @@ describe('StubAuthService', () => {
     const tokens = memoryTokenStore();
     const auth = new StubAuthService(tokens, ['google']);
     const session = await auth.signIn('google');
-    expect(session.user.shareLogs).toBe(false);
+    expect(session.user.displayName).toBeTruthy();
 
     const restarted = new StubAuthService(tokens, ['google']);
     await restarted.restore();

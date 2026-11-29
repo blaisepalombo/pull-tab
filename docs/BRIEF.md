@@ -19,7 +19,7 @@ It's a drink log first. Collecting is the goal, but nothing about it is a game: 
 1. **Collection:** a grid of every drink in your region, filterable by brand and by logged or missing. Drinks not yet found show as outlines with their catalog number. Completion % overall and per brand; the global count is a bonus stat (D-05).
 2. **Scan to log:** scan with the camera → normalize to GTIN-14 → look it up → "Added to your collection" (the card files in and the stamp lands). Works offline against the catalog stored on the phone, with logs queued until there's a connection (D-11). An unknown barcode opens the submit flow.
 3. **Drink page:** brand, flavor, line, sizes, caffeine (mg) and sugar (g) per size, factual tags (Discontinued, Limited edition) when they apply, your rating and notes, your log history (optional coarse location), and image credit.
-4. **Feed:** an opt-in list of what people are drinking (D-20).
+4. **Feed:** posts of what people are drinking: a log you choose to share, with an optional photo, note and rating (D-20, D-39).
 5. **Factual tags:** "Discontinued" (from status) and "Limited edition" (only when the product data says so) (D-33). No guessed rarity tiers. Later, with enough users, a measured "X% of collectors have this".
 6. **Brand sets and badges:** complete a brand, a product line or a region to earn a badge. Badges are rules defined in code.
 7. **Credits:** "first logged by" and "photo by," with an approved photo needed for first-logged credit (D-08).
@@ -53,14 +53,16 @@ SQL tables in D1. Ids are UUID strings, and times are ISO 8601.
 - `drinks`: id, catalog_number (unique, never reused), brand_id, line, flavor, sugar_free, limited_edition, status, colors (primary/secondary/accent), image (url, source, author, license, source_url, quality), first_logged_by (user_id + display_name), photo_credit (user_id + display_name), source, updated_at
 - `drink_regions`: drink_id, region
 - `variants`: gtin (14 digits, primary key), drink_id, size_ml, pack_count, country, caffeine_mg, sugar_g, updated_at
-- `users`: id, display_name, avatar_url, region, share_logs (default off), created_at (deletion is a hard delete, D-23)
+- `users`: id, display_name, avatar_url, region, created_at (deletion is a hard delete, D-23)
 - `auth_identities`: provider (google/apple), subject, user_id. Unique on (provider, subject).
 - `refresh_tokens`: token_hash, user_id, family_id, expires_at, revoked_at
 - `collection`: (user_id, drink_id) primary key, first_logged_at, first_variant_gtin, rating, notes, updated_at
 - `sightings`: id, user_id, drink_id, gtin, seen_at, geohash5, client_log_id (unique per user, for safe retries)
 - `submissions`: id, type, payload (JSON), status, user_id, reviewer_id, review_note, created_at, reviewed_at
 - `badges` / `user_badges`
-- `reports` (feed), `user_hides`
+- `posts`: id, user_id, sighting_id (unique: one post per log), drink_id, note, photo_id, created_at (D-39)
+- `post_photos`: id, user_id, r2_key, width, height, bytes, source, author, license, source_url, created_at
+- `reports`: post_id, target (entry/note/photo), reason, status. `user_hides`
 - `catalog_changes`: the change log behind catalog sync, kept by triggers (D-22)
 
 ## Catalog + image pipeline

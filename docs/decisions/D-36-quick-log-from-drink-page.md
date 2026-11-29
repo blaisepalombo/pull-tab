@@ -28,5 +28,5 @@
 **Why:** The owner found the full-screen moment and the stamp heavy for something done many times, and the rating prompts pushy when the can usually isn't open yet. Opening the page first also shows what was scanned before anything is logged, so a wrong scan costs nothing.
 
 **Follows from this:**
-- The drink page is where logging and rating happen. Feed posting (#13) will be an explicit "Post" there later.
+- The drink page is where logging and rating happen. Feed posting (#13) is the toast's quiet Post action and the Feed tab's Post button, not a button on the page (D-39).
 - The can's brand mark is no longer covered: in PR #39 the Added screen's mark sat over the right edge of the can's band, which hid letters ("MONSTE").
