@@ -33,6 +33,7 @@ function build(env: DevEnv) {
     idTokenKeys: { google: jwks, apple: jwks },
     // No rate limit locally: the binding still works, but resends during testing shouldn't trip it.
     logRateLimiter: async () => true,
+    actionRateLimiter: async () => true,
     // The real Open Food Facts, so scanning an unknown can on the phone imports it (#14).
     offProduct: liveOffProduct,
   };

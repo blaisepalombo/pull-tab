@@ -150,7 +150,6 @@ export const users = sqliteTable('users', {
   displayName: text('display_name').notNull(),
   avatarUrl: text('avatar_url'),
   region: text('region').notNull().default('US'),
-  shareLogs: bool('share_logs').notNull().default(false),
   createdAt: text('created_at').notNull(),
 });
 
@@ -300,6 +299,63 @@ export const userBadges = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
 );
 
+// ---------------------------------------------------------------- Posts (D-39)
+
+/**
+ * A photo uploaded for a post, stored in R2 without metadata. It's uploaded before the post
+ * exists; one no post points at is unattached and swept after an hour.
+ */
+export const postPhotos = sqliteTable(
+  'post_photos',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    r2Key: text('r2_key').notNull().unique(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    bytes: integer('bytes').notNull(),
+    // Provenance (CLAUDE.md): the user's own photo, under the Terms' license.
+    source: text('source', { enum: ['user'] }).notNull(),
+    author: text('author').notNull(),
+    license: text('license').notNull(),
+    sourceUrl: text('source_url'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('post_photos_user_idx').on(t.userId, t.createdAt)],
+);
+
+/** A log its owner shared (D-39): one post per log. The rating is the log's own (D-35). */
+export const posts = sqliteTable(
+  'posts',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sightingId: text('sighting_id')
+      .notNull()
+      .unique()
+      .references(() => sightings.id, { onDelete: 'cascade' }),
+    /** Copied from the log, for the pending-drink filter and the once-a-day rule. */
+    drinkId: text('drink_id')
+      .notNull()
+      .references(() => drinks.id, { onDelete: 'restrict' }),
+    note: text('note'),
+    photoId: text('photo_id')
+      .unique()
+      .references(() => postPhotos.id, { onDelete: 'set null' }),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    index('posts_created_idx').on(t.createdAt, t.id),
+    index('posts_user_drink_idx').on(t.userId, t.drinkId, t.createdAt),
+    check('posts_note_len', sql`${t.note} IS NULL OR length(${t.note}) <= 200`),
+  ],
+);
+
+/** A report of a post, its note or its photo, for the admin queue (D-21, #15). */
 export const reports = sqliteTable(
   'reports',
   {
@@ -307,10 +363,10 @@ export const reports = sqliteTable(
     reporterId: text('reporter_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** The reported feed entry is a sighting (D-20). */
-    sightingId: text('sighting_id')
+    postId: text('post_id')
       .notNull()
-      .references(() => sightings.id, { onDelete: 'cascade' }),
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    target: text('target', { enum: ['entry', 'note', 'photo'] }).notNull(),
     reason: text('reason', { enum: ['spam', 'offensive', 'other'] }).notNull(),
     comment: text('comment'),
     status: text('status', { enum: ['open', 'actioned', 'dismissed'] })
@@ -318,7 +374,11 @@ export const reports = sqliteTable(
       .default('open'),
     createdAt: text('created_at').notNull(),
   },
-  (t) => [index('reports_status_idx').on(t.status, t.createdAt), index('reports_sighting_idx').on(t.sightingId)],
+  (t) => [
+    uniqueIndex('reports_once_idx').on(t.reporterId, t.postId, t.target),
+    index('reports_status_idx').on(t.status, t.createdAt),
+    index('reports_post_idx').on(t.postId),
+  ],
 );
 
 export const userHides = sqliteTable(

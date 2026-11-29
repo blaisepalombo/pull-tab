@@ -25,7 +25,7 @@ const patchMe = createRoute({
   method: 'patch',
   path: '/me',
   tags: ['Account'],
-  summary: 'Update display name, region or feed sharing',
+  summary: 'Update display name or region',
   security: bearer,
   middleware: [requireUser] as const,
   request: { body: jsonBody(UpdateMeRequestSchema) },
@@ -40,7 +40,7 @@ const deleteMe = createRoute({
   path: '/me',
   tags: ['Account'],
   summary: 'Delete the account and its data',
-  description: 'Deletes the user, their collection, logs and sessions. Credits on drinks become "Deleted user".',
+  description: 'Deletes the user, their collection, logs, posts, photos and sessions. Credits on drinks become "Deleted user".',
   security: bearer,
   middleware: [requireUser] as const,
   responses: { 204: { description: 'Deleted' }, ...errorResponses(401) },
@@ -53,12 +53,11 @@ export const meRoutes = router()
     const changes: UpdateMeRequest = {};
     if (body.displayName !== undefined) changes.displayName = body.displayName;
     if (body.region !== undefined) changes.region = body.region;
-    if (body.shareLogs !== undefined) changes.shareLogs = body.shareLogs;
     const [updated] = await c.var.db.update(users).set(changes).where(eq(users.id, c.var.user.id)).returning();
     if (!updated) throw new Error('User vanished during update.');
     return c.json(await loadMe(c.var.db, updated), 200);
   })
   .openapi(deleteMe, async (c) => {
-    await deleteAccount(c.var.db, c.var.user.id);
+    await deleteAccount(c.var.db, c.var.user.id, c.env.IMAGES);
     return c.body(null, 204);
   });

@@ -9,6 +9,7 @@ import {
   NEW_DRINK_CAFFEINE_MAX_MG,
   NEW_DRINK_FLAVOR_MAX,
   NEW_DRINK_SUGAR_MAX_G,
+  POST_NOTE_MAX,
   SUPPORTED_REGIONS,
 } from '@app/shared';
 import { z } from '@hono/zod-openapi';
@@ -153,7 +154,6 @@ export const MeSchema = z
     displayName: z.string(),
     avatarUrl: z.string().nullable(),
     region: z.string(),
-    shareLogs: z.boolean(),
     createdAt: isoDateTime,
     hasGoogle: z.boolean(),
     hasApple: z.boolean(),
@@ -184,7 +184,6 @@ export const UpdateMeRequestSchema = z
   .object({
     displayName: displayName.optional(),
     region: z.enum(SUPPORTED_REGIONS).optional(),
-    shareLogs: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Send at least one field.' })
@@ -349,3 +348,78 @@ export const CollectionQuerySchema = z.object({
 export const CollectionPageSchema = z
   .object({ items: z.array(CollectionEntrySchema), nextCursor: z.string().nullable() })
   .openapi('CollectionPage');
+
+// ---------------------------------------------------------------- Posts and feed (D-39)
+
+const ratedAtPair = (v: { rating?: number | undefined; ratedAt?: string | undefined }) => (v.rating === undefined) === (v.ratedAt === undefined);
+
+export const CreatePostRequestSchema = z
+  .object({
+    clientLogId: uuid,
+    log: z
+      .object({ barcode: z.string().min(1).max(32), format: barcodeFormat.optional(), seenAt: phoneTime('seenAt') })
+      .strict()
+      .optional(),
+    rating: z.number().int().min(1).max(5).optional(),
+    ratedAt: phoneTime('ratedAt').optional(),
+    // Checked after normalizing (length in characters, links, words): this only caps the raw size.
+    note: z.string().max(POST_NOTE_MAX * 4).optional(),
+    photoId: uuid.optional(),
+  })
+  .strict()
+  .refine(ratedAtPair, { message: 'Send rating and ratedAt together.', path: ['ratedAt'] })
+  .openapi('CreatePostRequest');
+
+export const PublicUserSchema = z
+  .object({ id: uuid, displayName: z.string(), avatarUrl: z.string().nullable() })
+  .openapi('PublicUser');
+
+export const FeedPhotoSchema = z
+  .object({ url: z.string(), width: z.number().int(), height: z.number().int() })
+  .openapi('FeedPhoto');
+
+export const FeedEntrySchema = z
+  .object({
+    id: uuid,
+    user: PublicUserSchema,
+    drinkId: uuid,
+    postedAt: isoDateTime,
+    rating: z.number().int().min(1).max(5).nullable(),
+    note: z.string().nullable(),
+    photo: FeedPhotoSchema.nullable(),
+    isMine: z.boolean(),
+  })
+  .openapi('FeedEntry');
+
+export const FeedPageSchema = z.object({ items: z.array(FeedEntrySchema), nextCursor: z.string().nullable() }).openapi('FeedPage');
+
+export const FeedQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const PostPhotoUploadSchema = z
+  .object({ photoId: uuid, width: z.number().int(), height: z.number().int() })
+  .openapi('PostPhotoUpload');
+
+export const PostIdPathSchema = z.object({ postId: uuid.openapi({ param: { name: 'postId', in: 'path' } }) });
+export const PhotoIdPathSchema = z.object({ photoId: uuid.openapi({ param: { name: 'photoId', in: 'path' } }) });
+export const UserIdPathSchema = z.object({ userId: uuid.openapi({ param: { name: 'userId', in: 'path' } }) });
+
+export const ReportRequestSchema = z
+  .object({
+    reason: z.enum(['spam', 'offensive', 'other']),
+    target: z.enum(['entry', 'note', 'photo']).optional(),
+    comment: z.string().max(500).optional(),
+  })
+  .strict()
+  .openapi('ReportRequest');
+
+export const HiddenUserPageSchema = z
+  .object({ items: z.array(z.object({ user: PublicUserSchema, hiddenAt: isoDateTime })), nextCursor: z.string().nullable() })
+  .openapi('HiddenUserPage');
+
+export const HidesQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});

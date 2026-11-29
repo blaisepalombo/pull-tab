@@ -1,3 +1,4 @@
+import { POST_PHOTO_MAX_BYTES } from '@app/shared';
 import { swaggerUI } from '@hono/swagger-ui';
 import { HTTPException } from 'hono/http-exception';
 import { bodyLimit } from 'hono/body-limit';
@@ -9,6 +10,7 @@ import { catalogRoutes } from './routes/catalog';
 import { collectionRoutes } from './routes/collection';
 import { router } from './routes/common';
 import { meRoutes } from './routes/me';
+import { postRoutes } from './routes/posts';
 import { submissionRoutes } from './routes/submissions';
 import { suggestionRoutes } from './routes/suggestions';
 
@@ -23,15 +25,20 @@ export function createApp(deps: AppDeps) {
     c.set('db', getDb(c.env.DB));
     await next();
   });
-  app.use(
-    '*',
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: () => {
-        throw new ApiProblem(413, 'payload_too_large', 'The request body is too large.');
-      },
-    }),
-  );
+  const jsonLimit = bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: () => {
+      throw new ApiProblem(413, 'payload_too_large', 'The request body is too large.');
+    },
+  });
+  const photoLimit = bodyLimit({
+    maxSize: POST_PHOTO_MAX_BYTES,
+    onError: () => {
+      throw new ApiProblem(413, 'payload_too_large', 'The photo is too large.');
+    },
+  });
+  // Photo uploads (D-39) are the one body larger than JSON; they get their own limit.
+  app.use('*', (c, next) => (c.req.method === 'POST' && c.req.path === '/posts/photos' ? photoLimit(c, next) : jsonLimit(c, next)));
 
   app.route('/', authRoutes);
   app.route('/', meRoutes);
@@ -39,6 +46,7 @@ export function createApp(deps: AppDeps) {
   app.route('/', collectionRoutes);
   app.route('/', suggestionRoutes);
   app.route('/', submissionRoutes);
+  app.route('/', postRoutes);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http',

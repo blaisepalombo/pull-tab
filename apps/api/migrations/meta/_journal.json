@@ -57,6 +57,13 @@
       "when": 1795904606268,
       "tag": "0007_pending_drinks",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795911978167,
+      "tag": "0008_posts",
+      "breakpoints": true
     }
   ]
 }

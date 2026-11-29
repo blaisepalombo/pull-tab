@@ -3,7 +3,7 @@
  * (added with the API skeleton, milestone 1).
  */
 import type { BarcodeFormat, Gtin14 } from './gtin';
-import type { Brand, Drink, Id, IsoDateTime, LogResult, RegionCode, Variant } from './types';
+import type { Brand, Drink, Id, IsoDateTime, LogResult, PublicUser, RegionCode, Variant } from './types';
 
 /** GET /drinks/:id */
 export interface DrinkDetailResponse {
@@ -49,6 +49,41 @@ export interface SizeSuggestionResponse {
  * submission goes to review. Send `brandId` for an existing brand, or `brandName` for a new one.
  * Retrying with the same `clientLogId` returns the first result.
  */
+/**
+ * POST /posts (D-39): share one log. `clientLogId` names the log; when the server doesn't have
+ * it yet (still queued on the phone, or never logged), `log` creates it in the same request.
+ * Resending is safe: the same log gives the same post.
+ */
+export interface CreatePostRequest {
+  clientLogId: string;
+  log?: { barcode: string; format?: BarcodeFormat; seenAt: IsoDateTime };
+  /** Sets the log's rating (D-35); both or neither. The newer `ratedAt` wins. */
+  rating?: number;
+  ratedAt?: IsoDateTime;
+  note?: string;
+  /** From POST /posts/photos. */
+  photoId?: Id;
+}
+
+/** POST /posts/photos: a JPEG body, stored without metadata. Attach it to a post within an hour. */
+export interface PostPhotoUpload {
+  photoId: Id;
+  width: number;
+  height: number;
+}
+
+/** GET /me/hides: people you've hidden from your feed. */
+export interface HiddenUser {
+  user: PublicUser;
+  hiddenAt: IsoDateTime;
+}
+
+/** Photo upload limits (D-39). The phone re-encodes to fit; the server refuses anything else. */
+export const POST_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const POST_PHOTO_MIN_SIDE = 320;
+export const POST_PHOTO_MAX_SIDE = 4096;
+export const POST_PHOTO_MAX_PIXELS = 12_000_000;
+
 /** Longest brand and flavor a quick-add takes (#14). */
 export const NEW_DRINK_BRAND_MAX = 60;
 export const NEW_DRINK_FLAVOR_MAX = 80;
@@ -92,7 +127,6 @@ export interface PendingDrink {
 export interface UpdateMeRequest {
   displayName?: string;
   region?: RegionCode;
-  shareLogs?: boolean;
 }
 
 /** Regions the app supports today (D-05). */
@@ -120,4 +154,10 @@ export type ApiErrorCode =
   | 'resync_required'
   | 'payload_too_large'
   | 'rate_limited'
+  | 'invalid_photo'
+  | 'unsupported_media_type'
+  | 'photo_not_found'
+  | 'photo_in_use'
+  | 'note_not_allowed'
+  | 'already_posted'
   | 'internal';

@@ -14,7 +14,6 @@ describe('POST /auth/sign-in', () => {
       displayName: 'Ada',
       avatarUrl: 'https://example.com/a.png',
       region: 'US',
-      shareLogs: false,
       hasGoogle: true,
       hasApple: false,
     });
@@ -90,7 +89,7 @@ describe('POST /auth/sign-in', () => {
   it('rejects every sign-in when no audience is configured', async () => {
     const { createApp } = await import('../src/app');
     const { testIdTokenKeys } = await import('./helpers/idTokens');
-    const app = createApp({ idTokenKeys: testIdTokenKeys, logRateLimiter: async () => true, offProduct: async () => null });
+    const app = createApp({ idTokenKeys: testIdTokenKeys, logRateLimiter: async () => true, actionRateLimiter: async () => true, offProduct: async () => null });
     const res = await app.request(
       '/auth/sign-in',
       {

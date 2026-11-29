@@ -22,25 +22,25 @@ describe('GET /me', () => {
 });
 
 describe('PATCH /me', () => {
-  it('updates display name, region and feed sharing', async () => {
+  it('updates display name and region', async () => {
     const s = await signIn();
-    expect(s.user.shareLogs).toBe(false);
-    const res = await call('PATCH', '/me', { token: s.accessToken, body: { displayName: '  Lin  ', shareLogs: true, region: 'US' } });
+    expect(s.user).not.toHaveProperty('shareLogs');
+    const res = await call('PATCH', '/me', { token: s.accessToken, body: { displayName: '  Lin  ', region: 'US' } });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ displayName: 'Lin', shareLogs: true, region: 'US' });
+    expect(res.body).toMatchObject({ displayName: 'Lin', region: 'US' });
     expect((await call('GET', '/me', { token: s.accessToken })).body.displayName).toBe('Lin');
   });
 
   it('rejects invalid changes', async () => {
     const s = await signIn();
-    const bad = [{}, { displayName: '' }, { displayName: '   ' }, { displayName: 'x'.repeat(41) }, { region: 'XX' }, { shareLogs: 'yes' }, { id: 'other' }];
+    const bad = [{}, { displayName: '' }, { displayName: '   ' }, { displayName: 'x'.repeat(41) }, { region: 'XX' }, { shareLogs: true }, { id: 'other' }];
     for (const body of bad) {
       expectError(await call('PATCH', '/me', { token: s.accessToken, body }), 400, 'validation_failed');
     }
   });
 
   it('requires sign-in', async () => {
-    expectError(await call('PATCH', '/me', { body: { shareLogs: true } }), 401, 'unauthorized');
+    expectError(await call('PATCH', '/me', { body: { region: 'US' } }), 401, 'unauthorized');
   });
 });
 
