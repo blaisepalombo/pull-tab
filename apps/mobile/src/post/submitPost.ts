@@ -35,6 +35,12 @@ export type PostResult =
   | { kind: 'rateLimited'; clientLogId: string | null }
   | { kind: 'failed'; clientLogId: string | null };
 
+/**
+ * Photos already uploaded, by local file. A retry after a failed post reuses the upload instead of
+ * sending it again (the server holds an upload for an hour, and caps how many can wait).
+ */
+const uploaded = new Map<string, string>();
+
 /** The note's problem as the person types, or null when it can be posted. */
 export function noteProblem(raw: string): NoteProblem | null {
   const note = normalizeNote(raw);
@@ -67,7 +73,11 @@ export async function submitPost(s: Services, draft: PostDraft, now: Date): Prom
   const queued = s.collection.outbox().find((q) => q.clientLogId === clientLogId);
   const note = normalizeNote(draft.note);
   try {
-    const photoId = draft.photoUri ? (await uploadPhoto(s.api, draft.photoUri)).photoId : undefined;
+    let photoId: string | undefined;
+    if (draft.photoUri) {
+      photoId = uploaded.get(draft.photoUri) ?? (await uploadPhoto(s.api, draft.photoUri)).photoId;
+      uploaded.set(draft.photoUri, photoId);
+    }
     const body: CreatePostRequest = {
       clientLogId,
       ...(queued ? { log: { barcode: queued.barcode, seenAt: queued.seenAt, ...(queued.format ? { format: queued.format } : null) } } : null),
@@ -76,6 +86,7 @@ export async function submitPost(s: Services, draft: PostDraft, now: Date): Prom
       ...(photoId ? { photoId } : null),
     };
     const entry = await createPost(s.api, body);
+    if (draft.photoUri) uploaded.delete(draft.photoUri);
     return { kind: 'posted', postId: entry.id, clientLogId };
   } catch (e) {
     if (e instanceof NetworkFailure) return { kind: 'offline', clientLogId };
@@ -84,6 +95,8 @@ export async function submitPost(s: Services, draft: PostDraft, now: Date): Prom
       // The phone runs the same check first, so this is rare (a newer word list on the server).
       if (e.code === 'note_not_allowed') return { kind: 'note', problem: 'blocked_word', clientLogId };
       if (e.code === 'invalid_photo' || e.code === 'photo_not_found' || e.code === 'payload_too_large' || e.code === 'photo_in_use') {
+        // Expired or unusable: the next try uploads it again.
+        if (draft.photoUri) uploaded.delete(draft.photoUri);
         return { kind: 'photo', clientLogId };
       }
       if (e.code === 'rate_limited') return { kind: 'rateLimited', clientLogId };

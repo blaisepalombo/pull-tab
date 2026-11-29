@@ -191,9 +191,13 @@ export default function ComposeScreen() {
                 textAlignVertical: 'top',
               }}
             />
-            <Text variant="caption" color={problem ? 'text' : 'textMuted'} accessibilityLiveRegion="polite">
-              {problem ? NOTE_HINTS[problem] : `${length} of ${POST_NOTE_MAX}`}
-            </Text>
+            {problem ? (
+              <Text variant="caption" accessibilityLiveRegion="polite">
+                {NOTE_HINTS[problem]}
+              </Text>
+            ) : (
+              <Text variant="dataSmall" color="textMuted">{`${length} of ${POST_NOTE_MAX}`}</Text>
+            )}
           </View>
 
           <View style={{ gap: space.xs }}>

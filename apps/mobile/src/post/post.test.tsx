@@ -112,6 +112,23 @@ describe('submitPost', () => {
     expect(s.collection.getSnapshot().logs.size).toBe(1);
   });
 
+  it('uploads a photo once, even when the post has to be retried', async () => {
+    global.fetch = jest.fn(async () => ({ blob: async () => 'jpeg-bytes' })) as unknown as typeof fetch;
+    let attempt = 0;
+    const request = jest.fn(async (_method: string, path: string) => {
+      if (path === '/posts/photos') return { photoId: 'photo-1', width: 1200, height: 900 };
+      if (++attempt === 1) throw new NetworkFailure('down');
+      return entry({ isMine: true });
+    });
+    const s = await makeServices(request);
+    const draft = { clientLogId: null, drinkId: DRINK, photoUri: 'file:///photo-a.jpg', note: '', rating: null };
+    const first = (await submitPost(s, draft, new Date())) as { kind: string; clientLogId: string | null };
+    expect(first.kind).toBe('offline');
+    expect((await submitPost(s, { ...draft, clientLogId: first.clientLogId }, new Date())).kind).toBe('posted');
+    expect(request.mock.calls.filter((c) => c[1] === '/posts/photos')).toHaveLength(1);
+    expect(bodyOf(request).photoId).toBe('photo-1');
+  });
+
   it('says when this drink was posted today, and checks the note before sending', async () => {
     const request = jest.fn(async () => Promise.reject(new ApiFailure(409, 'already_posted', 'posted')));
     const s = await makeServices(request);

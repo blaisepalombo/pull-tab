@@ -15,6 +15,15 @@ describe('stripJpeg (D-39)', () => {
     expect([...out.bytes.slice(-2)]).toEqual([0xff, 0xd9]);
   });
 
+  it('drops anything not on the allowlist: extension markers, a non-JFIF APP0, an unknown segment', () => {
+    const text = [...Buffer.from('GPS 40.7128,-74.0060')];
+    const seg = (marker: number) => [0xff, marker, (text.length + 2) >> 8, (text.length + 2) & 0xff, ...text];
+    for (const marker of [0xf1, 0xe0, 0xde]) {
+      const out = stripJpeg(makeJpeg({ before: [seg(marker)] }));
+      expect(includes(out.bytes, 'GPS')).toBe(false);
+    }
+  });
+
   it('keeps an ICC color profile', () => {
     expect(includes(stripJpeg(makeJpeg({ before: [icc()] })).bytes, 'ICC_PROFILE')).toBe(true);
   });

@@ -94,6 +94,23 @@ describe('POST /posts', () => {
     expect((await postNew(0)).status).toBe(201);
   });
 
+  it('lets only one of two posts of the same drink sent at once land', async () => {
+    const [a, b] = await Promise.all([postNew(0), postNew(0)]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const n = await env.DB.prepare('SELECT count(*) AS n FROM posts').first<{ n: number }>();
+    expect(n!.n).toBe(1);
+  });
+
+  it('leaves the log’s rating alone when the post is refused', async () => {
+    const up = await upload(makeJpeg());
+    await postNew(0, { photoId: up.body!.photoId });
+    const clientLogId = crypto.randomUUID();
+    await log(clientLogId, 1);
+    expectError(await post({ clientLogId, rating: 2, ratedAt: minutesAgo(0), photoId: up.body!.photoId }), 409, 'photo_in_use');
+    const row = await env.DB.prepare('SELECT rating FROM sightings WHERE client_log_id = ?').bind(clientLogId).first();
+    expect(row).toEqual({ rating: null });
+  });
+
   it('allows the same drink again after a day', async () => {
     const first = await postNew(0);
     await env.DB.prepare('UPDATE posts SET created_at = ? WHERE id = ?').bind(minutesAgo(25 * 60), first.body.id).run();
@@ -158,6 +175,8 @@ describe('photos', () => {
     const huge = new Uint8Array(2 * 1024 * 1024 + 1);
     expect((await upload(huge)).status).toBe(413);
     expect((await upload(makeJpeg(), '')).status).toBe(401);
+    actionLimit.refuse.add('photo');
+    expect((await upload(makeJpeg())).body!.error!.code).toBe('rate_limited');
   });
 
   it('attaches only your own fresh photo, to one post', async () => {
@@ -240,6 +259,22 @@ describe('GET /feed', () => {
     expectError(await call('POST', `/me/hides/${me.user.id}`, { token: me.accessToken }), 400, 'validation_failed');
     expectError(await call('POST', `/me/hides/${crypto.randomUUID()}`, { token: me.accessToken }), 404, 'not_found');
     expectError(await call('GET', '/me/hides'), 401, 'unauthorized');
+    expectError(await call('POST', `/me/hides/${other.user.id}`), 401, 'unauthorized');
+    expectError(await call('DELETE', `/me/hides/${other.user.id}`), 401, 'unauthorized');
+    expectError(await call('DELETE', `/posts/${crypto.randomUUID()}`), 401, 'unauthorized');
+    expectError(await call('POST', `/posts/${crypto.randomUUID()}/report`, { body: { reason: 'spam' } }), 401, 'unauthorized');
+  });
+
+  it('pages the hidden list with a cursor', async () => {
+    const third = await signIn('google', { subject: 'third-user', displayName: 'Dee' });
+    await call('POST', `/me/hides/${other.user.id}`, { token: me.accessToken });
+    await call('POST', `/me/hides/${third.user.id}`, { token: me.accessToken });
+    const first = await call('GET', '/me/hides?limit=1', { token: me.accessToken });
+    expect(first.body.items).toHaveLength(1);
+    const second = await call('GET', `/me/hides?limit=1&cursor=${first.body.nextCursor}`, { token: me.accessToken });
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.items[0].user.id).not.toBe(first.body.items[0].user.id);
+    expect(second.body.nextCursor).toBeNull();
   });
 });
 

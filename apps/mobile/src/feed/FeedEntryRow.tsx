@@ -64,6 +64,23 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
         <Text variant="dataSmall" color="textMuted">
           {ago}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={entry.isMine ? 'Delete your post' : `Report ${entry.user.displayName}'s post`}
+          onPress={() => (entry.isMine ? onDelete?.(entry) : onReport(entry))}
+          style={({ pressed }) => ({
+            minHeight: minTapTarget,
+            minWidth: minTapTarget,
+            justifyContent: 'center',
+            alignItems: 'flex-end',
+            marginVertical: -space.sm,
+            opacity: pressed ? opacity.pressed : 1,
+          })}
+        >
+          <Text variant="dataSmall" color="textMuted">
+            {entry.isMine ? 'Delete' : 'Report'}
+          </Text>
+        </Pressable>
       </View>
 
       {photo ? (
@@ -81,7 +98,7 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
           />
         </Pressable>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${entry.user.displayName} posted ${brandName} ${drink.flavor}, ${ago}`}
@@ -117,22 +134,6 @@ export const FeedEntryRow = memo(function FeedEntryRow({ entry, drink, brand, no
               {entry.rating ? <RatingMarks value={entry.rating} /> : null}
             </View>
           </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={entry.isMine ? 'Delete your post' : `Report ${entry.user.displayName}'s post`}
-          onPress={() => (entry.isMine ? onDelete?.(entry) : onReport(entry))}
-          style={({ pressed }) => ({
-            minHeight: minTapTarget,
-            minWidth: minTapTarget,
-            justifyContent: 'center',
-            alignItems: 'flex-end',
-            opacity: pressed ? opacity.pressed : 1,
-          })}
-        >
-          <Text variant="caption" color="textMuted">
-            {entry.isMine ? 'Delete' : 'Report'}
-          </Text>
         </Pressable>
       </View>
 

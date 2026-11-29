@@ -19,13 +19,15 @@ const EOI = 0xd9;
 const SOS = 0xda;
 const APP0 = 0xe0;
 const APP2 = 0xe2;
-const COM = 0xfe;
 /** Baseline, extended and progressive Huffman frames: what phones write. */
 const SUPPORTED_SOF = new Set([0xc0, 0xc1, 0xc2]);
 /** Other frame types (lossless, arithmetic, hierarchical): refused. */
 const OTHER_SOF = new Set([0xc3, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf]);
 
 const ICC = new TextEncoder().encode('ICC_PROFILE\0');
+const JFIF = new TextEncoder().encode('JFIF\0');
+/** Tables, restart interval and scan headers: the picture itself. */
+const PICTURE_SEGMENTS = new Set([0xdb, 0xc4, 0xdd, 0xda]);
 const LEFTOVER_SIGNATURES = ['Exif\0\0', 'http://ns.adobe.com/xap'].map((s) => new TextEncoder().encode(s));
 
 function startsWith(bytes: Uint8Array, at: number, prefix: Uint8Array): boolean {
@@ -87,10 +89,13 @@ export function stripJpeg(input: Uint8Array): StrippedJpeg {
       const width = (input[i + 7]! << 8) | input[i + 8]!;
       size = { width, height };
     }
+    // An allowlist: only what the picture needs. Any other APPn, comments and extension markers
+    // are dropped, wherever they hide.
     const keep =
-      marker === APP0 ||
-      (marker === APP2 && startsWith(input, i + 4, ICC)) ||
-      !((marker >= 0xe1 && marker <= 0xef) || marker === COM);
+      PICTURE_SEGMENTS.has(marker) ||
+      SUPPORTED_SOF.has(marker) ||
+      (marker === APP0 && startsWith(input, i + 4, JFIF)) ||
+      (marker === APP2 && startsWith(input, i + 4, ICC));
     if (keep) kept.push(input.subarray(i, end));
 
     if (marker === SOS) {

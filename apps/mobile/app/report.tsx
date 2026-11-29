@@ -117,7 +117,14 @@ export default function ReportScreen() {
         ) : (
           <>
             <Button label={busy ? 'Sending…' : 'Send report'} disabled={!reason || busy} onPress={() => void send()} />
-            {userId && name ? <Button kind="outline" label={`Hide ${name} from my feed`} disabled={busy} onPress={() => void hide()} /> : null}
+            {userId && name ? (
+              <>
+                <Text variant="bodySmall" color="textMuted" numberOfLines={2}>
+                  {`Or hide ${name}: their posts won't appear in your feed.`}
+                </Text>
+                <Button kind="outline" label="Hide from my feed" disabled={busy} onPress={() => void hide()} />
+              </>
+            ) : null}
             <Button kind="plain" label="Cancel" onPress={() => router.back()} />
           </>
         )}

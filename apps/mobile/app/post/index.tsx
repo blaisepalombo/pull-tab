@@ -33,6 +33,8 @@ export default function PostPickScreen() {
         <ScreenHeader title="What are you drinking?" small />
         <FlatList
           data={today}
+          // Clear of a web scrollbar over the times at the right.
+          contentContainerStyle={{ paddingRight: space.xs }}
           keyExtractor={(l) => l.clientLogId}
           ListHeaderComponent={
             <Text variant="monoLabel" color="textMuted" style={{ paddingBottom: space.xs }}>

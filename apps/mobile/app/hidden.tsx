@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import type { HiddenUser } from '@app/shared';
-import { useServices } from '../src/data/services';
+import { useServices, useSession } from '../src/data/services';
 import { listHidden, unhideUser } from '../src/feed/feedApi';
 import { space, stroke, useTheme } from '../src/theme';
 import { BackButton } from '../src/ui/BackButton';
@@ -13,6 +13,7 @@ import { Text } from '../src/ui/Text';
 /** People you've hidden from your feed (D-20), each with Show again. */
 export default function HiddenScreen() {
   const services = useServices();
+  const session = useSession();
   const { colors } = useTheme();
   const [items, setItems] = useState<HiddenUser[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export default function HiddenScreen() {
 
   const load = useCallback(
     async (after?: string) => {
-      if (!services.api) return;
+      if (!services.api || !session) return;
       try {
         const page = await listHidden(services.api, after);
         setItems((was) => (after && was ? [...was, ...page.items] : page.items));
@@ -30,7 +31,7 @@ export default function HiddenScreen() {
         setError("Couldn't load this list. Check your connection and try again.");
       }
     },
-    [services.api],
+    [services.api, session],
   );
 
   useEffect(() => {
@@ -53,10 +54,18 @@ export default function HiddenScreen() {
         <BackButton />
       </View>
       <ScreenHeader title="Hidden from your feed" small />
-      {error ? (
-        <Text variant="bodySmall" accessibilityLiveRegion="polite" style={{ paddingTop: space.sm }}>
-          {error}
+      {!session ? (
+        <Text variant="bodySmall" color="textMuted" style={{ paddingTop: space.md }}>
+          Sign in to see who you've hidden from your feed.
         </Text>
+      ) : null}
+      {error ? (
+        <View style={{ gap: space.xs, paddingTop: space.sm }}>
+          <Text variant="bodySmall" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+          <Button kind="outline" compact label="Try again" onPress={() => void load()} />
+        </View>
       ) : null}
       <FlatList
         data={items ?? []}
@@ -67,6 +76,8 @@ export default function HiddenScreen() {
             <Text variant="bodySmall" color="textMuted" style={{ paddingTop: space.md }}>
               You haven't hidden anyone.
             </Text>
+          ) : session && !error ? (
+            <ActivityIndicator color={colors.textMuted} style={{ paddingTop: space.lg }} />
           ) : undefined
         }
         renderItem={({ item }) => (

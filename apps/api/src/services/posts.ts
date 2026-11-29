@@ -65,22 +65,29 @@ export async function createPost(db: Db, user: UserRow, req: CreatePostRequest, 
 
   await limits.post();
   const since = new Date(Date.now() - SAME_DRINK_WINDOW_MS).toISOString();
-  const recent = await db.query.posts.findFirst({
-    where: and(eq(posts.userId, user.id), eq(posts.drinkId, log.drinkId), gt(posts.createdAt, since), ne(posts.sightingId, log.id)),
-  });
-  if (recent) {
-    throw new ApiProblem(409, 'already_posted', 'You posted this drink in the last day.', { postId: recent.id });
-  }
+  const recentPost = () =>
+    db.query.posts.findFirst({
+      where: and(eq(posts.userId, user.id), eq(posts.drinkId, log.drinkId), gt(posts.createdAt, since), ne(posts.sightingId, log.id)),
+    });
+  const alreadyPosted = (postId: string) =>
+    new ApiProblem(409, 'already_posted', 'You posted this drink in the last day.', { postId });
+  const recent = await recentPost();
+  if (recent) throw alreadyPosted(recent.id);
   if (req.photoId) await attachablePhoto(db, user.id, req.photoId);
 
-  if (req.rating !== undefined && req.ratedAt !== undefined) {
-    // The log's own rating, newest wins (D-35). Its private note stays as it is.
-    await setLogRating(db, user.id, req.clientLogId, { rating: req.rating, note: log.note, ratedAt: req.ratedAt });
-  }
-
+  // The once-a-day rule is part of the insert, so two posts sent at once can't both land.
   const id = crypto.randomUUID();
+  let inserted: boolean;
   try {
-    await db.insert(posts).values({ id, userId: user.id, sightingId: log.id, drinkId: log.drinkId, note, photoId: req.photoId ?? null, createdAt: nowIso() });
+    const result = await db.$client
+      .prepare(
+        `INSERT INTO posts (id, user_id, sighting_id, drink_id, note, photo_id, created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+         WHERE NOT EXISTS (SELECT 1 FROM posts WHERE user_id = ?2 AND drink_id = ?4 AND created_at > ?8 AND sighting_id <> ?3)`,
+      )
+      .bind(id, user.id, log.id, log.drinkId, note, req.photoId ?? null, nowIso(), since)
+      .run();
+    inserted = result.meta.changes > 0;
   } catch (e) {
     // Two sends at once: the other one posted this log first.
     const raced = await db.query.posts.findFirst({ where: eq(posts.sightingId, log.id) });
@@ -89,6 +96,16 @@ export async function createPost(db: Db, user: UserRow, req: CreatePostRequest, 
       throw new ApiProblem(409, 'photo_in_use', 'That photo is on another post.');
     }
     throw e;
+  }
+  if (!inserted) {
+    const other = await recentPost();
+    throw alreadyPosted(other?.id ?? '');
+  }
+
+  // Only once the post exists: a refused post leaves the log's rating alone.
+  if (req.rating !== undefined && req.ratedAt !== undefined) {
+    // The log's own rating, newest wins (D-35). Its private note stays as it is.
+    await setLogRating(db, user.id, req.clientLogId, { rating: req.rating, note: log.note, ratedAt: req.ratedAt });
   }
   return { entry: await entryOrThrow(db, id, user, origin), created: true };
 }

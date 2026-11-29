@@ -6,7 +6,7 @@ import { POST_PHOTO_MAX_BYTES, POST_PHOTO_MAX_PIXELS, POST_PHOTO_MAX_SIDE, POST_
 import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { UserRow } from '../context';
 import type { Db } from '../db/client';
-import { postPhotos, posts } from '../db/schema';
+import { drinks, postPhotos, posts } from '../db/schema';
 import { ApiProblem } from '../lib/errors';
 import { InvalidJpeg, stripJpeg } from '../lib/jpeg';
 import { nowIso } from '../lib/time';
@@ -79,13 +79,15 @@ export async function attachablePhoto(db: Db, userId: string, photoId: string) {
   return row;
 }
 
-/** A photo a post shows, for GET /photos/:id. Unattached photos are never served. */
+/** A photo a post shows, for GET /photos/:id. Unattached photos, and photos on pending drinks, are never served. */
 export async function servedPhoto(db: Db, bucket: R2Bucket, photoId: string): Promise<R2ObjectBody | null> {
   const [row] = await db
     .select({ key: postPhotos.r2Key })
     .from(postPhotos)
     .innerJoin(posts, eq(posts.photoId, postPhotos.id))
-    .where(eq(postPhotos.id, photoId))
+    // Like the feed: a post of a pending drink (D-37) is its owner's alone.
+    .innerJoin(drinks, eq(drinks.id, posts.drinkId))
+    .where(and(eq(postPhotos.id, photoId), sql`${drinks.status} <> 'pending'`))
     .limit(1);
   if (!row) return null;
   return bucket.get(row.key);
