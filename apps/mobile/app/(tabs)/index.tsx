@@ -9,6 +9,7 @@ import { FeedEntryRow } from '../../src/feed/FeedEntryRow';
 import { useFeed } from '../../src/feed/useFeed';
 import { space, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
+import { PlusIcon } from '../../src/ui/Icons';
 import { Screen } from '../../src/ui/Screen';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
@@ -86,8 +87,9 @@ function LiveFeed() {
   return (
     <Screen>
       <TabHeader title="Feed" />
-      <View style={{ paddingTop: space.sm, paddingBottom: space.xs }}>
-        <Button label={session ? 'Post' : 'Sign in to post'} onPress={startPost} />
+      {/* Secondary weight: Scan stays the one filled action (design principles 1 and 3). */}
+      <View style={{ paddingTop: space.sm, paddingBottom: space.xs, alignItems: 'flex-end' }}>
+        <Button kind="outline" compact icon={<PlusIcon />} label={session ? 'Post' : 'Sign in to post'} onPress={startPost} />
       </View>
       <FlatList
         data={shown}
