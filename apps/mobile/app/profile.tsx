@@ -108,6 +108,7 @@ export default function ProfileScreen() {
             <SignInButtons />
           </>
         )}
+        {session && services.api ? <LinkRow label="Hidden from your feed" onPress={() => router.push('/hidden')} /> : null}
         <LinkRow label="About & credits" onPress={() => router.push('/about')} />
         <Text variant="caption" color="textMuted">
           Unofficial. Not affiliated with any brand.

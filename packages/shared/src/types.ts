@@ -133,8 +133,6 @@ export interface PublicUser {
 
 export interface Me extends PublicUser {
   region: RegionCode;
-  /** Opt-in: show my logs in the feed (D-20). Off by default. */
-  shareLogs: boolean;
   createdAt: IsoDateTime;
   hasGoogle: boolean;
   hasApple: boolean;
@@ -269,19 +267,26 @@ export interface RateLogResult {
   averageRating: number | null;
 }
 
-// ---------------------------------------------------------------- Feed (D-20)
+// ---------------------------------------------------------------- Feed (D-20, D-39)
 
-/** One entry in the feed: one user's log of one drink on one day. Never includes location. */
+/**
+ * One post in the feed: a log its owner chose to share (D-39). Never a location, and never a
+ * count of anything (D-12).
+ */
 export interface FeedEntry {
+  /** The post's id. */
   id: Id;
   user: PublicUser;
   drinkId: Id;
-  loggedAt: IsoDateTime;
+  postedAt: IsoDateTime;
+  /** The log's own rating (D-35): one rating per log, wherever it shows. */
   rating: number | null;
-  /** Length-limited and filtered before it appears. */
+  /** The post's public note: normalized, length-limited and checked (D-39). */
   note: string | null;
-  /** Optional photo of the drink (D-20). EXIF, including location, is stripped before upload. */
-  photo?: FeedPhoto | null;
+  /** Optional photo of the drink. Metadata, including location, is stripped on the phone and the server. */
+  photo: FeedPhoto | null;
+  /** True on your own posts, which you can delete. */
+  isMine: boolean;
 }
 
 /** A user's photo on a feed entry, served from R2 (D-20). */
@@ -291,7 +296,7 @@ export interface FeedPhoto {
   height: number;
 }
 
-/** POST /feed/:entryId/report */
+/** POST /posts/:postId/report */
 export interface ReportRequest {
   reason: 'spam' | 'offensive' | 'other';
   /** What is being reported. Defaults to the whole entry. */

@@ -14,6 +14,10 @@ export interface IdTokenKeys {
 /** Returns false when this user has logged too often recently. */
 export type LogRateLimiter = (env: Env, userId: string) => Promise<boolean>;
 
+/** Per-user limits for feed actions (D-39). False means "too many, try again in a minute". */
+export type ActionKind = 'post' | 'photo' | 'report';
+export type ActionRateLimiter = (env: Env, kind: ActionKind, userId: string) => Promise<boolean>;
+
 /**
  * Everything the app gets from outside the request. Tests pass local keys here; there is no
  * flag or route that switches the production Worker into a test mode.
@@ -21,6 +25,7 @@ export type LogRateLimiter = (env: Env, userId: string) => Promise<boolean>;
 export interface AppDeps {
   idTokenKeys: IdTokenKeys;
   logRateLimiter: LogRateLimiter;
+  actionRateLimiter: ActionRateLimiter;
   /** One Open Food Facts product by barcode (#14), or null when OFF doesn't have it. Throws when OFF can't be reached. */
   offProduct: OffProductFetch;
 }

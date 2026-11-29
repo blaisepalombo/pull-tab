@@ -39,7 +39,6 @@ export async function findOrCreateUser(
     displayName: requestedName ?? identity.name?.slice(0, 40) ?? DEFAULT_DISPLAY_NAME,
     avatarUrl: identity.picture,
     region: 'US',
-    shareLogs: false,
     createdAt: now,
   };
   await db.batch([

@@ -10,7 +10,7 @@ import { CollectionSync } from './CollectionSync';
 
 const BASE = 'http://10.0.0.5:8787';
 const GTIN = '00200000000017' as Gtin14;
-const me: Me = { id: 'u1', displayName: 'Dev', avatarUrl: null, region: 'US', shareLogs: false, createdAt: '', hasGoogle: true, hasApple: false };
+const me: Me = { id: 'u1', displayName: 'Dev', avatarUrl: null, region: 'US', createdAt: '', hasGoogle: true, hasApple: false };
 const T1 = '2026-11-25T10:00:00.000Z';
 const T2 = '2026-11-25T11:00:00.000Z';
 

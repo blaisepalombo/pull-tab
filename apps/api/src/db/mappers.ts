@@ -71,7 +71,6 @@ export function toMe(row: UserRow, providers: readonly string[]): Me {
     displayName: row.displayName,
     avatarUrl: row.avatarUrl,
     region: row.region,
-    shareLogs: row.shareLogs,
     createdAt: row.createdAt,
     hasGoogle: providers.includes('google'),
     hasApple: providers.includes('apple'),

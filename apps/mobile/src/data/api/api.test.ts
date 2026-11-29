@@ -16,7 +16,6 @@ const me: Me = {
   displayName: 'Dev user',
   avatarUrl: null,
   region: 'US',
-  shareLogs: false,
   createdAt: '2026-11-25T00:00:00Z',
   hasGoogle: true,
   hasApple: false,

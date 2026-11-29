@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
+import { postIntent } from '../../src/post/postIntent';
 import { useScanHandler, type ScanNotice } from '../../src/scan/useScanHandler';
 import { radius, scanTiming, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
@@ -31,6 +32,8 @@ export default function ScanScreen() {
       return () => {
         setFocused(false);
         setTorch(false);
+        // Leaving Scan ends a "scan to post"; the next visit scans as usual.
+        postIntent.clear();
         suspend();
       };
     }, [resume, suspend, getPermission]),

@@ -15,13 +15,20 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Feed photos (D-39). Private: served through GET /photos/:id. Local dev and tests use Miniflare's local R2.
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "pull-tab-images" }],
   "ratelimits": [
     {
       "name": "LOG_RATE_LIMITER",
       "namespace_id": "4201",
       "simple": { "limit": 120, "period": 60 }
-    }
+    },
+    { "name": "POST_RATE_LIMITER", "namespace_id": "4202", "simple": { "limit": 6, "period": 60 } },
+    { "name": "PHOTO_RATE_LIMITER", "namespace_id": "4203", "simple": { "limit": 6, "period": 60 } },
+    { "name": "REPORT_RATE_LIMITER", "namespace_id": "4204", "simple": { "limit": 10, "period": 60 } }
   ],
+  // Once a day: remove feed photos uploaded but never attached to a post (D-39).
+  "triggers": { "crons": ["17 4 * * *"] },
   "vars": {
     // Comma-separated OAuth client ids allowed as the ID token audience. Empty rejects every sign-in.
     "GOOGLE_CLIENT_IDS": "966897743543-qqpdnm51tgbi4javvumceoc4cv6vog7n.apps.googleusercontent.com,966897743543-dji7l79kdkra7ggemgvehpmf5dpdsvqq.apps.googleusercontent.com",

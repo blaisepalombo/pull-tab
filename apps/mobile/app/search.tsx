@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalog, useCollection } from '../src/data/services';
 import { formatCatalogNumber } from '../src/format/format';
@@ -17,6 +17,9 @@ const REGION = 'US';
 /** "Can't scan it? Search": find the drink by name or typed barcode; a result opens its page, where Add logs it (D-36). */
 export default function SearchScreen() {
   const router = useRouter();
+  // From "What are you drinking?" (D-39): a result opens the post composer, not the drink page.
+  const { for: purpose } = useLocalSearchParams<{ for?: string }>();
+  const forPost = purpose === 'post';
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const catalog = useCatalog();
@@ -66,7 +69,11 @@ export default function SearchScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${brand} ${item.flavor}${logged ? ', in your collection' : ''}`}
-                onPress={() => router.push({ pathname: '/drink/[id]', params: { id: item.id } })}
+                onPress={() =>
+                  forPost
+                    ? router.replace({ pathname: '/post/compose', params: { drinkId: item.id } })
+                    : router.push({ pathname: '/drink/[id]', params: { id: item.id } })
+                }
                 style={({ pressed }) => ({
                   minHeight: minTapTarget,
                   flexDirection: 'row',

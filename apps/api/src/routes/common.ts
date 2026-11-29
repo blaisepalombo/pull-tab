@@ -8,6 +8,8 @@ const ERROR_DESCRIPTIONS = {
   401: 'Not signed in or the token is invalid',
   404: 'Not found',
   409: 'Conflict',
+  413: 'The body is too large',
+  415: 'Unsupported content type',
   429: 'Too many requests',
 } as const;
 

@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { gtinCandidates, type Gtin14 } from '@app/shared/gtin';
 import type { BarcodeLookupResponse } from '@app/shared';
 import { useServices, type Services } from '../data/services';
+import { postIntent } from '../post/postIntent';
 import { scanTiming } from '../theme';
 import { resolveScan } from './resolveScan';
 import { ScanGate } from './ScanGate';
@@ -105,7 +106,9 @@ export function useScanHandler() {
         // Found: open the drink's page. Nothing is logged until Add there (D-36).
         show(null);
         if (Platform.OS !== 'web') void Haptics.selectionAsync();
-        router.push({ pathname: '/drink/[id]', params: { id: result.drinkId, gtin: result.gtin } });
+        // Sent here by "What are you drinking?": compose the post instead (D-39).
+        if (postIntent.take()) router.push({ pathname: '/post/compose', params: { drinkId: result.drinkId, gtin: result.gtin } });
+        else router.push({ pathname: '/drink/[id]', params: { id: result.drinkId, gtin: result.gtin } });
       } catch {
         if (!left()) show({ kind: 'message', text: MESSAGES.failed }, true);
       } finally {

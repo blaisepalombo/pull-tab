@@ -37,6 +37,8 @@ export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 export interface RequestOptions {
   body?: unknown;
+  /** A non-JSON body sent as it is, such as a photo (D-39). */
+  raw?: { body: Blob | ArrayBuffer | Uint8Array; contentType: string };
   query?: Record<string, string | number | undefined>;
   /** Send the bearer token, and refresh once on a 401. */
   auth?: boolean;
@@ -79,7 +81,8 @@ export class ApiClient {
     const url = new URL(`${this.baseUrl}${path}`);
     for (const [k, v] of Object.entries(options.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (options.raw) headers['Content-Type'] = options.raw.contentType;
+    else if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
@@ -87,7 +90,7 @@ export class ApiClient {
       const response = await this.fetchImpl(url.toString(), {
         method,
         headers,
-        ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : null),
+        ...(options.raw ? { body: options.raw.body as BodyInit } : options.body !== undefined ? { body: JSON.stringify(options.body) } : null),
         signal: controller.signal,
       });
       // A 5xx means the server is up but failing; treat it like "down" for retries.

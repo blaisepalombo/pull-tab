@@ -47,7 +47,6 @@ export class StubAuthService extends Emitter implements AuthService {
       displayName: 'Demo user',
       avatarUrl: null,
       region: 'US',
-      shareLogs: false,
       createdAt: this.now().toISOString(),
       hasGoogle: provider === 'google',
       hasApple: provider === 'apple',

@@ -1,5 +1,5 @@
 # D-20: A feed of what people are drinking
-**Status:** Accepted, 2026-11-23. Part of v1 (D-01).
+**Status:** Accepted, 2026-11-23. Part of v1 (D-01). **Updated by D-39 (2026-11-28):** the feed shows posts, logs people choose to share, not every log of people who opted in. `shareLogs` is gone, and the once-a-day collapse is replaced by one post of a drink per person per day.
 
 **Decision:** A **Feed** tab shows recent logs from other users: who logged it, the drink, when, and their rating or short note if they added one. It is a plain, reverse-chronological list with no algorithm.
 

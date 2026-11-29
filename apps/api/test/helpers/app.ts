@@ -7,6 +7,8 @@ import { signIdToken, testIdTokenKeys } from './idTokens';
 
 /** Flip to false to make the log rate limiter refuse. */
 export const rateLimit = { allow: true, calls: 0 };
+/** The feed-action limiters (D-39): list kinds in `refuse` to make them refuse. */
+export const actionLimit: { refuse: Set<string>; calls: string[] } = { refuse: new Set(), calls: [] };
 
 /**
  * The Open Food Facts stand-in (#14): products by GTIN-14, or `fail` to act as if OFF can't be
@@ -19,6 +21,10 @@ export const app = createApp({
   logRateLimiter: async () => {
     rateLimit.calls++;
     return rateLimit.allow;
+  },
+  actionRateLimiter: async (_env, kind) => {
+    actionLimit.calls.push(kind);
+    return !actionLimit.refuse.has(kind);
   },
   offProduct: async (gtin) => {
     off.calls.push(gtin);
@@ -54,6 +60,8 @@ export async function call<T = any>(
 
 const TABLES_IN_DELETE_ORDER = [
   'reports',
+  'posts',
+  'post_photos',
   'user_hides',
   'user_badges',
   'badges',
@@ -78,6 +86,8 @@ export async function resetDb(): Promise<void> {
   await env.DB.prepare('UPDATE catalog_meta SET next_catalog_number = 10001').run();
   rateLimit.allow = true;
   rateLimit.calls = 0;
+  actionLimit.refuse.clear();
+  actionLimit.calls.length = 0;
   off.products.clear();
   off.fail = false;
   off.calls.length = 0;

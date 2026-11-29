@@ -91,7 +91,9 @@ export default function DrinkScreen() {
     setBusy(true);
     setError(null);
     try {
-      const { outcome } = await addDrink(services, drink.id, new Date(), gtin);
+      // The toast offers a quiet Post for this log (D-39); the page itself has no Post button.
+      const onPost = (clientLogId: string) => router.push({ pathname: '/post/compose', params: { clientLogId, drinkId: drink.id } });
+      const { outcome } = await addDrink(services, drink.id, new Date(), gtin, { onPost });
       if (outcome === 'needsSignIn') router.push({ pathname: '/sign-in', params: { logDrinkId: drink.id, ...(gtin ? { gtin } : null) } });
       else if (outcome === 'unknownDrink') setError("This drink can't be added yet.");
       else if (gtin && shouldAskSize(services, drink.id, gtin)) setAskSizeFor(gtin);

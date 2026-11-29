@@ -2,17 +2,21 @@
  * Account deletion (D-06, D-23): a hard delete. Public credits on drinks are kept but become
  * "Deleted user" (D-08), which also bumps the drinks into catalog sync. Pending submissions are
  * deleted; reviewed ones are kept without the user id or the submitter's name. Everything else
- * (identities, tokens, collection, sightings, badges, hides, reports) cascades from `users`.
+ * (identities, tokens, collection, sightings, badges, hides, reports, posts and their photo rows)
+ * cascades from `users`. Feed photos leave R2 first (D-39): if that fails nothing is deleted and
+ * a retry is safe, whereas the other order could leave public objects nobody can remove.
  */
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { collection, drinks, submissions, users } from '../db/schema';
+import { collection, drinks, postPhotos, submissions, users } from '../db/schema';
 import { nowIso } from '../lib/time';
 import { pendingRemovalStatements, unclaimedPending } from './pendingCleanup';
 
 export const DELETED_USER_NAME = 'Deleted user';
 
-export async function deleteAccount(db: Db, userId: string): Promise<void> {
+export async function deleteAccount(db: Db, userId: string, bucket: R2Bucket): Promise<void> {
+  const photos = await db.select({ key: postPhotos.r2Key }).from(postPhotos).where(eq(postPhotos.userId, userId));
+  for (let i = 0; i < photos.length; i += 1000) await bucket.delete(photos.slice(i, i + 1000).map((p) => p.key));
   const now = nowIso();
   // Only this user's pending drinks (D-37) that nobody else has: never someone else's, even one
   // whose quick-add is still between creating the drink and logging it.
