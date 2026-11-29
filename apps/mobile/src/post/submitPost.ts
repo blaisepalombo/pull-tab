@@ -6,7 +6,7 @@
 import { checkNote, normalizeNote, type CreatePostRequest, type NoteProblem } from '@app/shared';
 import type { Gtin14 } from '@app/shared/gtin';
 import type { Id } from '@app/shared/types';
-import { ApiFailure, NetworkFailure } from '../data/api/ApiClient';
+import { ApiFailure, NetworkFailure, SessionExpired } from '../data/api/ApiClient';
 import type { Services } from '../data/services';
 import { createPost, uploadPhoto } from '../feed/feedApi';
 import { logDrink } from '../log/logDrink';
@@ -90,6 +90,7 @@ export async function submitPost(s: Services, draft: PostDraft, now: Date): Prom
     return { kind: 'posted', postId: entry.id, clientLogId };
   } catch (e) {
     if (e instanceof NetworkFailure) return { kind: 'offline', clientLogId };
+    if (e instanceof SessionExpired) return { kind: 'needsSignIn' };
     if (e instanceof ApiFailure) {
       if (e.code === 'already_posted') return { kind: 'alreadyPosted', clientLogId };
       // The phone runs the same check first, so this is rare (a newer word list on the server).

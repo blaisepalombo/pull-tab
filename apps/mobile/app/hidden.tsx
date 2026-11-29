@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import type { HiddenUser } from '@app/shared';
+import { NetworkFailure } from '../src/data/api/ApiClient';
 import { useServices, useSession } from '../src/data/services';
 import { listHidden, unhideUser } from '../src/feed/feedApi';
 import { space, stroke, useTheme } from '../src/theme';
@@ -27,8 +28,8 @@ export default function HiddenScreen() {
         setItems((was) => (after && was ? [...was, ...page.items] : page.items));
         setCursor(page.nextCursor);
         setError(null);
-      } catch {
-        setError("Couldn't load this list. Check your connection and try again.");
+      } catch (e) {
+        setError(e instanceof NetworkFailure ? "Couldn't load this list. Check your connection and try again." : "Couldn't load this list. Try again.");
       }
     },
     [services.api, session],

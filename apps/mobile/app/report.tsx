@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ReportRequest } from '@app/shared/types';
-import { ApiFailure, NetworkFailure } from '../src/data/api/ApiClient';
-import { useServices } from '../src/data/services';
+import { ApiFailure, NetworkFailure, SessionExpired } from '../src/data/api/ApiClient';
+import { useServices, useSession } from '../src/data/services';
 import { hideUser, reportPost } from '../src/feed/feedApi';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
@@ -39,7 +39,9 @@ export default function ReportScreen() {
     ...(hasNote === '1' ? [{ value: 'note' as const, label: 'The note' }] : []),
     { value: 'entry', label: 'The whole post' },
   ];
-  const [target, setTarget] = useState<Target>(targets[0]?.value ?? 'entry');
+  // The whole post unless the person chooses a part: reporting only the photo by accident is worse.
+  const [target, setTarget] = useState<Target>('entry');
+  const session = useSession();
   const [reason, setReason] = useState<ReportRequest['reason'] | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export default function ReportScreen() {
     } catch (e) {
       // A post that's gone (deleted, or hidden meanwhile) needs no report.
       if (e instanceof ApiFailure && e.status === 404) setDone('This post is no longer in the feed.');
+      else if (e instanceof SessionExpired) router.push('/sign-in');
       else setError(e instanceof NetworkFailure ? "Couldn't send. Check your connection and try again." : "Couldn't send. Try again.");
     } finally {
       sending.current = false;
@@ -114,6 +117,12 @@ export default function ReportScreen() {
       <View style={{ gap: space.xs, paddingBottom: space.xl }}>
         {done ? (
           <Button label="Done" onPress={() => router.back()} />
+        ) : !session ? (
+          // Reports and hides belong to an account (D-06); a guest signs in first and comes back here.
+          <>
+            <Button label="Sign in to report" onPress={() => router.push('/sign-in')} />
+            <Button kind="plain" label="Cancel" onPress={() => router.back()} />
+          </>
         ) : (
           <>
             <Button label={busy ? 'Sending…' : 'Send report'} disabled={!reason || busy} onPress={() => void send()} />

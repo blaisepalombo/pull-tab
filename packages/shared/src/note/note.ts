@@ -35,7 +35,7 @@ export function normalizeNote(raw: string | null | undefined): string | null {
 }
 
 /** Links are how spam gets in: a scheme, "www.", or a domain followed by a path. */
-const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|app|gg|ly|me|info|biz|xyz|shop|link)\b)/i;
+const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|app|gg|ly|info|biz|xyz|shop|link)\b)/i;
 
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '!': 'i', '3': 'e', '4': 'a', '@': 'a', '5': 's', $: 's', '7': 't' };
 

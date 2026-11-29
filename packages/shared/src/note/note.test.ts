@@ -28,6 +28,10 @@ describe('checkNote', () => {
     expect(checkNote('a'.repeat(POST_NOTE_MAX - 1) + '\u{1F964}')).toEqual({ ok: true });
   });
 
+  it('reads a sentence missing a space as a sentence, not a link', () => {
+    for (const note of ['Tried it.Me too', 'Shared with a free.Co-worker']) expect(checkNote(note)).toEqual({ ok: true });
+  });
+
   it('refuses links', () => {
     for (const note of ['see https://x.example', 'www.cheapcans.com', 'buy at cans.shop/deal']) {
       expect(checkNote(note)).toEqual({ ok: false, problem: 'link' });

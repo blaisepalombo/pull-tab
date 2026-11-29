@@ -19,7 +19,7 @@ import { platformText, Text } from '../../src/ui/Text';
 const NOTE_HINTS: Record<NoteProblem, string> = {
   too_long: `Notes are up to ${POST_NOTE_MAX} characters.`,
   link: "Notes can't contain links.",
-  blocked_word: 'Edit the note to post it.',
+  blocked_word: "Notes can't include that word.",
 };
 
 function failureText(result: Exclude<PostResult, { kind: 'posted' } | { kind: 'needsSignIn' }>, loggedHere: boolean): string {
@@ -30,7 +30,7 @@ function failureText(result: Exclude<PostResult, { kind: 'posted' } | { kind: 'n
     case 'offline':
       return `Couldn't post. Check your connection and try again.${saved}`;
     case 'alreadyPosted':
-      return 'You posted this drink in the last day. Delete that post in the feed to post it again.';
+      return `You've posted this drink in the last day. Delete that post in the feed to post it again.${saved}`;
     case 'note':
       return NOTE_HINTS[result.problem];
     case 'photo':
@@ -191,13 +191,12 @@ export default function ComposeScreen() {
                 textAlignVertical: 'top',
               }}
             />
-            {problem ? (
-              <Text variant="caption" accessibilityLiveRegion="polite">
-                {NOTE_HINTS[problem]}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+              <Text variant="caption" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
+                {problem ? NOTE_HINTS[problem] : ''}
               </Text>
-            ) : (
-              <Text variant="dataSmall" color="textMuted">{`${length} of ${POST_NOTE_MAX}`}</Text>
-            )}
+              <Text variant="dataSmall" color={problem === 'too_long' ? 'text' : 'textMuted'}>{`${length} of ${POST_NOTE_MAX}`}</Text>
+            </View>
           </View>
 
           <View style={{ gap: space.xs }}>
@@ -217,7 +216,7 @@ export default function ComposeScreen() {
             </Text>
           ) : null}
           <Button label={busy ? 'Posting…' : session ? 'Post' : 'Sign in to post'} disabled={busy || !!problem} onPress={() => void post()} />
-          <Button kind="plain" label="Cancel" onPress={() => router.back()} />
+          <Button kind="plain" label="Cancel" disabled={busy} onPress={() => router.back()} />
         </View>
       </Screen>
     </KeyboardAvoidingView>

@@ -21,7 +21,7 @@ export const SAME_DRINK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const NOTE_MESSAGES = {
   too_long: 'The note is too long.',
   link: "Notes can't contain links.",
-  blocked_word: 'Edit the note to post it.',
+  blocked_word: "Notes can't include that word.",
 } as const;
 
 export interface PostLimits {
@@ -60,8 +60,15 @@ export async function createPost(db: Db, user: UserRow, req: CreatePostRequest, 
   const log = await findLog(db, user.id, req.clientLogId);
   if (!log) throw new ApiProblem(404, 'log_not_found', 'No log with this clientLogId.');
 
+  // A resend of the same post gets the same answer. A different note or photo for a log that's
+  // already posted is a new post, and this log can have only one: say so rather than drop it.
   const existing = await db.query.posts.findFirst({ where: eq(posts.sightingId, log.id) });
-  if (existing) return { entry: await entryOrThrow(db, existing.id, user, origin), created: false };
+  if (existing) {
+    if (existing.note !== note || (existing.photoId ?? null) !== (req.photoId ?? null)) {
+      throw new ApiProblem(409, 'already_posted', 'You already posted this log.', { postId: existing.id });
+    }
+    return { entry: await entryOrThrow(db, existing.id, user, origin), created: false };
+  }
 
   await limits.post();
   const since = new Date(Date.now() - SAME_DRINK_WINDOW_MS).toISOString();

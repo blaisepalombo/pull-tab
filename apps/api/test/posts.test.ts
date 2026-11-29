@@ -94,6 +94,16 @@ describe('POST /posts', () => {
     expect((await postNew(0)).status).toBe(201);
   });
 
+  it('refuses a different note for a log that is already posted, rather than dropping it', async () => {
+    const clientLogId = crypto.randomUUID();
+    await log(clientLogId);
+    const first = await post({ clientLogId, note: 'first' });
+    const changed = await post({ clientLogId, note: 'second' });
+    expectError(changed, 409, 'already_posted');
+    expect(changed.body.error.details.postId).toBe(first.body.id);
+    expect((await post({ clientLogId, note: 'first' })).status).toBe(200);
+  });
+
   it('lets only one of two posts of the same drink sent at once land', async () => {
     const [a, b] = await Promise.all([postNew(0), postNew(0)]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
