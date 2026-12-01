@@ -22,7 +22,7 @@ The standard every screen is judged against. The design critic agent cites these
 - Purple/blue/pink gradients; any gradient that isn't sampled from a can
 - Glassmorphism or frosted blur panels as decoration
 - Soft drop shadows on cards; cards inside cards
-- Emoji as icons; mixed icon sets. Use one custom-drawn or single-family line set.
+- Emoji as icons; mixed icon sets. Use the one family: Phosphor, regular weight (D-40).
 - Pill-shaped chips for everything; rainbow-colored tags
 - Centered-everything layouts and hero illustrations of people
 - Confetti, trophies, fire or lightning icons, "🔥 streak"
@@ -41,7 +41,8 @@ Your collection is a catalogue of specimen cards. It's cool paper, ink and narro
 - **In your collection:** one quiet line on the drink page: a check icon and "In your collection since 28 Nov 2026" in `logged` green. There is no stamp or box (D-36, replacing the stamp).
 - **"Drinking this" and its toast:** the drink page's primary button (plus icon, "Drinking this") sits in a bar at the bottom, in thumb reach. A tap shows a toast ("New to your collection · Brand Flavor", then "Saved · Brand Flavor") for about two seconds, above the bar, without blocking it (D-36).
 - **Small secondary buttons:** a section action like "Rate" is a compact outlined button: an icon and a label, 44pt tall. It's never loose text.
-- **Button labels:** every framed button (primary, outline, compact, the Scan tab button) uses the one `buttonLabel` style: Archivo SemiBold 15, uppercase. Plain text links (Cancel, Skip) stay in `body`.
+- **Button labels:** every framed button with a word (primary, outline, compact) uses the one `buttonLabel` style: Archivo SemiBold 15, uppercase. Plain text links (Cancel, Skip) stay in `body`.
+- **Tab bar:** a floating rectangle inset by the gutter, resting above the home indicator: a 1px ink border on `card`, `radius.control`, no shadow. Icons only (Phosphor `newspaper`, `barcode`, `squares-four`). Scan is the one filled button in the middle. The active side tab is ink with a 2px ink rule under its icon, and the others are muted. Tab screens scroll behind it and pad their content to clear it (D-40).
 - **Ruled tables:** a 1px ink rule at the top and bottom, hairlines between rows, labels muted, values in mono.
 - **Headings:** uppercase, condensed (Archivo `wdth` ~68–70%), weight 800, line-height 1, sitting on a 2px ink rule.
 
@@ -52,4 +53,5 @@ The source of truth is `packages/shared/src/tokens/`. The values below are the p
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
 - **Space:** 4, 8, 12, 16, 20, 24, 32, 48, 64 (20 is the screen gutter)
 - **Radius:** `card` 2 · `control` 4 · `full` for nothing except avatars
+- **Icons:** Phosphor regular, vendored (D-40). `icon` 20 · `iconSmall` 18 · `tabIcon` 24 (Feed and Collection tabs)
 - **Motion:** `quick` 150ms ease-out · `standard` 180ms (screen transitions) · `toast` visible 2000ms, fading in and out over `quick` (no fade with reduced motion), with a light haptic on "Drinking this"

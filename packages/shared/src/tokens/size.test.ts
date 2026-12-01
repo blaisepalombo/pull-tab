@@ -1,4 +1,4 @@
-import { can, minTapTarget, parseHex, size } from './index';
+import { can, minTapTarget, parseHex, size, space, stroke } from './index';
 
 describe('size', () => {
   it('draws every can at the 1:2 shape of its 64×128 viewBox', () => {
@@ -6,9 +6,21 @@ describe('size', () => {
   });
 
   it('keeps tappable controls at least the minimum tap target', () => {
-    for (const h of [size.buttonHeight, size.scanButtonHeight, size.ratingTapTarget]) {
+    for (const h of [size.buttonHeight, size.scanButtonHeight, size.scanButtonWidth, size.ratingTapTarget]) {
       expect(h).toBeGreaterThanOrEqual(minTapTarget);
     }
+  });
+
+  it('fits the Scan button inside the tab bar with the grid step around it', () => {
+    expect(size.tabBar).toBeGreaterThanOrEqual(size.scanButtonHeight + 2 * space.xs);
+    expect(size.tabBar - 2 * stroke.hairline).toBeGreaterThanOrEqual(minTapTarget);
+  });
+
+  it('keeps the tab bar on the grid and its icons one step above standard', () => {
+    expect(size.tabBar % 8).toBe(0);
+    expect(size.scanButtonWidth % 8).toBe(0);
+    expect(size.tabIcon).toBeGreaterThan(size.icon);
+    expect(size.tabIcon % 4).toBe(0);
   });
 
   it('can colors are valid hex', () => {

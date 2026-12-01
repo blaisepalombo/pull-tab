@@ -8,6 +8,7 @@ import { FeedEntryRow } from '../../src/feed/FeedEntryRow';
 import { canShapeFor } from '../../src/drink/canShape';
 import { space } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
+import { useTabBarClearance } from '../../src/ui/tabBarLayout';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
@@ -15,6 +16,7 @@ import { Text } from '../../src/ui/Text';
 export default function FeedScreen() {
   const router = useRouter();
   const catalog = useCatalog();
+  const clearance = useTabBarClearance();
   const [entries, now] = useMemo(() => {
     const n = new Date();
     return [demoFeed(n, catalog.drinks), n] as const;
@@ -53,7 +55,9 @@ export default function FeedScreen() {
             />
           );
         }}
-        contentContainerStyle={{ paddingBottom: space.lg }}
+        // The tab bar floats over the list; the last entry rests above it.
+        contentContainerStyle={{ paddingBottom: clearance }}
+        scrollIndicatorInsets={{ bottom: clearance }}
       />
     </Screen>
   );
