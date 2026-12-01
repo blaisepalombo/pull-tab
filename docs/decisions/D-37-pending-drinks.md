@@ -29,3 +29,5 @@
 **D-08 credit, an open question:** D-08 credits the first person to log a drink *with an approved photo*. A quick-add has no uploaded photo yet, so approval sets no credit. The submitter is recorded on the submission, and the credit can be set when their photo is approved. Owner to confirm, or supersede D-08 to credit the first submitter.
 
 **Why:** The owner scanned a can the catalog didn't have and hit a dead end. Most such cans are already in OFF, and a live lookup gets them for everyone at once. The rest still get logged right away, and nobody else sees unreviewed data.
+
+**Update, 2026-11-30 (D-42):** "Add this drink" is also offered from search, after typed digits are looked up and not found. A typed 8-digit code valid both ways is added as UPC-E.

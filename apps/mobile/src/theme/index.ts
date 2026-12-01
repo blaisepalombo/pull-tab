@@ -5,6 +5,7 @@ export {
   duration,
   easing,
   scanTiming,
+  searchTiming,
   toast,
   minTapTarget,
   opacity,
