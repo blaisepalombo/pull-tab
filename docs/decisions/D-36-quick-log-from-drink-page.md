@@ -1,5 +1,5 @@
 # D-36: Quick log from the drink page
-**Status:** Accepted, 2026-11-28 (owner, after testing PR #39 on the phone). Updates D-26 (where logging happens), D-35 (where rating is offered, reminders on by default) and D-14 (the signature moment).
+**Status:** Accepted, 2026-11-28 (owner, after testing PR #39 on the phone). Updates D-26 (where logging happens), D-35 (where rating is offered, reminders on by default) and D-14 (the signature moment). The toast is replaced by a confirmation panel with Undo (D-41, 2026-11-30).
 
 **Decision:**
 - **Scan and search open the drink's page.** A successful scan goes straight to that drink's page and logs nothing by itself. Tapping a search result opens the page directly; there's no separate "Log" step.

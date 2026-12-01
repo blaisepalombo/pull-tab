@@ -1,6 +1,6 @@
 /**
  * Quick-add (#14, D-37): the "Add this drink" form sends the drink, logs it at once as a pending
- * drink with the usual toast, and the drink's page and card say "Pending review".
+ * drink with the usual confirmation and Undo (D-41), and the drink's page and card say "Pending review".
  */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ import { SpecimenCard } from '../drink/SpecimenCard';
 import { ReminderStore } from '../reminders/ReminderStore';
 import { SizeAnswerStore } from '../scan/SizeAnswerStore';
 import { ThemeProvider } from '../theme';
-import { toasts } from '../ui/toastStore';
+import { logConfirmations } from '../log/logConfirmation';
 
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');
@@ -34,7 +34,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => 'client-log-1' }));
 jest.mock('./frontPhoto', () => ({ takeFrontPhoto: jest.fn(async () => null) }));
 
 const mockParams: Record<string, string> = {};
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true, canGoBack: () => true };
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
@@ -129,7 +129,7 @@ beforeEach(() => {
   mockParams.code = CODE;
   jest.clearAllMocks();
 });
-afterEach(() => act(() => toasts.hide()));
+afterEach(() => act(() => logConfirmations.clear()));
 
 describe('Add this drink form', () => {
   it('stays disabled until it has a brand and a flavor', async () => {
@@ -143,7 +143,7 @@ describe('Add this drink form', () => {
     expect(screen.getByRole('button', { name: /Add to my collection/ })).toBeEnabled();
   });
 
-  it('sends the drink, logs it as pending, shows the toast and opens its page', async () => {
+  it('sends the drink, logs it as pending, confirms it and opens its page', async () => {
     const request = jest.fn(async () => response());
     const s = await makeServices(request);
     await renderWith(s, <AddDrinkScreen />);
@@ -159,7 +159,7 @@ describe('Add this drink form', () => {
     expect(s.pending.getSnapshot().map((p) => p.drink.id)).toEqual(['drink-new']);
     expect(s.catalog.getSnapshot().drink('drink-new')?.status).toBe('pending');
     expect(s.collection.getSnapshot().entries.has('drink-new')).toBe(true);
-    expect(toasts.getSnapshot()?.text).toMatch(/^New to your collection · Kestrel Fizz/);
+    expect(logConfirmations.getSnapshot()).toMatchObject({ drinkId: 'drink-new', clientLogId: 'client-log-1', kind: 'added', askSizeFor: null });
     expect(mockRouter.dismissAll).toHaveBeenCalled();
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/drink/[id]', params: { id: 'drink-new' } });
   });
@@ -259,7 +259,7 @@ describe('Add this drink form', () => {
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: /Add to my collection/ }));
     });
-    expect(toasts.getSnapshot()?.text).toBe('Someone added this one already · Kestrel Fizz Cream Soda');
+    expect(logConfirmations.getSnapshot()?.kind).toBe('joined');
   });
 });
 
@@ -306,6 +306,29 @@ describe('caffeine and sugar from the can', () => {
     await fireEvent.changeText(screen.getByLabelText('Caffeine in milligrams'), '900');
     expect(screen.getByRole('button', { name: /Add to my collection/ })).toBeDisabled();
     expect(screen.getByText('Caffeine is a number from 0 to 500 mg.')).toBeTruthy();
+  });
+});
+
+describe('Undo of a quick-add (D-41)', () => {
+  it('removes your pending drink from the phone, queues the removal and leaves its page', async () => {
+    const request = jest.fn(async () => response());
+    const s = await makeServices(request);
+    await renderWith(s, <AddDrinkScreen />);
+    await fillForm();
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: /Add to my collection/ }));
+    });
+    mockParams.id = 'drink-new';
+    await renderWith(s, <DrinkScreen />);
+    expect(screen.getByText('New to your collection')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(/^Undo: Kestrel Fizz Cream Soda/));
+    });
+    expect(s.collection.getSnapshot().entries.has('drink-new')).toBe(false);
+    expect(s.collection.deletions()).toEqual([{ clientLogId: 'client-log-1', drinkId: 'drink-new' }]);
+    expect(s.pending.getSnapshot()).toEqual([]);
+    expect(s.catalog.getSnapshot().drink('drink-new')).toBeUndefined();
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 });
 

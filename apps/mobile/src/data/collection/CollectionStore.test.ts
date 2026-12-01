@@ -189,4 +189,108 @@ describe('CollectionStore', () => {
     await store.setUser('u1');
     expect(store.getSnapshot().entries.size).toBe(0);
   });
+
+  describe('undo (D-41)', () => {
+    const EARLIER = '2026-11-19T10:00:00.000Z';
+
+    it('removes the only log: the drink, its history and its log go, and the deletion is queued', async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const { clientLogId } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      expect(await store.undo(clientLogId)).toEqual({ drinkId: 'd1', removedEntry: true });
+      const snap = store.getSnapshot();
+      expect(snap.entries.has('d1')).toBe(false);
+      expect(snap.history.has('d1')).toBe(false);
+      expect(snap.logs.size).toBe(0);
+      expect(snap.ratingsKnown.has('d1')).toBe(false);
+      expect(store.outbox()).toEqual([]);
+      expect(store.deletions()).toEqual([{ clientLogId, drinkId: 'd1' }]);
+      expect(store.hasUnsent()).toBe(true);
+    });
+
+    it('keeps the drink with another log, moving its dates, last log and average to what is left', async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const first = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: EARLIER });
+      const second = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      const third = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: LATER });
+      await store.rate(first.clientLogId, { rating: 2, note: null }, LATER);
+      await store.rate(third.clientLogId, { rating: 5, note: null }, LATER);
+      await store.undo(first.clientLogId);
+      let snap = store.getSnapshot();
+      expect(snap.entries.get('d1')?.firstLoggedAt).toBe(AT);
+      expect(snap.history.get('d1')).toEqual({ count: 2, lastLoggedAt: LATER });
+      expect(averageRating(snap, 'd1')).toBe(5);
+      expect(store.pendingRatings().map((p) => p.clientLogId)).toEqual([third.clientLogId]);
+      await store.undo(third.clientLogId);
+      snap = store.getSnapshot();
+      expect(snap.entries.get('d1')?.lastLog?.clientLogId).toBe(second.clientLogId);
+      expect(lastLog(snap, 'd1')?.clientLogId).toBe(second.clientLogId);
+      expect(snap.history.get('d1')).toEqual({ count: 1, lastLoggedAt: AT });
+      expect(averageRating(snap, 'd1')).toBeNull();
+    });
+
+    it('does nothing for a log that is already gone, and needs a signed-in user', async () => {
+      const store = makeStore();
+      await expect(store.undo('log-1')).rejects.toBeInstanceOf(CollectionError);
+      await store.setUser('u1');
+      const { clientLogId } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      await store.undo(clientLogId);
+      expect(await store.undo(clientLogId)).toBeNull();
+      expect(store.deletions()).toHaveLength(1);
+    });
+
+    it('keeps an unsent deletion across a restart, and still loads saves from before deletions existed', async () => {
+      const storage = memoryStorage();
+      const store = makeStore(storage);
+      await store.setUser('u1');
+      const { clientLogId } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      await store.undo(clientLogId);
+      const again = makeStore(storage);
+      await again.setUser('u1');
+      expect(again.deletions()).toEqual([{ clientLogId, drinkId: 'd1' }]);
+
+      const old = memoryStorage();
+      await old.set('collection:v1:u1', JSON.stringify({ entries: [{ drinkId: 'd2', firstLoggedAt: AT }], outbox: [] }));
+      const older = makeStore(old);
+      await older.setUser('u1');
+      expect(older.deletions()).toEqual([]);
+      expect(older.getSnapshot().entries.has('d2')).toBe(true);
+    });
+
+    it('ignores the server entry of a log undone while it was being sent', async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const { clientLogId, entry } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      await store.undo(clientLogId);
+      await store.ackLog('u1', clientLogId, entry);
+      expect(store.getSnapshot().entries.has('d1')).toBe(false);
+    });
+
+    it('lets the server decide again once the deletion is sent', async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const { clientLogId, entry } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      await store.undo(clientLogId);
+      await store.mergeServer('u1', [entry]);
+      expect(store.getSnapshot().entries.has('d1')).toBe(false);
+      await store.ackDeletion('u1', clientLogId);
+      // Logged again on another phone: the server's list is the authority once more.
+      await store.mergeServer('u1', [entry]);
+      expect(store.getSnapshot().entries.has('d1')).toBe(true);
+    });
+
+    it('drops the history and logs of a drink removed on another phone', async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const { clientLogId, entry } = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      await store.ackLog('u1', clientLogId, entry);
+      await store.mergeServer('u1', []);
+      const snap = store.getSnapshot();
+      expect(snap.entries.has('d1')).toBe(false);
+      expect(snap.history.has('d1')).toBe(false);
+      expect(snap.logs.size).toBe(0);
+    });
+  });
 });
+

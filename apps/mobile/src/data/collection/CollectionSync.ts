@@ -31,7 +31,7 @@ const RETRY_MAX_MS = 2 * 60_000;
 /**
  * Sends the collection's queue to the API and pulls the server's list (D-11). Logs go first,
  * oldest first, each with its own `clientLogId`, so a resend after a dropped connection is
- * safe (the server answers 200 with the original result). Then edits, then `GET /collection`.
+ * safe (the server answers 200 with the original result). Then Undos (D-41), then ratings, then `GET /collection`.
  * Failures leave everything queued and retry with backoff.
  */
 export class CollectionSync extends Emitter {
@@ -90,6 +90,7 @@ export class CollectionSync extends Emitter {
     this.set({ state: 'syncing' });
     try {
       await this.sendLogs(userId);
+      await this.sendDeletions(userId);
       await this.sendRatings(userId);
       await this.pull(userId);
       this.retryDelay = RETRY_MIN_MS;
@@ -129,6 +130,23 @@ export class CollectionSync extends Emitter {
         }
         throw e;
       }
+    }
+  }
+
+  /**
+   * Sends queued Undos (D-41), after the logs, so a log sent in this pass is removed again. The
+   * server answers 204 whether or not it had the log, so a resend is safe.
+   */
+  private async sendDeletions(userId: string): Promise<void> {
+    for (const queued of [...this.store.deletions()]) {
+      this.requireSameUser(userId);
+      try {
+        await this.api.request<null>('DELETE', `/collection/logs/${encodeURIComponent(queued.clientLogId)}`, { auth: true });
+      } catch (e) {
+        // A malformed id can never be removed; there is nothing on the server to undo.
+        if (!(e instanceof ApiFailure && e.code === 'validation_failed')) throw e;
+      }
+      await this.store.ackDeletion(userId, queued.clientLogId);
     }
   }
 

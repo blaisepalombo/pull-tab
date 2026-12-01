@@ -9,9 +9,10 @@ import { SIZE_CHOICES } from './SizeAnswerStore';
 
 /**
  * "What size was it?" (owner, #11), asked once per barcode after a log when the size isn't
- * known. Logging never waits on it: the drink is already logged when this shows.
+ * known. Logging never waits on it: the drink is already logged when this shows. It sits in the
+ * log confirmation panel (D-41), which waits for `onSettled` (answered or skipped).
  */
-export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
+export function SizePrompt({ gtin, onSettled }: { gtin: Gtin14; onSettled?: () => void }) {
   const { sizes, api, auth } = useServices();
   const [answered, setAnswered] = useState<'size' | 'skip' | null>(null);
 
@@ -22,6 +23,7 @@ export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
 
   const answer = (sizeMl: number | null) => {
     setAnswered(sizeMl === null ? 'skip' : 'size');
+    onSettled?.();
     const userId = auth.getSnapshot()?.user.id;
     if (sizeMl === null || !userId) return;
     // Sent right away when it can be; otherwise the next sync sends it.
@@ -32,7 +34,7 @@ export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
   if (answered === 'size') {
     return (
       <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
-        Thanks. The size is added once other people's answers agree.
+        Thanks. We'll add the size once it's confirmed.
       </Text>
     );
   }

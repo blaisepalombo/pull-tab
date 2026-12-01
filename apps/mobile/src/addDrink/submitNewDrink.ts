@@ -2,9 +2,8 @@ import { NEW_DRINK_CAFFEINE_MAX_MG, NEW_DRINK_SUGAR_MAX_G, type NewDrinkRequest,
 import type { BarcodeFormat } from '@app/shared/gtin';
 import { ApiFailure, NetworkFailure } from '../data/api/ApiClient';
 import type { Services } from '../data/services';
-import { addedToastText } from '../log/addDrink';
+import { confirmLog, type ConfirmationKind } from '../log/logConfirmation';
 import { remindAbout } from '../log/logDrink';
-import { toasts } from '../ui/toastStore';
 
 export interface NewDrinkForm {
   /** The barcode as scanned, and its format when the scanner knew it (8-digit codes need it). */
@@ -37,10 +36,10 @@ export type NewDrinkResult =
   | { kind: 'rateLimited' }
   | { kind: 'failed' };
 
-/** The toast after a quick-add: someone else's pending drink you joined is said so. */
-export function quickAddToastText(res: Pick<NewDrinkResponse, 'merged' | 'brand' | 'drink' | 'log'>): string {
-  if (res.merged && res.log.addedToCollection) return `Someone added this one already · ${[res.brand.name, res.drink.flavor].filter(Boolean).join(' ')}`;
-  return addedToastText(res.log.addedToCollection ? 'added' : 'alreadyLogged', res.brand.name, res.drink.flavor);
+/** The confirmation after a quick-add (D-41): someone else's pending drink you joined is said so. */
+export function quickAddKind(res: Pick<NewDrinkResponse, 'merged' | 'log'>): ConfirmationKind {
+  if (res.merged && res.log.addedToCollection) return 'joined';
+  return res.log.addedToCollection ? 'added' : 'saved';
 }
 
 /**
@@ -72,7 +71,7 @@ export function canSubmit(form: Pick<NewDrinkForm, 'brandId' | 'brandName' | 'fl
 
 /**
  * Quick-add (#14, D-37): sends the drink, then shows it at once as a pending drink in your
- * collection with the usual toast, and a reminder to rate it (D-35). Needs the server, since a
+ * collection with the usual confirmation and Undo (D-41), and a reminder to rate it (D-35). Needs the server, since a
  * new drink can't be made up on the phone alone. `clientLogId` is made once per form, so a resend
  * (a second tap, a retry after a dropped answer) is the same quick-add, not another log.
  */
@@ -109,7 +108,8 @@ export async function submitNewDrink(s: Services, form: NewDrinkForm, now: Date,
   await s.pending.add(userId, { drink: res.drink, brand: res.brand, variants: [res.variant] }, form.photoUri);
   await s.collection.setUser(userId);
   await s.collection.recordServerLog(userId, res.log.entry, clientLogId, body.seenAt);
-  toasts.show(quickAddToastText(res));
+  // The form asked the size already. The panel shows on the drink's page, opened next.
+  confirmLog({ drinkId: res.drink.id, clientLogId, kind: quickAddKind(res), askSizeFor: null });
   await remindAbout(s, res.drink.id, { outcome: 'added', clientLogId }, now);
   return { kind: 'added', drinkId: res.drink.id };
 }

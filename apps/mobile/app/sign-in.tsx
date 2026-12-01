@@ -33,9 +33,9 @@ export default function SignInScreen() {
         setError("You're signed in, but this drink can't be added yet.");
         return;
       }
-      // Back on the drink page first, so the toast shows there for its full time (D-36).
+      // Back on the drink page first, so its confirmation panel shows there (D-41).
       router.back();
-      confirmAdded(services, logDrinkId, result);
+      confirmAdded(services, logDrinkId, result, gtin);
       await remindAbout(services, logDrinkId, result, new Date());
     } catch {
       setError("You're signed in, but the drink couldn't be added. Close this and try again.");

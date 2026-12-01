@@ -27,10 +27,13 @@ export const scanTiming = {
 } as const;
 
 /**
- * The quiet toast that confirms an Add on the drink page (D-36), replacing the full-screen
- * "added" moment. It fades in and out (no movement with reduced motion) and never blocks.
+ * The confirmation panel after "Drinking this" (D-41, replacing D-36's toast). It sits in the
+ * drink page's bottom bar with Undo, fades in and out (no fade with reduced motion) and gives the
+ * button back after `visibleMs`, counted once any size question is answered or skipped.
  */
-export const toast = {
+export const logConfirmation = {
   visibleMs: 2000,
+  /** With a screen reader on: long enough to reach Undo (WCAG 2.2.1 timing adjustable). */
+  screenReaderVisibleMs: 8000,
   fadeMs: duration.quick,
 } as const;

@@ -15,6 +15,7 @@ import {
   RatingsQuerySchema,
 } from '../schemas';
 import { listCollection } from '../services/collectionList';
+import { deleteLog } from '../services/deleteLog';
 import { logDrink } from '../services/logDrink';
 import { listRatings, setLogRating } from '../services/ratings';
 import { bearer, errorResponses, jsonBody, router } from './common';
@@ -67,6 +68,25 @@ const clearRatingRoute = createRoute({
   responses: {
     200: { description: 'The new average of the drink', content: { 'application/json': { schema: RateLogResultSchema } } },
     ...errorResponses(400, 401, 404),
+  },
+});
+
+const deleteLogRoute = createRoute({
+  method: 'delete',
+  path: '/collection/logs/{clientLogId}',
+  tags: ['Collection'],
+  summary: 'Remove one log (Undo)',
+  description:
+    'Removes one of your logs (D-41). Idempotent: a log that was already removed, never reached the server or is not ' +
+    "yours also answers 204, so nothing about other users' logs is revealed. Removing the last log of a drink removes " +
+    'it from the collection; otherwise firstLoggedAt, lastLog and averageRating move to the logs left (see the next ' +
+    'GET /collection). A pending drink (D-37) nobody holds any more is removed with its submission.',
+  security: bearer,
+  middleware: [requireUser] as const,
+  request: { params: ClientLogIdPathSchema },
+  responses: {
+    204: { description: 'Removed, or there was no such log of yours' },
+    ...errorResponses(400, 401),
   },
 });
 
@@ -133,6 +153,11 @@ export const collectionRoutes = router()
     const { clientLogId } = c.req.valid('param');
     const { ratedAt } = c.req.valid('query');
     return c.json(await setLogRating(c.var.db, c.var.user.id, clientLogId, { rating: null, note: null, ratedAt }), 200);
+  })
+  .openapi(deleteLogRoute, async (c) => {
+    const { clientLogId } = c.req.valid('param');
+    await deleteLog(c.var.db, c.var.user.id, clientLogId);
+    return c.body(null, 204);
   })
   .openapi(ratingsRoute, async (c) => {
     const { drinkId } = c.req.valid('param');

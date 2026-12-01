@@ -135,6 +135,30 @@ describe('startServices', () => {
   });
 });
 
+describe('Undo and its reminder (D-41)', () => {
+  it('cancels the rating reminder of an undone log', async () => {
+    const s = await makeServices();
+    const cancel = jest.fn(async () => undefined);
+    s.reminders = new ReminderStore(memoryStorage(), {
+      requestPermission: async () => true,
+      schedule: async () => 'n1',
+      cancel,
+    });
+    await s.reminders.load();
+    await s.reminders.enable();
+    const { stop, synced } = await startServices(s);
+    await synced;
+    await s.auth.signIn('apple');
+    const logged = await logDrink(s, demoDrinkId(412), new Date());
+    await remindAbout(s, demoDrinkId(412), logged, new Date());
+    expect(cancel).not.toHaveBeenCalled();
+    await s.collection.undo(logged.clientLogId!);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(cancel).toHaveBeenCalledWith('n1');
+    stop();
+  });
+});
+
 describe('StubAuthService', () => {
   it.each(['null', '{}', '{"user":{}}'])('drops a saved session with the wrong shape: %s', async (raw) => {
     const tokens = memoryTokenStore();
