@@ -97,7 +97,10 @@ export default function CollectionScreen() {
             <Text variant="label" color="textMuted">
               {sortLabel}
             </Text>
-            <ChevronDownIcon color="textMuted" small />
+            {/* The caret's glyph has built-in side space; pull it out so its ink meets the right edge. */}
+            <View style={{ marginRight: -space.xxs }}>
+              <ChevronDownIcon color="textMuted" small />
+            </View>
           </Pressable>
         </View>
         <FilterBar
