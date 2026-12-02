@@ -14,3 +14,4 @@ pipeline/data/
 apps/api/.dev-keys.json
 .wrangler/
 apps/api/seed/demo.sql
+apps/mobile/public/demo-qr.svg

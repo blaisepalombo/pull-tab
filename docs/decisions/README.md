@@ -45,3 +45,4 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-40 | A floating, icon-only tab bar; Phosphor is the one icon family | Accepted |
 | D-41 | A confirmation panel with Undo replaces the toast after "Drinking this" | Accepted |
 | D-42 | Search can add a drink, through its typed barcode | Proposed |
+| D-43 | A public web demo, framed as a phone on computers | Proposed |

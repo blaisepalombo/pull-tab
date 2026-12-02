@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import type { KeyValueStorage } from '../storage';
 
 /** Where the session is kept: expo-secure-store on the phone (D-06). */
 export interface TokenStore {
@@ -27,6 +28,19 @@ export function memoryTokenStore(): TokenStore {
     clear: async () => {
       value = null;
     },
+  };
+}
+
+/**
+ * The stub sign-in's session in plain storage, so the web demo stays signed in after a reload (D-43).
+ * Only for `StubAuthService`: its session is an invented demo user with no real token.
+ */
+export function demoTokenStore(storage: KeyValueStorage): TokenStore {
+  const key = 'pull-tab.demo-session';
+  return {
+    get: () => storage.get(key),
+    set: (value) => storage.set(key, value),
+    clear: () => storage.remove(key),
   };
 }
 

@@ -49,6 +49,13 @@ export const size = {
   notesMinHeight: 88,
   /** The camera window on the Scan tab: tall enough to frame a can's barcode, short enough to leave the hint and search in view. */
   viewfinderHeight: 260,
+  /**
+   * The public web demo on a computer (the app is phone-only): the app runs in a phone-sized frame
+   * beside a QR code. `phone` is an iPhone 15's screen in points. Windows narrower than `minWindowWidth`
+   * (and touch screens) get the app itself, since they're already phone-shaped. `minWindowWidth` fits the
+   * framed phone, the gap, the side column and the page padding (tested in `frameApp.test.ts`).
+   */
+  webPreview: { phone: { width: 390, height: 844 }, qr: 152, sideWidth: 320, minWindowWidth: 840 },
 } as const;
 
 /** Colors of the illustrated can itself (not the interface): the same in both themes. */

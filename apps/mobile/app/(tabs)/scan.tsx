@@ -3,6 +3,7 @@ import { AppState, Linking, Platform, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
+import { useServices } from '../../src/data/services';
 import { useScanHandler, type ScanNotice } from '../../src/scan/useScanHandler';
 import { radius, scanTiming, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
@@ -21,6 +22,8 @@ export default function ScanScreen() {
   const [torch, setTorch] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const { handle, notice, suspend, resume } = useScanHandler();
+  // The offline demo build has only invented drinks (D-43).
+  const demo = useServices().mode === 'seed';
 
   useFocusEffect(
     useCallback(() => {
@@ -61,6 +64,11 @@ export default function ScanScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md }}>
         <TabHeader title="Scan" />
         <StatusLine />
+        {demo ? (
+          <Text variant="bodySmall" color="textMuted">
+            The demo's drinks are invented, so real cans won't match. Search finds them.
+          </Text>
+        ) : null}
         {granted ? (
           <>
             <Viewfinder>
@@ -144,10 +152,19 @@ function PermissionPanel({ loading, canAsk, onAllow }: { loading: boolean; canAs
   return (
     <View style={{ gap: space.sm }}>
       <Text variant="body">Camera access is off for Pull Tab.</Text>
-      <Text variant="bodySmall" color="textMuted">
-        Turn it on in Settings to scan, or search for the drink instead.
-      </Text>
-      <Button kind="outline" label="Open Settings" onPress={() => void Linking.openSettings()} />
+      {Platform.OS === 'web' ? (
+        // A web page can't open the browser's settings, so say where to go instead.
+        <Text variant="bodySmall" color="textMuted">
+          Allow the camera in your browser's site settings, then reload. Or search for the drink instead.
+        </Text>
+      ) : (
+        <>
+          <Text variant="bodySmall" color="textMuted">
+            Turn it on in Settings to scan, or search for the drink instead.
+          </Text>
+          <Button kind="outline" label="Open Settings" onPress={() => void Linking.openSettings()} />
+        </>
+      )}
     </View>
   );
 }

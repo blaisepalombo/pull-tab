@@ -17,9 +17,11 @@ Change `.env.local`? Restart step 5 with `npm run start -w @app/mobile -- --clea
 ## Without the API
 Delete `apps/mobile/.env.local` (or leave `EXPO_PUBLIC_API_URL` unset). The app runs on the bundled demo catalog with a stub sign-in, all on the phone.
 
-## How data moves (D-11)
-- **Catalog:** `GET /catalog/sync` pages with a cursor until `hasMore` is false, is stored on the phone, and later launches ask only for changes. A `409 resync_required` drops it and starts over.
-- **Logs:** saved on the phone first (the stamp never waits on the network), queued with a `clientLogId`, and sent to `POST /collection` when there's a connection. Resends are safe.
-- **Rating and notes:** saved on the phone, then `PATCH /collection/:drinkId`.
-- **Your list:** `GET /collection` after sending, so another phone's logs show up too.
-- **Session:** tokens in secure-store; a 401 triggers one shared refresh; a refused refresh signs you out and keeps unsent logs for your next sign-in.
+## Public web demo (`pull-tab-web`)
+A web build of the app with no API: the invented demo drinks, the stub sign-in and a collection saved in the browser. Nothing is sent anywhere. It's for showing the app (the portfolio links to it), not a web version of Pull Tab: on a computer the app runs inside a phone-sized frame beside a QR code (`src/web/`), and on a phone it fills the screen. See D-43.
+
+Live at https://pull-tab-web.blaisewj.workers.dev, a Cloudflare Worker that only serves static files (`wrangler.jsonc` here). To update it, from `apps/mobile`:
+```sh
+npm run deploy:web-demo   # builds with no API address, writes the QR code, then wrangler deploy
+```
+Always deploy with this script: a plain `expo export` would bake in your `.env.local` API address.

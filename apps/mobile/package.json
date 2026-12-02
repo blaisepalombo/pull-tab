@@ -6,6 +6,8 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
+    "build:web-demo": "node scripts/buildWebDemo.mjs",
+    "deploy:web-demo": "node scripts/buildWebDemo.mjs https://pull-tab-web.blaisewj.workers.dev && wrangler deploy",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "test": "jest",
@@ -47,6 +49,7 @@
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.15",
+    "qrcode": "^1.5.4",
     "typescript": "~6.0.3"
   }
 }

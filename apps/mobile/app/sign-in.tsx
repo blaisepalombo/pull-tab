@@ -50,7 +50,9 @@ export default function SignInScreen() {
           {logDrinkId || addingDrink ? 'Sign in to add this drink to your collection.' : 'Sign in to keep a collection.'}
         </Text>
         <Text variant="bodySmall" color="textMuted">
-          Your collection, ratings and notes are saved to your account. You can browse the catalog without one.
+          {services.mode === 'seed'
+            ? 'This is a demo: signing in makes a demo user on this device. Nothing goes to Google or Apple.'
+            : 'Your collection, ratings and notes are saved to your account. You can browse the catalog without one.'}
         </Text>
       </View>
       <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>
