@@ -16,3 +16,4 @@ export function tabBarMetrics(bottomInset: number) {
 export function useTabBarClearance(): number {
   return tabBarMetrics(useSafeAreaInsets().bottom).clearance;
 }
+

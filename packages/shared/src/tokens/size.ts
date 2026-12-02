@@ -23,7 +23,7 @@ export const size = {
   ratingMarkInput: 24,
   /** Rating squares on the drink page are tappable, so each sits in a tap target this wide. */
   ratingTapTarget: 44,
-  /** Outer height of the floating tab bar (D-40): the Scan button plus `space.xs` above and below, inside a hairline border. */
+  /** Outer height of the floating tab bar (D-40): the Scan button plus `space.xs` above and below, measured from the outer edge (border included). */
   tabBar: 64,
   /** Primary buttons ("Rate it", sign-in). */
   buttonHeight: 52,
@@ -36,8 +36,13 @@ export const size = {
   /** Phosphor regular icons (D-40). Their line is part of the glyph: 1/16 of the size (1.25pt at 20). */
   icon: 20,
   iconSmall: 18,
-  /** Feed and Collection tab icons: a step above `icon`, so the side tabs carry the same weight as the filled Scan button. */
-  tabIcon: 24,
+  /**
+   * Feed and Collection tab icons, by glyph: larger than `icon` so the side tabs hold their own beside the
+   * filled Scan button. Newspaper is wide and squares-four is square, so they differ to cover the same area (D-40).
+   */
+  tabIcon: { newspaper: 26, squaresFour: 28 },
+  /** The active tab's rule: a fixed width, centred under the icon, so it matches both glyphs. */
+  tabUnderline: 24,
   /** Avatars in the feed. */
   avatar: 32,
   /** Lines of notes shown before the field scrolls. */

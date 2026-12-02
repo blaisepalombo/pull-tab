@@ -53,5 +53,5 @@ The source of truth is `packages/shared/src/tokens/`. The values below are the p
 - **Type scale:** 10 · 11 · 12 · 13 · 15 · 26 · 34 · 40
 - **Space:** 4, 8, 12, 16, 20, 24, 32, 48, 64 (20 is the screen gutter)
 - **Radius:** `card` 2 · `control` 4 · `full` for nothing except avatars
-- **Icons:** Phosphor regular, vendored (D-40). `icon` 20 · `iconSmall` 18 · `tabIcon` 24 (Feed and Collection tabs)
+- **Icons:** Phosphor regular, vendored (D-40). `icon` 20 · `iconSmall` 18 · `tabIcon` newspaper 26 · squares-four 28 (equal optical area) · `tabUnderline` 24
 - **Motion:** `quick` 150ms ease-out · `standard` 180ms (screen transitions) · `toast` visible 2000ms, fading in and out over `quick` (no fade with reduced motion), with a light haptic on "Drinking this"

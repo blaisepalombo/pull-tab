@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { Drink } from '@app/shared/types';
@@ -20,6 +20,7 @@ import { ChevronDownIcon } from '../../src/ui/Icons';
 import { CatalogEmpty } from '../../src/collection/CatalogEmpty';
 import { StatusLine } from '../../src/ui/StatusLine';
 import { useTabBarClearance } from '../../src/ui/tabBarLayout';
+import { useTabPressScrollToTop } from '../../src/ui/useTabPressScrollToTop';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
@@ -37,6 +38,9 @@ export default function CollectionScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const fontScale = useFontScale();
   const clearance = useTabBarClearance();
+  const grid = useRef<FlatList<Cell>>(null);
+  // Tapping Collection while on it scrolls back to the top.
+  useTabPressScrollToTop(grid);
   const { columns, cardWidth, cardHeight, can, flavorHeight, rowHeight } = gridLayout(screenWidth, fontScale);
   const large = fontScale > largeTextScale;
 
@@ -103,8 +107,8 @@ export default function CollectionScreen() {
           onBrands={() => router.push('/brands')}
         />
       </View>
-      {regionDrinks.length === 0 ? <CatalogEmpty /> : null}
       <FlatList
+        ref={grid}
         data={cells}
         keyExtractor={(c) => c.id}
         // FlatList can't change its column count in place, so a new count remounts it.
@@ -135,7 +139,8 @@ export default function CollectionScreen() {
         initialNumToRender={12}
         windowSize={7}
         ListEmptyComponent={
-          regionDrinks.length === 0 ? undefined :
+          // Inside the list, so it scrolls and clears the tab bar at large text sizes.
+          regionDrinks.length === 0 ? <CatalogEmpty /> :
           <EmptyState
             status={filter.status}
             signedIn={!!session}

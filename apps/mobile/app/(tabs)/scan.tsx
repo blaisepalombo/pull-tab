@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
@@ -57,7 +57,8 @@ export default function ScanScreen() {
 
   return (
     <Screen>
-      <View style={{ flex: 1, gap: space.md }}>
+      {/* Scrolls when large text and a hint or notice don't fit above Search. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md }}>
         <TabHeader title="Scan" />
         <StatusLine />
         {granted ? (
@@ -102,7 +103,7 @@ export default function ScanScreen() {
             onAllow={() => void requestPermission()}
           />
         )}
-      </View>
+      </ScrollView>
       {/* Clears the floating tab bar, which already sits above the home indicator. */}
       <View style={{ paddingBottom: clearance }}>
         <Button kind="plain" label="Can't scan it? Search" onPress={() => router.push('/search')} />

@@ -52,6 +52,11 @@ describe('TabBar', () => {
     expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityState?.selected)).toEqual([false, false, true]);
   });
 
+  it('lets the strip above and below the Scan button count as Scan', async () => {
+    await renderBar();
+    expect(screen.getByRole('tab', { name: 'Scan' }).props.hitSlop).toEqual({ top: space.xs, bottom: space.xs });
+  });
+
   it('navigates to another tab and emits tabPress', async () => {
     const { emit, navigateToTab } = await renderBar({ index: 0 });
     await fireEvent.press(screen.getByRole('tab', { name: 'Collection' }));
@@ -77,7 +82,7 @@ describe('TabBar', () => {
     ['ink', ink],
   ] as const)('underlines only the active side tab in ink (%s)', async (theme, colors) => {
     await renderBar({ index: 0, theme });
-    expect(styleOf('tab-underline-index')).toMatchObject({ height: stroke.rule, backgroundColor: colors.text });
+    expect(styleOf('tab-underline-index')).toMatchObject({ width: size.tabUnderline, height: stroke.rule, backgroundColor: colors.text });
     expect(styleOf('tab-underline-collection').backgroundColor).toBe('transparent');
     expect(screen.queryByTestId('tab-underline-scan')).toBeNull();
   });

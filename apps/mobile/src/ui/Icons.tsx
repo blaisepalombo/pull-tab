@@ -7,19 +7,23 @@ import { phosphorPaths, type PhosphorGlyph } from './icons/phosphorPaths';
 interface IconProps {
   color?: keyof ColorTokens;
   small?: boolean;
-  /** The larger size for the Feed and Collection tabs. */
+  /** The larger tab size (`size.tabIcon`), for the Feed and Collection glyphs. Others stay at `icon`. */
   tab?: boolean;
 }
 
 /** Keeps icons out of the accessibility tree. The native props reach the DOM on web, so web gets aria-hidden. */
-const hidden =
-  Platform.OS === 'web'
+export function hiddenFromScreenReaders(os: typeof Platform.OS) {
+  return os === 'web'
     ? ({ 'aria-hidden': true } as const)
     : ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const);
+}
+
+const hidden = hiddenFromScreenReaders(Platform.OS);
 
 function Icon({ glyph, color = 'text', small, tab }: IconProps & { glyph: PhosphorGlyph }) {
   const { colors } = useTheme();
-  const s = tab ? size.tabIcon : small ? size.iconSmall : size.icon;
+  const tabSize = (size.tabIcon as Partial<Record<PhosphorGlyph, number>>)[glyph];
+  const s = tab ? (tabSize ?? size.icon) : small ? size.iconSmall : size.icon;
   return (
     <Svg viewBox="0 0 256 256" width={s} height={s} {...hidden}>
       <Path d={phosphorPaths[glyph]} fill={colors[color]} />

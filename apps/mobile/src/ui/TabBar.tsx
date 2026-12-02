@@ -8,8 +8,8 @@ import { tabBarMetrics } from './tabBarLayout';
 
 type TabIcon = ComponentType<{ color?: 'text' | 'textMuted'; tab?: boolean }>;
 
-/** Icons for the side tabs, by route name (D-29 order: Feed, Scan, Collection). */
-const SIDE_ICONS: Record<string, TabIcon> = { index: NewspaperIcon, collection: SquaresFourIcon };
+/** Icons for the side tabs, by route name (D-29 order: Feed, Scan, Collection). A new tab must add its icon here. */
+const SIDE_ICONS: Partial<Record<string, TabIcon>> = { index: NewspaperIcon, collection: SquaresFourIcon };
 
 /**
  * The floating tab bar (D-40): a rectangle inset from the screen edges, a hairline ink border on
@@ -54,8 +54,11 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               accessibilityLabel={label}
               onPress={() => go(route.key, focused)}
+              // The button is shorter than the bar; the strip above and below it still counts as Scan.
+              hitSlop={{ top: space.xs, bottom: space.xs }}
               style={({ pressed }) => ({
                 width: size.scanButtonWidth,
                 height: size.scanButtonHeight,
@@ -70,12 +73,15 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             </Pressable>
           );
         }
-        const Glyph = SIDE_ICONS[route.name] ?? SquaresFourIcon;
+        const Glyph = SIDE_ICONS[route.name];
+        if (!Glyph) throw new Error(`TabBar has no icon for the "${route.name}" tab`);
         return (
           <Pressable
             key={route.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
+            // react-native-web doesn't map accessibilityState to aria-selected.
+            aria-selected={focused}
             accessibilityLabel={label}
             onPress={() => go(route.key, focused)}
             style={({ pressed }) => ({
@@ -87,21 +93,16 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               opacity: pressed ? opacity.pressed : 1,
             })}
           >
-            {/* The underline hangs below the icon, so the icon stays level with Scan's and nothing moves between states. */}
+            {/* The rule sits at the foot of the icon box (the glyphs' own space puts it about 4pt under the ink), out of
+                the layout, so the icon stays level with Scan's and nothing moves between states. */}
             <View>
               <Glyph tab color={focused ? 'text' : 'textMuted'} />
-              <View
-                testID={`tab-underline-${route.name}`}
-                style={{
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  right: 0,
-                  marginTop: space.xxs,
-                  height: stroke.rule,
-                  backgroundColor: focused ? colors.text : 'transparent',
-                }}
-              />
+              <View style={{ position: 'absolute', top: '100%', left: 0, right: 0, alignItems: 'center' }}>
+                <View
+                  testID={`tab-underline-${route.name}`}
+                  style={{ width: size.tabUnderline, height: stroke.rule, backgroundColor: focused ? colors.text : 'transparent' }}
+                />
+              </View>
             </View>
           </Pressable>
         );

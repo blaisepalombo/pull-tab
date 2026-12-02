@@ -19,8 +19,11 @@ describe('size', () => {
   it('keeps the tab bar on the grid and its icons one step above standard', () => {
     expect(size.tabBar % 8).toBe(0);
     expect(size.scanButtonWidth % 8).toBe(0);
-    expect(size.tabIcon).toBeGreaterThan(size.icon);
-    expect(size.tabIcon % 4).toBe(0);
+    for (const s of Object.values(size.tabIcon)) {
+      expect(s).toBeGreaterThan(size.icon);
+      expect(s % 2).toBe(0);
+    }
+    expect(size.tabUnderline).toBeLessThanOrEqual(Math.min(...Object.values(size.tabIcon)));
   });
 
   it('can colors are valid hex', () => {

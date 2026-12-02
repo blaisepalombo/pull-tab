@@ -4,6 +4,7 @@ import { render } from '@testing-library/react-native';
 import { ThemeProvider, size } from '../theme';
 import { ink, paper } from '@app/shared/tokens';
 import * as Icons from './Icons';
+import { hiddenFromScreenReaders } from './Icons';
 
 // Plain host elements keep the props the icon passes (react-native-svg would turn colors into integers).
 jest.mock('react-native-svg', () => {
@@ -39,7 +40,8 @@ async function draw(element: React.ReactElement, theme: 'paper' | 'ink' = 'paper
 describe('Icons', () => {
   it('keeps every export name', async () => {
     for (const name of EXPORTS) expect(typeof Icons[name]).toBe('function');
-    expect(Object.keys(Icons).sort()).toEqual([...EXPORTS].sort());
+    const icons = Object.keys(Icons).filter((k) => k.endsWith('Icon'));
+    expect(icons.sort()).toEqual([...EXPORTS].sort());
   });
 
   it.each(EXPORTS)('%s draws a filled Phosphor glyph in the theme color, hidden from screen readers', async (name) => {
@@ -53,6 +55,11 @@ describe('Icons', () => {
     expect(glyph.d).toMatch(/^M/);
   });
 
+  it('hides icons from screen readers on web with aria-hidden, not native-only props', () => {
+    expect(hiddenFromScreenReaders('web')).toEqual({ 'aria-hidden': true });
+    expect(hiddenFromScreenReaders('android')).toEqual({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+  });
+
   it('follows the theme', async () => {
     expect((await draw(<Icons.CheckIcon color="textMuted" />, 'ink')).path.fill).toBe(ink.textMuted);
   });
@@ -61,7 +68,8 @@ describe('Icons', () => {
     const width = async (el: React.ReactElement) => (await draw(el)).svg.width;
     expect(await width(<Icons.ScanIcon />)).toBe(size.icon);
     expect(await width(<Icons.ChevronDownIcon small />)).toBe(size.iconSmall);
-    expect(await width(<Icons.NewspaperIcon tab />)).toBe(size.tabIcon);
+    expect(await width(<Icons.NewspaperIcon tab />)).toBe(size.tabIcon.newspaper);
+    expect(await width(<Icons.SquaresFourIcon tab />)).toBe(size.tabIcon.squaresFour);
   });
 
   it('ships the Phosphor MIT notice with the vendored paths', async () => {
