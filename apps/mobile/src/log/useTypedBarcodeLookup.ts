@@ -77,14 +77,24 @@ export function useTypedBarcodeLookup(query: string, hasLocalHit: boolean) {
     [router, services],
   );
 
+  // Only an edit makes an answer stale. A lookup that finds the drink puts it on the phone, which
+  // turns `hasLocalHit` on before the answer arrives; that must not cancel opening its page.
+  const lastTyped = useRef(typed);
   useEffect(() => {
     clearTimer();
-    request.current++;
-    inFlight.current = null;
-    if (typed.kind === 'none' || hasLocalHit) return setState({ kind: 'idle' });
+    if (lastTyped.current !== typed) {
+      lastTyped.current = typed;
+      request.current++;
+      inFlight.current = null;
+    }
+    if (typed.kind === 'none' || hasLocalHit) {
+      if (!inFlight.current) setState({ kind: 'idle' });
+      return;
+    }
     if (typed.kind === 'partial') return setState({ kind: 'hint' });
     if (typed.kind === 'invalid') {
-      setState({ kind: 'hint' });
+      // 12 or more digits: say nothing until the pause rather than "type every digit".
+      setState(typed.digits.length >= 12 ? { kind: 'idle' } : { kind: 'hint' });
       timer.current = setTimeout(() => setState(invalidWhileTyping(typed)), searchTiming.typedLookupPauseMs);
       return;
     }

@@ -3,7 +3,7 @@ import { FlatList, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Drink } from '@app/shared/types';
-import { useCatalog, useCollection } from '../src/data/services';
+import { useCatalog, useCollection, useServices } from '../src/data/services';
 import { searchCatalog } from '../src/log/searchCatalog';
 import { SearchResultRow } from '../src/log/SearchResultRow';
 import { addDrinkParams } from '../src/log/typedBarcode';
@@ -31,6 +31,7 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const catalog = useCatalog();
+  const { api } = useServices();
   const { entries } = useCollection();
   const [mode, setMode] = useState<'name' | 'barcode'>('name');
   const [nameQuery, setNameQuery] = useState('');
@@ -44,6 +45,8 @@ export default function SearchScreen() {
   // from its page leaves it on screen.
   const foundDrink = state.kind === 'found' ? catalog.drink(state.drinkId) : undefined;
   const rows: Drink[] = results.length > 0 ? results : foundDrink ? [foundDrink] : [];
+  // A barcode result opens its page with that barcode, as a scan does (D-36).
+  const typedGtin = typed.kind === 'ready' ? (catalog.findByBarcode(typed.digits)?.variant.gtin ?? (state.kind === 'found' ? state.gtin : undefined)) : undefined;
 
   const addDrink = (digits: string, format: string) => router.push({ pathname: '/add-drink', params: addDrinkParams(digits, format) });
 
@@ -106,7 +109,7 @@ export default function SearchScreen() {
                   <Button kind="outline" label="Not here? Add it" onPress={askForBarcode} />
                 </View>
               ) : null}
-              <TypedBarcodeStatus state={state} onAdd={addDrink} onRetry={lookup.submit} />
+              <TypedBarcodeStatus state={state} canAdd={api !== null} onAdd={addDrink} onRetry={lookup.submit} />
             </View>
           }
           renderItem={({ item }) => (
@@ -117,7 +120,7 @@ export default function SearchScreen() {
               onPress={() =>
                 router.push({
                   pathname: '/drink/[id]',
-                  params: { id: item.id, ...(foundDrink?.id === item.id && state.kind === 'found' ? { gtin: state.gtin } : null) },
+                  params: { id: item.id, ...(typedGtin ? { gtin: typedGtin } : null) },
                 })
               }
             />

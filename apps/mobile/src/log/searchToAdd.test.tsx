@@ -148,6 +148,56 @@ describe('search: typed barcode digits', () => {
     expect(barcodeCalls(request)).toHaveLength(1);
   });
 
+  it('still opens the page when the found drink lands on the phone before the answer does', async () => {
+    // On a device, `remember` re-renders search (the drink is now a local hit) before `run` resumes.
+    let answer: (r: BarcodeLookupResponse) => void = () => undefined;
+    const request = jest.fn(() => new Promise<BarcodeLookupResponse>((r) => (answer = r)));
+    const s = await makeServices(request);
+    await open(s);
+    await type(UPC);
+    await submit();
+    const { drink, variant } = hit(UPC_GTIN).matches[0]!;
+    await act(async () => s.catalog.remember(drink, variant));
+    expect(screen.getByLabelText(/Halden/)).toBeTruthy();
+    await act(async () => answer(hit(UPC_GTIN)));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/drink/[id]', params: { id: demoDrinkId(412), gtin: UPC_GTIN } });
+  });
+
+  it('a barcode result on the phone opens its page with that barcode (D-36)', async () => {
+    await open(await makeServices(jest.fn()));
+    const variant = demoCatalog.variants.find((v) => v.drinkId === demoDrinkId(412))!;
+    await type(variant.gtin.slice(2));
+    await act(() => fireEvent.press(screen.getByLabelText(/Halden/)));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/drink/[id]', params: { id: demoDrinkId(412), gtin: variant.gtin } });
+  });
+
+  it('a name result opens its page without a barcode', async () => {
+    await open(await makeServices(jest.fn()));
+    await type('halden lime');
+    await act(() => fireEvent.press(screen.getByLabelText(/Halden/)));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/drink/[id]', params: { id: demoDrinkId(412) } });
+  });
+
+  it('does nothing after leaving search mid-lookup', async () => {
+    let answer: (r: BarcodeLookupResponse) => void = () => undefined;
+    const request = jest.fn(() => new Promise<BarcodeLookupResponse>((r) => (answer = r)));
+    await open(await makeServices(request));
+    await type(UPC);
+    await submit();
+    await act(async () => screen.unmount());
+    await act(async () => answer(hit(UPC_GTIN)));
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('offers no add in the offline demo build, which has no server (D-37)', async () => {
+    const s = await makeServices(jest.fn());
+    await open({ ...s, api: null });
+    await type(UPC);
+    await submit();
+    expect(screen.getByText(/Adding one needs a connection to Pull Tab/)).toBeTruthy();
+    expect(screen.queryByText('Add this drink')).toBeNull();
+  });
+
   it('keeps a found drink outside the region on screen, and Search opens it again', async () => {
     const outside = demoCatalog.drinks.find((d) => !d.regions.includes('US'))!;
     const request = jest.fn(async () => hit(UPC_GTIN, outside.catalogNumber));
@@ -177,7 +227,8 @@ describe('search: typed barcode digits', () => {
     const request = jest.fn();
     await open(await makeServices(request));
     await type('036000291453');
-    expect(screen.getByText(/Type every digit/)).toBeTruthy();
+    // 12 digits are in the field: no "type every digit" while the pause runs.
+    expect(screen.queryByText(/Type every digit/)).toBeNull();
     await pause();
     expect(screen.getByText("These digits don't make a barcode. Check them against the can.")).toBeTruthy();
     expect(request).not.toHaveBeenCalled();
@@ -245,7 +296,7 @@ describe('search: typed barcode digits', () => {
     expect(screen.queryByText('Looking it up…')).toBeNull();
   });
 
-  it("a barcode someone else added as pending reads as not found here, and Add joins it on the server (D-37)", async () => {
+  it("a barcode someone else added as pending reads as not found here and offers Add (the server joins it, D-37)", async () => {
     // /barcodes hides another person's pending drink: an empty answer.
     const request = jest.fn(async () => miss(UPC_GTIN));
     await open(await makeServices(request, true));

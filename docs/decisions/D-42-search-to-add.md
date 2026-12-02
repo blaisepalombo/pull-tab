@@ -8,8 +8,9 @@
   - No sign-in is needed to look up, as with a scan. Signing in comes at the add (D-06).
 - **A barcode nobody has offers "Add this drink" right there in search**, with the digits as typed. It opens the same quick-add form as a scan (D-37), so the rules there apply: one barcode is one pending drink, and someone else's pending drink is joined.
 - **A name with no results offers "Not here? Add it".** It asks for the barcode digits ("The digits are printed under the barcode.") and then follows the same lookup-then-add path. **No barcode, no add.** There are still no free-text drinks (CLAUDE.md).
-- **Offline or server down:** search says so plainly, keeps the digits, and offers Try again. It offers no add, since adding needs a connection (D-37).
+- **Offline or server down:** search says so plainly, keeps the digits, and offers Try again. It offers no add, since adding needs a connection (D-37). Neither does the offline demo build, which has no server.
 - **A typed 8-digit code valid as both EAN-8 and UPC-E is read as UPC-E** for the lookup and the add. A scan knows the format; typing doesn't, and the server's live import and quick-add each need one reading. US cans carry UPC-E, and EAN-8 is rare on US shelves. The phone's own instant search still tries both readings, so an EAN-8 drink already in the catalog is found.
+  - Known edge: an EAN-8 drink added to the catalog after the phone's last sync isn't found by the server lookup, which then checks only the UPC-E reading, so it could be added again as a pending drink. Review (#15) catches the duplicate. It's rare on US cans, so it isn't worth a second lookup.
 - "Not in the catalog" after a scan keeps its three actions. The typed path never goes there: it shows "not found" inline and keeps what was typed.
 
 **Why:** The owner wanted someone who can't scan, then can't find the drink by searching, to still be able to add it. Typed digits used to stop at "No drink has this barcode yet." with no next step, and never reached the live lookup that would often have found the drink.

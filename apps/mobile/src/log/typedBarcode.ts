@@ -49,15 +49,18 @@ const MESSAGES = {
   length: "That's too many digits for a barcode.",
   looking: 'Looking it up…',
   unknown: 'No drink has this barcode yet. You can add it.',
+  unknownNoServer: "No drink has this barcode yet. Adding one needs a connection to Pull Tab, and this build doesn't have one.",
   offline: "Couldn't reach Pull Tab to look this barcode up. Check your connection and try again.",
   serverDown: "Pull Tab isn't responding right now. Try again in a moment.",
   failed: "Couldn't look this barcode up. Try again.",
   ambiguous: 'This barcode matches more than one drink. Search by name instead.',
 } as const;
 
-/** The one line search shows for a lookup state, or null for none. */
-export function typedLookupMessage(state: TypedLookup): string | null {
+/** The one line search shows for a lookup state, or null for none. `canAdd` is false with no server. */
+export function typedLookupMessage(state: TypedLookup, canAdd = true): string | null {
   switch (state.kind) {
+    case 'unknown':
+      return canAdd ? MESSAGES.unknown : MESSAGES.unknownNoServer;
     case 'idle':
     case 'found':
       return null;
