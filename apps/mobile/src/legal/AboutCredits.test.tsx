@@ -2,7 +2,7 @@ import { Linking } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme';
 import { AboutCredits } from './AboutCredits';
-import { OPEN_FOOD_FACTS_LINKS } from './links';
+import { OPEN_FOOD_FACTS_LINKS, PHOSPHOR_LINKS } from './links';
 
 const renderAbout = (links: { privacyPolicy: string; terms: string }) =>
   render(
@@ -23,6 +23,15 @@ describe('AboutCredits', () => {
     expect(screen.getByText('1.2.3')).toBeTruthy();
     fireEvent.press(screen.getByRole('link', { name: 'Open Database License' }));
     expect(Linking.openURL).toHaveBeenCalledWith(OPEN_FOOD_FACTS_LINKS.odbl);
+  });
+
+  it('credits Phosphor Icons under the MIT License, with links to both', async () => {
+    await renderAbout({ privacyPolicy: '', terms: '' });
+    expect(screen.getByText('Icons are from Phosphor Icons, used under the MIT License.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: 'Phosphor Icons' }));
+    expect(Linking.openURL).toHaveBeenCalledWith(PHOSPHOR_LINKS.site);
+    await fireEvent.press(screen.getByRole('link', { name: 'MIT License' }));
+    expect(Linking.openURL).toHaveBeenCalledWith(PHOSPHOR_LINKS.license);
   });
 
   it('says the legal pages are not published while the URLs are empty', async () => {

@@ -1,5 +1,5 @@
-import { Pressable } from 'react-native';
-import { minTapTarget, opacity, stroke, useTheme } from '../theme';
+import { Pressable, View } from 'react-native';
+import { minTapTarget, opacity, space, stroke, useTheme } from '../theme';
 import { ChevronIcon } from './Icons';
 import { Text } from './Text';
 
@@ -30,7 +30,10 @@ export function LinkRow({ label, onPress, role = 'button' }: Props) {
       })}
     >
       <Text variant="body">{label}</Text>
-      <ChevronIcon small color="textMuted" />
+      {/* The caret's glyph has built-in side space; pull it out so its ink ends at the hairline's edge. */}
+      <View style={{ marginRight: -space.xxs }}>
+        <ChevronIcon small color="textMuted" />
+      </View>
     </Pressable>
   );
 }

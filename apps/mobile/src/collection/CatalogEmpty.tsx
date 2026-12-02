@@ -22,7 +22,8 @@ export function CatalogEmpty() {
       : "Can't reach Pull Tab right now, so the catalog hasn't downloaded yet.";
 
   return (
-    <View style={{ paddingHorizontal: space.gutter, paddingVertical: space.xl, gap: space.sm, alignItems: 'flex-start' }}>
+    // Rendered inside the Collection grid, which already applies the gutter.
+    <View style={{ paddingVertical: space.xl, gap: space.sm, alignItems: 'flex-start' }}>
       <Text variant="title">
         {loading ? 'Downloading the catalog…' : catalog.syncFailed ? 'The catalog isn’t on this phone yet' : 'No drinks in the catalog yet'}
       </Text>

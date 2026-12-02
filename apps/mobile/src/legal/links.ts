@@ -16,6 +16,13 @@ export const OPEN_FOOD_FACTS_LINKS = {
   ccBySa: 'https://creativecommons.org/licenses/by-sa/3.0/',
 };
 
+/** Phosphor Icons, the app's one icon family (D-40), under the MIT License. The notice ships in src/ui/icons. */
+export const PHOSPHOR_LINKS = {
+  site: 'https://phosphoricons.com',
+  /** The exact version the paths are copied from (the repo has no release tag for it), with its MIT license. */
+  license: 'https://www.npmjs.com/package/@phosphor-icons/core/v/2.1.1',
+};
+
 /** The version from app.json, e.g. "0.1.0". */
 export function appVersion(): string {
   return Constants.expoConfig?.version ?? 'Unknown';

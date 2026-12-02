@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { RETAIL_BARCODE_TYPES } from '../../src/scan/scannerFormat';
 import { useScanHandler, type ScanNotice } from '../../src/scan/useScanHandler';
@@ -9,13 +8,14 @@ import { radius, scanTiming, size, space, stroke, useTheme } from '../../src/the
 import { Button } from '../../src/ui/Button';
 import { Screen } from '../../src/ui/Screen';
 import { StatusLine } from '../../src/ui/StatusLine';
+import { useTabBarClearance } from '../../src/ui/tabBarLayout';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
 /** Scan a can to log it (#11). Search stays underneath for cans that won't scan (D-26). */
 export default function ScanScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const clearance = useTabBarClearance();
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [focused, setFocused] = useState(false);
   const [torch, setTorch] = useState(false);
@@ -57,7 +57,8 @@ export default function ScanScreen() {
 
   return (
     <Screen>
-      <View style={{ flex: 1, gap: space.md }}>
+      {/* Scrolls when large text and a hint or notice don't fit above Search. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.md }}>
         <TabHeader title="Scan" />
         <StatusLine />
         {granted ? (
@@ -102,8 +103,9 @@ export default function ScanScreen() {
             onAllow={() => void requestPermission()}
           />
         )}
-      </View>
-      <View style={{ paddingBottom: insets.bottom + space.md }}>
+      </ScrollView>
+      {/* Clears the floating tab bar, which already sits above the home indicator. */}
+      <View style={{ paddingBottom: clearance }}>
         <Button kind="plain" label="Can't scan it? Search" onPress={() => router.push('/search')} />
       </View>
     </Screen>
