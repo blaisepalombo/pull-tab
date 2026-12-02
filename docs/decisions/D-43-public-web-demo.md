@@ -6,7 +6,9 @@
 - **On a computer, the app runs in a phone-sized frame** (`size.webPreview.phone`, 390 by 844) beside a QR code that opens it on a phone, with a line saying it's a demo. The frame is a plain ruled border, not a drawn device (D-14).
   - A page frames the app when it's the top window, the pointer is a mouse or trackpad, and the window is at least `size.webPreview.minWindowWidth` wide. The frame loads the same page, where the app runs as usual.
   - Phones and narrow windows get the app itself, full screen.
-- **Built and deployed by hand:** `npm run build:web-demo -w @app/mobile -- <address>` (it also writes the QR code), then `wrangler deploy` from `apps/mobile`. No API, database or secret is involved.
+- **In the demo build, the app says it's a demo where a visitor would otherwise be misled:** the sign-in screen says signing in makes a demo user and nothing goes to Google or Apple, and the Scan tab says real cans won't match the invented drinks. The stub sign-in is kept in browser storage, so a reload keeps the demo collection (it holds no real token; the real `ApiAuthService` still keeps tokens in memory only on the web).
+- **The demo may only be framed by itself** (`public/_headers`: `frame-ancestors 'self'`).
+- **Built and deployed by hand:** `npm run deploy:web-demo` from `apps/mobile` (it builds with no API address, writes the QR code, then runs `wrangler deploy`). No API, database or secret is involved.
 
 **Why:** The owner's portfolio needs a live Pull Tab people can open. The API isn't deployed, and Google and Apple sign-in aren't set up for the web, so a server-backed demo would only let visitors browse. The offline build lets them do the real flow: find a drink, sign in, log it, rate it. Pull Tab is phone-only, so on a computer it should look like a phone, not a stretched page.
 

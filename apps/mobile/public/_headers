@@ -1,0 +1,3 @@
+# Only this demo may frame itself (its desktop page shows the app in a phone frame).
+/*
+  Content-Security-Policy: frame-ancestors 'self'

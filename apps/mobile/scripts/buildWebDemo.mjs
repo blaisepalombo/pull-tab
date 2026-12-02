@@ -15,7 +15,13 @@ if (!url || !/^https:\/\//.test(url)) {
 }
 
 mkdirSync(join(root, 'public'), { recursive: true });
-writeFileSync(join(root, 'public', 'demo-qr.svg'), await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }));
+writeFileSync(join(root, 'public', 'demo-qr.svg'), await QRCode.toString(url, {
+  type: 'svg',
+  // A light quiet zone so it scans on the dark theme too. Colors are the paper theme's `text` and `card` tokens.
+  margin: 2,
+  color: { dark: '#16201C', light: '#F6F7F4' },
+  errorCorrectionLevel: 'M',
+}));
 
 // An empty API address keeps the app on the bundled demo catalog, even if .env.local sets one.
 const env = { ...process.env, EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_DEMO_LOGGING: '1', EXPO_PUBLIC_DEV_ID_TOKEN: '' };

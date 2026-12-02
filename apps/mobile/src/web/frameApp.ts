@@ -38,3 +38,20 @@ export const FRAME_APP_ON_THIS_PAGE: boolean = (() => {
   const w = currentWindow();
   return w ? shouldFrameApp(w) : false;
 })();
+
+/** True when this page is the app running inside the desktop frame. */
+export const RUNNING_IN_FRAME: boolean = (() => {
+  const w = currentWindow();
+  return w ? !w.isTopWindow : false;
+})();
+
+/**
+ * Inside the desktop frame, the browser's own scrollbars would take the app's width and look like a
+ * desktop page, not a phone. Phones draw no scrollbar, so the frame hides them too (scrolling still works).
+ */
+export function hideScrollbarsInFrame(): void {
+  if (!RUNNING_IN_FRAME || typeof document === 'undefined') return;
+  const style = document.createElement('style');
+  style.textContent = '* { scrollbar-width: none; } *::-webkit-scrollbar { display: none; }';
+  document.head.appendChild(style);
+}

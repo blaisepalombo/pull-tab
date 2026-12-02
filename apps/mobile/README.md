@@ -22,6 +22,6 @@ A web build of the app with no API: the invented demo drinks, the stub sign-in a
 
 Live at https://pull-tab-web.blaisewj.workers.dev, a Cloudflare Worker that only serves static files (`wrangler.jsonc` here). To update it, from `apps/mobile`:
 ```sh
-npm run build:web-demo -- https://pull-tab-web.blaisewj.workers.dev   # writes dist/ and the QR code for that address
-npx wrangler deploy
+npm run deploy:web-demo   # builds with no API address, writes the QR code, then wrangler deploy
 ```
+Always deploy with this script: a plain `expo export` would bake in your `.env.local` API address.

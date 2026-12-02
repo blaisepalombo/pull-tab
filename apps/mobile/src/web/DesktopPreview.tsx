@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { fontAssets } from '../theme/fonts';
 import { size, space, stroke, ThemeProvider, useTheme } from '../theme';
@@ -21,9 +21,11 @@ export function DesktopPreview() {
 
 function PreviewPage() {
   const { colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const { phone, qr, sideWidth } = size.webPreview;
-  // Keep the whole phone in view on shorter laptop screens; the app scrolls inside it.
-  const frameHeight = Math.min(phone.height, window.innerHeight - 2 * space.xl);
+  // The app gets the full phone width inside the rule. On shorter screens the phone is shortened to
+  // stay in view, and the app scrolls inside it.
+  const screenHeight = Math.min(phone.height, windowHeight - 2 * space.xl - 2 * stroke.rule);
   const address = window.location.host;
 
   return (
@@ -39,7 +41,15 @@ function PreviewPage() {
         backgroundColor: colors.background,
       }}
     >
-      <View style={{ width: phone.width, height: frameHeight, borderWidth: stroke.rule, borderColor: colors.text, backgroundColor: colors.background }}>
+      <View
+        style={{
+          width: phone.width + 2 * stroke.rule,
+          height: screenHeight + 2 * stroke.rule,
+          borderWidth: stroke.rule,
+          borderColor: colors.text,
+          backgroundColor: colors.background,
+        }}
+      >
         {createElement('iframe', {
           src: window.location.href,
           title: 'Pull Tab app',
@@ -54,21 +64,26 @@ function PreviewPage() {
           Pull Tab
         </Text>
         <View style={{ height: stroke.rule, backgroundColor: colors.text }} />
-        <Text>An energy drink tracker for iPhone and Android. It's built for phones, so on a computer it runs in this frame.</Text>
-        <Text variant="label" color="textMuted">
-          Open it on your phone
-        </Text>
-        <View style={{ width: qr, height: qr, backgroundColor: colors.card, borderWidth: stroke.hairline, borderColor: colors.line, padding: space.xs }}>
+        <Text>An energy drink tracker for phones, so on a computer it runs in this frame.</Text>
+
+        <View style={{ gap: space.xs }}>
+          <Text variant="label" color="textMuted">
+            Open it on your phone
+          </Text>
+          {/* The QR image carries its own light margin and token colors, so it scans in both themes. */}
           {createElement('img', {
             src: '/demo-qr.svg',
             alt: `QR code for ${address}`,
-            style: { width: '100%', height: '100%', display: 'block' },
+            width: qr,
+            height: qr,
+            style: { width: qr, height: qr, display: 'block' },
           })}
+          <Text variant="bodySmall" color="textMuted">
+            {address}
+          </Text>
         </View>
-        <Text variant="bodySmall" color="textMuted">
-          {address}
-        </Text>
-        <Text variant="bodySmall" color="textMuted">
+
+        <Text variant="bodySmall" color="textMuted" style={{ marginTop: space.xs }}>
           This is a demo: the drinks are invented, sign-in makes a demo user, and your collection stays in this browser.
         </Text>
       </View>

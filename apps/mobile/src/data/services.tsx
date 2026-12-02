@@ -8,7 +8,7 @@ import { ApiClient } from './api/ApiClient';
 import { ApiAuthService, devIdTokenSource } from './auth/ApiAuthService';
 import type { AuthService, Session, SessionEnd } from './auth/AuthService';
 import { StubAuthService } from './auth/StubAuthService';
-import { platformTokenStore } from './auth/TokenStore';
+import { demoTokenStore, platformTokenStore } from './auth/TokenStore';
 import { ApiCatalogSource } from './catalog/ApiCatalogSource';
 import type { CatalogSource } from './catalog/CatalogSource';
 import { CatalogStore, type CatalogView } from './catalog/CatalogStore';
@@ -60,7 +60,8 @@ export function createServices(cfg: AppConfig = config): Services {
       catalog: new CatalogStore(asyncStorage, 'seed'),
       catalogSource: new SeedCatalogSource(),
       collection,
-      auth: new StubAuthService(platformTokenStore(), providers),
+      // On the web, the demo sign-in is kept in storage so a reload keeps your demo collection (D-43).
+      auth: new StubAuthService(Platform.OS === 'web' ? demoTokenStore(asyncStorage) : platformTokenStore(), providers),
       sync: null,
       connection,
       api: null,

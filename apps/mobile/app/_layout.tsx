@@ -10,9 +10,10 @@ import { useReminderLinks } from '../src/reminders/useReminderLinks';
 import { fontAssets } from '../src/theme/fonts';
 import { duration, ThemeProvider, useTheme } from '../src/theme';
 import { DesktopPreview } from '../src/web/DesktopPreview';
-import { FRAME_APP_ON_THIS_PAGE } from '../src/web/frameApp';
+import { FRAME_APP_ON_THIS_PAGE, hideScrollbarsInFrame } from '../src/web/frameApp';
 
 void SplashScreen.preventAutoHideAsync();
+hideScrollbarsInFrame();
 
 /** On a computer, the web demo shows the app in a phone frame instead (web only, decided at load). */
 export default function RootLayout() {

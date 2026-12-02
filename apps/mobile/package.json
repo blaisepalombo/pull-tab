@@ -7,12 +7,11 @@
     "start": "expo start",
     "web": "expo start --web",
     "build:web-demo": "node scripts/buildWebDemo.mjs",
+    "deploy:web-demo": "node scripts/buildWebDemo.mjs https://pull-tab-web.blaisewj.workers.dev && wrangler deploy",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "test": "jest",
-    "typecheck": "tsc --noEmit",
-    "deploy": "npx expo export -p web && wrangler deploy",
-    "preview": "npx expo export -p web && wrangler dev"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@app/shared": "*",
@@ -51,7 +50,6 @@
     "jest": "^30.5.2",
     "jest-expo": "^58.0.15",
     "qrcode": "^1.5.4",
-    "typescript": "~6.0.3",
-    "wrangler": "^4.170.0"
+    "typescript": "~6.0.3"
   }
 }

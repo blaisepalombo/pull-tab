@@ -1,5 +1,5 @@
-import { size } from '../theme';
-import { shouldFrameApp } from './frameApp';
+import { size, space, stroke } from '../theme';
+import { FRAME_APP_ON_THIS_PAGE, shouldFrameApp } from './frameApp';
 
 const wide = size.webPreview.minWindowWidth;
 
@@ -17,8 +17,15 @@ describe('shouldFrameApp', () => {
     expect(shouldFrameApp({ isTopWindow: true, width: wide - 1, finePointer: true })).toBe(false);
   });
 
-  it('fits the phone frame and the side column in the smallest framed window', () => {
+  it('fits the whole framed page, padding included, in the smallest framed window', () => {
     const { phone, sideWidth } = size.webPreview;
-    expect(phone.width + sideWidth).toBeLessThan(wide);
+    const page = phone.width + 2 * stroke.rule + space.xxl + sideWidth + 2 * space.xl;
+    expect(page).toBeLessThanOrEqual(wide);
+  });
+});
+
+describe('native builds', () => {
+  it('never frame the app (tests run as iOS)', () => {
+    expect(FRAME_APP_ON_THIS_PAGE).toBe(false);
   });
 });
