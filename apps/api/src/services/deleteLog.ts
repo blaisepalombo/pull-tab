@@ -7,7 +7,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { drinks, sightings } from '../db/schema';
+import { drinks, sightings, submissions } from '../db/schema';
 import { nowIso } from '../lib/time';
 import { pendingRemovalStatements, unclaimedPending } from './pendingCleanup';
 
@@ -15,7 +15,11 @@ export async function deleteLog(db: Db, userId: string, clientLogId: string): Pr
   const log = await db.query.sightings.findFirst({
     where: and(eq(sightings.userId, userId), eq(sightings.clientLogId, clientLogId)),
   });
-  if (!log) return;
+  if (!log) {
+    // A retry after a request that removed the log but failed before its pending drink went.
+    await sweepOwnUnclaimed(db, userId);
+    return;
+  }
 
   // One batch = one transaction. Raw statements so the recompute reads the rows left after the delete.
   const d1 = db.$client;
@@ -55,6 +59,16 @@ async function removeIfUnclaimed(db: Db, drinkId: string): Promise<void> {
     if (await stillHeld(db, drinkId)) return;
     throw e;
   }
+}
+
+/** Pending drinks this user submitted that nobody holds any more. */
+async function sweepOwnUnclaimed(db: Db, userId: string): Promise<void> {
+  const mine = await db
+    .select({ id: submissions.drinkId })
+    .from(submissions)
+    .innerJoin(drinks, eq(drinks.id, submissions.drinkId))
+    .where(and(eq(submissions.userId, userId), eq(submissions.type, 'newDrink'), eq(drinks.status, 'pending')));
+  for (const { id } of mine) if (id) await removeIfUnclaimed(db, id);
 }
 
 async function stillHeld(db: Db, drinkId: string): Promise<boolean> {

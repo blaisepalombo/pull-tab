@@ -28,8 +28,9 @@ export const scanTiming = {
 
 /**
  * The confirmation panel after "Drinking this" (D-41, replacing D-36's toast). It sits in the
- * drink page's bottom bar with Undo, fades in and out (no fade with reduced motion) and gives the
- * button back after `visibleMs`, counted once any size question is answered or skipped.
+ * drink page's bottom bar with Undo, fades in (no fade with reduced motion) and gives the button
+ * back after `visibleMs`, counted once any size question is answered or skipped. It leaves without
+ * a fade: the button takes its place in the same spot, and two views fading there would overlap.
  */
 export const logConfirmation = {
   visibleMs: 2000,

@@ -187,4 +187,20 @@ describe('Undo of a pending drink (D-37)', () => {
     await undo(id);
     expect(await exists('drinks', 'id', drinkId)).toBe(true);
   });
+
+  it('finishes removing your pending drink on a retry, when the first request failed after the log went', async () => {
+    const added = await quickAdd(upc('84100000004'));
+    // As if the first request died between its two batches: log and collection row gone, drink left.
+    await env.DB.prepare('DELETE FROM sightings WHERE client_log_id = ?').bind(added.clientLogId).run();
+    await env.DB.prepare('DELETE FROM collection WHERE drink_id = ?').bind(added.body.drink.id).run();
+    expect((await undo(added.clientLogId)).status).toBe(204);
+    expect(await exists('drinks', 'id', added.body.drink.id)).toBe(false);
+    expect(await exists('submissions', 'drink_id', added.body.drink.id)).toBe(false);
+  });
+
+  it('a retry never removes a pending drink you or someone else still holds', async () => {
+    const mine = await quickAdd(upc('84100000005'));
+    expect((await undo(crypto.randomUUID())).status).toBe(204);
+    expect(await exists('drinks', 'id', mine.body.drink.id)).toBe(true);
+  });
 });

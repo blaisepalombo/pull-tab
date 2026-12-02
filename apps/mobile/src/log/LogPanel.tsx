@@ -50,9 +50,10 @@ export function LogPanel({ confirmation, name, onUndo }: Props) {
             {text}
           </Text>
         </View>
-        {/* Pulled out by the button's own padding, so "Undo" lines up with the chips' right edge. */}
-        <View style={{ marginRight: -space.lg }}>
-          <Button kind="plain" label="Undo" accessibilityLabel={`Undo: ${name}`} onPress={onUndo} />
+        {/* Pulled out by the compact button's padding, so "Undo" lines up with Skip and the chips'
+            right edge; it stays on the right when it wraps at large text. */}
+        <View style={{ marginLeft: 'auto', marginRight: -space.md }}>
+          <Button kind="plain" compact label="Undo" accessibilityLabel={`Undo: ${name}`} onPress={onUndo} />
         </View>
       </View>
       {confirmation.askSizeFor ? <SizePrompt gtin={confirmation.askSizeFor} onSettled={() => setSizeSettled(true)} /> : null}

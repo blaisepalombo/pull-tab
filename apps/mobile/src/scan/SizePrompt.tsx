@@ -44,9 +44,10 @@ export function SizePrompt({ gtin, onSettled }: { gtin: Gtin14; onSettled?: () =
         <Text variant="label" accessibilityRole="header">
           What size was it? <Text variant="label" color="textMuted">fl oz</Text>
         </Text>
-        {/* Pulled out by the button's own padding, so "Skip" lines up with the chips' right edge. */}
-        <View style={{ marginRight: -space.lg }}>
-          <Button kind="plain" label="Skip" accessibilityLabel="Skip the size question" onPress={() => answer(null)} />
+        {/* Pulled out by the compact button's own padding, so "Skip" lines up with the chips' right
+            edge without reaching past the gutter. */}
+        <View style={{ marginRight: -space.md }}>
+          <Button kind="plain" compact label="Skip" accessibilityLabel="Skip the size question" onPress={() => answer(null)} />
         </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
@@ -58,7 +59,7 @@ export function SizePrompt({ gtin, onSettled }: { gtin: Gtin14; onSettled?: () =
   );
 }
 
-/** A compact choice: all six sizes fit on one row at phone width. */
+/** A compact choice: all six fit on one row at phone width, and they wrap at large text sizes. */
 function SizeChip({ label, spoken, onPress }: { label: string; spoken: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -68,8 +69,9 @@ function SizeChip({ label, spoken, onPress }: { label: string; spoken: string; o
       onPress={onPress}
       style={({ pressed }) => ({
         flexGrow: 1,
-        flexBasis: 0,
+        flexBasis: 'auto',
         minWidth: minTapTarget,
+        paddingHorizontal: space.xs,
         minHeight: minTapTarget,
         alignItems: 'center',
         justifyContent: 'center',

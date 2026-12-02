@@ -111,11 +111,12 @@ export default function DrinkScreen() {
     if (!shown) return;
     setError(null);
     try {
+      const outcome = await undoLog(services, shown);
       // Your own pending drink (D-37) with no log left is gone, page and all: go back.
-      if ((await undoLog(services, shown)) === 'pendingRemoved') {
+      if (outcome === 'pendingRemoved') {
         if (router.canGoBack()) router.back();
         else router.replace('/collection');
-      }
+      } else if (outcome === 'gone') setError('Nothing to undo. It was already removed.');
     } catch {
       setError("Couldn't undo. Try again from your collection.");
     }

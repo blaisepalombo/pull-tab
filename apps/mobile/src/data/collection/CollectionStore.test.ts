@@ -280,6 +280,49 @@ describe('CollectionStore', () => {
       expect(store.getSnapshot().entries.has('d1')).toBe(true);
     });
 
+    it('keeps a quick-add through a pull that started before it landed, so Undo still finds it', async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const entry = { drinkId: 'p1', firstLoggedAt: AT, firstVariantGtin: GTIN, averageRating: null, lastLog: null, updatedAt: AT };
+      await store.recordServerLog('u1', entry, 'q1', AT);
+      await store.mergeServer('u1', []);
+      expect(store.getSnapshot().entries.has('p1')).toBe(true);
+      expect(await store.undo('q1')).toEqual({ drinkId: 'p1', removedEntry: true });
+      await store.ackDeletion('u1', 'q1');
+      // Once a pull has listed it, the server is the authority again.
+      await store.recordServerLog('u1', entry, 'q2', LATER);
+      await store.mergeServer('u1', [entry]);
+      await store.mergeServer('u1', []);
+      expect(store.getSnapshot().entries.has('p1')).toBe(false);
+    });
+
+    it('keeps the drink while logs of it are left, even when the private count lags', async () => {
+      const storage = memoryStorage();
+      const logs = [
+        { clientLogId: 'a', drinkId: 'd1', seenAt: AT, rating: null, note: null, ratedAt: null },
+        { clientLogId: 'b', drinkId: 'd1', seenAt: LATER, rating: null, note: null, ratedAt: null },
+      ];
+      await storage.set('collection:v1:u1', JSON.stringify({ entries: [{ drinkId: 'd1', firstLoggedAt: AT }], outbox: [], logs }));
+      const store = makeStore(storage);
+      await store.setUser('u1');
+      expect(await store.undo('b')).toEqual({ drinkId: 'd1', removedEntry: false });
+      expect(store.getSnapshot().entries.has('d1')).toBe(true);
+    });
+
+    it("ignores a rating answer for a log undone while it was in flight", async () => {
+      const store = makeStore();
+      await store.setUser('u1');
+      const first = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: AT });
+      const second = await store.log({ drinkId: 'd1', gtin: GTIN, seenAt: LATER });
+      await store.rate(second.clientLogId, { rating: 1, note: null }, LATER);
+      const sent = store.pendingRatings()[0]!;
+      await store.undo(second.clientLogId);
+      await store.ackRating('u1', sent, { log: null, averageRating: 1 });
+      expect(store.getSnapshot().entries.get('d1')?.averageRating).toBeNull();
+      expect(averageRating(store.getSnapshot(), 'd1')).toBeNull();
+      expect(store.getSnapshot().logs.has(first.clientLogId)).toBe(true);
+    });
+
     it('drops the history and logs of a drink removed on another phone', async () => {
       const store = makeStore();
       await store.setUser('u1');
