@@ -17,6 +17,6 @@ export async function undoLog(s: Services, c: LogConfirmation): Promise<UndoOutc
   const userId = s.collection.getSnapshot().userId;
   const pendingRemoved = pending && result.removedEntry;
   if (pendingRemoved && userId) await s.pending.remove(userId, c.drinkId);
-  AccessibilityInfo.announceForAccessibility(result.removedEntry ? 'Removed from your collection' : 'Undone');
+  AccessibilityInfo.announceForAccessibility(result.removedEntry ? 'Removed from your collection' : 'Removed. Still in your collection');
   return pendingRemoved ? 'pendingRemoved' : 'removed';
 }

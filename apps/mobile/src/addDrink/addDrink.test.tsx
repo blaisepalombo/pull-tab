@@ -37,6 +37,8 @@ const mockParams: Record<string, string> = {};
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissAll: jest.fn(), canDismiss: () => true, canGoBack: () => true };
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
+  // The page counts as focused while mounted, as it is on screen in these tests.
+  useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
   useRouter: () => mockRouter,
 }));
 

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isGtin14 } from '@app/shared/gtin';
 import { averageRating, formatAverage } from '../../src/data/collection/ratings';
@@ -45,8 +45,9 @@ export default function DrinkScreen() {
   const [error, setError] = useState<string | null>(null);
   const confirmation = useSyncExternalStore(logConfirmations.subscribe, logConfirmations.getSnapshot);
 
-  // Leaving the page ends its confirmation, and Undo with it (D-41).
-  useEffect(() => () => logConfirmations.clear({ drinkId: id }), [id]);
+  // Leaving the page ends its confirmation, and Undo with it (D-41): going back, or opening
+  // another page on top of it. A confirmation shown after returning (sign-in) is unaffected.
+  useFocusEffect(useCallback(() => () => logConfirmations.clear({ drinkId: id }), [id]));
 
   const drink = id ? catalog.drink(id) : undefined;
   const brandDrinks = useMemo(
@@ -118,7 +119,7 @@ export default function DrinkScreen() {
         else router.replace('/collection');
       } else if (outcome === 'gone') setError('Nothing to undo. It was already removed.');
     } catch {
-      setError("Couldn't undo. Try again from your collection.");
+      setError("Couldn't undo this one.");
     }
   };
 
