@@ -203,7 +203,7 @@ describe('Add this drink form', () => {
     await act(async () => {
       await fireEvent.press(screen.getByRole('button', { name: /Add to my collection/ }));
     });
-    expect(screen.getByText(/Scan it again/)).toBeTruthy();
+    expect(screen.getByText(/Scan it or search for it/)).toBeTruthy();
   });
 
   it('sends a guest to sign in without calling the server', async () => {

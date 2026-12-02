@@ -23,8 +23,8 @@ const FORMATS: readonly BarcodeFormat[] = ['ean13', 'ean8', 'upc_a', 'upc_e', 'g
 const MESSAGES: Record<Exclude<NewDrinkResult['kind'], 'added' | 'needsSignIn'>, string> = {
   noServer: "Adding drinks needs a connection to Pull Tab, and this build doesn't have one.",
   offline: "Couldn't add this drink. Check your connection and try again.",
-  inCatalog: 'This drink is in the catalog now. Scan it again to open it.',
-  invalid: "Couldn't add this drink. Check the brand and flavor, or scan the can again.",
+  inCatalog: 'This drink is in the catalog now. Scan it or search for it to open it.',
+  invalid: "Couldn't add this drink. Check the brand, flavor and barcode.",
   rateLimited: "You've added a lot of drinks just now. Try again in a minute.",
   failed: "Couldn't add this drink. Try again.",
 };
@@ -32,7 +32,7 @@ const MESSAGES: Record<Exclude<NewDrinkResult['kind'], 'added' | 'needsSignIn'>,
 /**
  * "Add this drink" (#14, D-37): a barcode that neither the catalog nor Open Food Facts has. It goes
  * into your collection at once, marked "Pending review", and to review (#15). Opened from "Not in
- * the catalog".
+ * the catalog" after a scan, or from search after typed digits found nothing (D-42).
  */
 export default function AddDrinkScreen() {
   const params = useLocalSearchParams<{ code?: string; format?: string }>();

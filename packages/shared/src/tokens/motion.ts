@@ -26,6 +26,12 @@ export const scanTiming = {
   noticeMs: 4000,
 } as const;
 
+/** Search's typed-barcode lookup (D-42). */
+export const searchTiming = {
+  /** A complete, valid code looks itself up after the typing pauses this long, never per keystroke. */
+  typedLookupPauseMs: 600,
+} as const;
+
 /**
  * The confirmation panel after "Drinking this" (D-41, replacing D-36's toast). It sits in the
  * drink page's bottom bar with Undo, fades in (no fade with reduced motion) and gives the button

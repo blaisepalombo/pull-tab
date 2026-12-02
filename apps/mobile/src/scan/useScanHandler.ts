@@ -3,9 +3,9 @@ import { Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { gtinCandidates, type Gtin14 } from '@app/shared/gtin';
-import type { BarcodeLookupResponse } from '@app/shared';
 import { useServices, type Services } from '../data/services';
 import { scanTiming } from '../theme';
+import { barcodeLookupDeps } from './lookupDeps';
 import { resolveScan } from './resolveScan';
 import { ScanGate } from './ScanGate';
 import { scannerFormat } from './scannerFormat';
@@ -20,9 +20,6 @@ const MESSAGES = {
   serverDown: "Pull Tab isn't responding right now. Try again in a moment, or search for the drink.",
   failed: "Couldn't look this barcode up. Try again.",
 } as const;
-
-/** A person is holding a can up: give up on the server well before the default timeout. */
-const LOOKUP_TIMEOUT_MS = 5000;
 
 /**
  * Whether to ask "What size was it?" for this scan: a single can whose size isn't known, not yet
@@ -71,22 +68,8 @@ export function useScanHandler() {
       const left = () => !gate.isCurrent(ticket);
       show({ kind: 'looking' });
       try {
-        const api = services.api;
         const result = await resolveScan(
-          {
-            catalog: services.catalog.getSnapshot,
-            ...(api
-              ? {
-                  lookup: (code, f) =>
-                    api.request<BarcodeLookupResponse>('GET', `/barcodes/${encodeURIComponent(code)}`, {
-                      query: { format: f },
-                      timeoutMs: LOOKUP_TIMEOUT_MS,
-                    }),
-                  remember: (m) => services.catalog.remember(m.drink, m.variant),
-                  syncCatalog: () => services.catalog.syncAll(services.catalogSource),
-                }
-              : null),
-          },
+          barcodeLookupDeps(services),
           raw,
           format,
         );

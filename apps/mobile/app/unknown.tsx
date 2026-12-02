@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { addDrinkParams } from '../src/log/typedBarcode';
 import { space } from '../src/theme';
 import { Button } from '../src/ui/Button';
 import { Screen } from '../src/ui/Screen';
@@ -32,10 +33,10 @@ export default function UnknownBarcodeScreen() {
       <View style={{ gap: space.xs, paddingBottom: insets.bottom + space.lg }}>
         {barcode ? (
           // Logs it now as a pending drink and sends it to review (D-37).
-          <Button label="Add this drink" onPress={() => router.push({ pathname: '/add-drink', params: { code: barcode, ...(format ? { format } : null) } })} />
+          <Button label="Add this drink" onPress={() => router.push({ pathname: '/add-drink', params: addDrinkParams(barcode, format) })} />
         ) : null}
         <Button kind={barcode ? 'outline' : 'primary'} label="Scan another" onPress={() => router.back()} />
-        <Button kind="plain" label="Search instead" onPress={() => router.replace('/search')} />
+        <Button kind="plain" label="Search instead" onPress={() => router.replace({ pathname: '/search', params: barcode ? { code: barcode } : {} })} />
       </View>
     </Screen>
   );

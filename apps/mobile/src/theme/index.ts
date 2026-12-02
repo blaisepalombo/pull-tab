@@ -6,6 +6,7 @@ export {
   easing,
   scanTiming,
   logConfirmation,
+  searchTiming,
   minTapTarget,
   opacity,
   radius,
