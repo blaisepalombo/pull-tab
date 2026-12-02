@@ -44,7 +44,7 @@ export type TypedLookup =
   | { kind: 'ambiguous' };
 
 const MESSAGES = {
-  hint: 'Type every digit under the barcode. Most cans have 12.',
+  hint: 'Type every digit under the barcode, including the small ones at each end.',
   checkDigit: "These digits don't make a barcode. Check them against the can.",
   length: "That's too many digits for a barcode.",
   looking: 'Looking it up…',

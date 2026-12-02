@@ -10,11 +10,15 @@ type Ready = Extract<TypedBarcode, { kind: 'ready' }>;
 type Invalid = Extract<TypedBarcode, { kind: 'invalid' }>;
 
 /**
- * While typing, a wrong 8-digit code is usually the start of a 12-digit one, so it only says
- * "check the digits" once you submit. From 12 digits up it says so after the pause too.
+ * While typing, a wrong 8- or 12-digit code is often the start of a longer one (8 of 12, 12 of an
+ * EAN-13), so it only says "check the digits" once you submit. From 13 digits it says so after the
+ * pause too.
  */
 const invalidWhileTyping = (t: Invalid): TypedLookup =>
-  t.reason === 'length' || t.digits.length >= 12 ? { kind: 'invalid', reason: t.reason } : { kind: 'hint' };
+  t.reason === 'length' || t.digits.length >= 13 ? { kind: 'invalid', reason: t.reason } : { kind: 'hint' };
+
+/** An 8-digit code is never looked up by itself: it may be the first 8 of 12 (review). */
+const looksItselfUp = (t: Ready) => t.digits.length >= 12;
 
 /**
  * Search's typed barcode digits, looked up like a scan (D-42): the phone's catalog, then
@@ -100,6 +104,7 @@ export function useTypedBarcodeLookup(query: string, hasLocalHit: boolean) {
     }
     const seen = found.current.get(typed.gtin);
     if (seen) return setState(seen);
+    if (!looksItselfUp(typed)) return setState({ kind: 'idle' });
     setState({ kind: 'looking', digits: typed.digits });
     timer.current = setTimeout(() => void run(typed), searchTiming.typedLookupPauseMs);
   }, [typed, hasLocalHit, run]);
@@ -130,5 +135,8 @@ export function useTypedBarcodeLookup(query: string, hasLocalHit: boolean) {
     void run(typed);
   }, [typed, hasLocalHit, run, router]);
 
-  return { typed, state, submit };
+  /** Whole digits waiting for Search or "Look it up": the iOS number pad has no Search key. */
+  const waiting = (typed.kind === 'ready' || typed.kind === 'invalid') && (state.kind === 'idle' || state.kind === 'hint') && !hasLocalHit;
+
+  return { typed, state, submit, waiting };
 }

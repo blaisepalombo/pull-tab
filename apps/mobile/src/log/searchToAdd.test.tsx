@@ -25,7 +25,8 @@ import { SizeAnswerStore } from '../scan/SizeAnswerStore';
 import { searchTiming, ThemeProvider } from '../theme';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => ({}) }));
+const mockParams: { code?: string } = {};
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
 
 const UPC = '036000291452';
 const UPC_GTIN = '00036000291452' as Gtin14;
@@ -85,7 +86,7 @@ async function open(s: Services) {
 
 const field = () => screen.getByLabelText(/Search by brand|Barcode digits/);
 const type = (t: string) => act(() => fireEvent.changeText(field(), t));
-const pause = (ms = PAUSE) =>
+const pause = (ms: number = PAUSE) =>
   act(async () => {
     jest.advanceTimersByTime(ms);
   });
@@ -96,6 +97,7 @@ const barcodeCalls = (request: jest.Mock) => request.mock.calls.filter(([, path]
 beforeEach(() => {
   jest.useFakeTimers();
   mockRouter.push.mockClear();
+  delete mockParams.code;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -223,15 +225,39 @@ describe('search: typed barcode digits', () => {
     expect(screen.queryByText('Looking it up…')).toBeNull();
   });
 
-  it('says a wrong check digit is wrong, without asking the server', async () => {
+  it('says a wrong check digit is wrong on Search, without asking the server', async () => {
     const request = jest.fn();
     await open(await makeServices(request));
     await type('036000291453');
-    // 12 digits are in the field: no "type every digit" while the pause runs.
+    // 12 digits may be the start of a 13-digit EAN: no "check the digits" while typing.
     expect(screen.queryByText(/Type every digit/)).toBeNull();
     await pause();
+    expect(screen.getByText(/Type every digit/)).toBeTruthy();
+    expect(screen.queryByText(/don't make a barcode/)).toBeNull();
+    await act(async () => fireEvent.press(screen.getByText('Look it up')));
     expect(screen.getByText("These digits don't make a barcode. Check them against the can.")).toBeTruthy();
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('says a wrong 13-digit code is wrong after the pause', async () => {
+    await open(await makeServices(jest.fn()));
+    await type('0036000291453');
+    await pause();
+    expect(screen.getByText(/don't make a barcode/)).toBeTruthy();
+  });
+
+  it('never looks up 8 digits by itself, since they may be the start of 12; Look it up does', async () => {
+    const code = ambiguousCode();
+    const request = jest.fn(async () => miss(''));
+    await open(await makeServices(request));
+    await type(code);
+    await pause(PAUSE * 5);
+    await flush();
+    expect(barcodeCalls(request)).toHaveLength(0);
+    expect(screen.queryByText('Add this drink')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByText('Look it up')));
+    expect(barcodeCalls(request)).toHaveLength(1);
+    expect(screen.queryByText('Look it up')).toBeNull();
   });
 
   it('waits on a wrong 8-digit code while typing, and says so on Search', async () => {
@@ -346,5 +372,18 @@ describe('search: "Not here? Add it"', () => {
     await act(() => fireEvent.press(screen.getByText('Search by name')));
     expect(field().props.value).toBe('kestrel cream soda');
     expect(screen.getByText('Not here? Add it')).toBeTruthy();
+
+    // Back again: the digits are still there.
+    await act(() => fireEvent.press(screen.getByText('Not here? Add it')));
+    expect(field().props.value).toBe('0 36000 29145 2');
+  });
+
+  it('has the scanned code ready when opened from "Not in the catalog"', async () => {
+    mockParams.code = UPC;
+    await open(await makeServices(jest.fn(async () => miss(UPC_GTIN))));
+    expect(field().props.value).toBe('');
+    await type('kestrel cream soda');
+    await act(() => fireEvent.press(screen.getByText('Not here? Add it')));
+    expect(field().props.value).toBe(UPC);
   });
 });

@@ -36,7 +36,7 @@ export default function UnknownBarcodeScreen() {
           <Button label="Add this drink" onPress={() => router.push({ pathname: '/add-drink', params: addDrinkParams(barcode, format) })} />
         ) : null}
         <Button kind={barcode ? 'outline' : 'primary'} label="Scan another" onPress={() => router.back()} />
-        <Button kind="plain" label="Search instead" onPress={() => router.replace('/search')} />
+        <Button kind="plain" label="Search instead" onPress={() => router.replace({ pathname: '/search', params: barcode ? { code: barcode } : {} })} />
       </View>
     </Screen>
   );

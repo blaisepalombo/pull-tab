@@ -92,7 +92,7 @@ describe('typedLookupMessage', () => {
   it.each<[TypedLookup, string | null]>([
     [{ kind: 'idle' }, null],
     [{ kind: 'found', digits: UPC, drinkId: 'd1', gtin: UPC_GTIN }, null],
-    [{ kind: 'hint' }, 'Type every digit under the barcode. Most cans have 12.'],
+    [{ kind: 'hint' }, 'Type every digit under the barcode, including the small ones at each end.'],
     [{ kind: 'invalid', reason: 'checkDigit' }, "These digits don't make a barcode. Check them against the can."],
     [{ kind: 'invalid', reason: 'length' }, "That's too many digits for a barcode."],
     [{ kind: 'looking', digits: UPC }, 'Looking it up…'],
