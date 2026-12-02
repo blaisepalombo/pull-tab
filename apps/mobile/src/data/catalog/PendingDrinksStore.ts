@@ -52,11 +52,21 @@ export class PendingDrinksStore extends Emitter {
     await this.save();
   }
 
-  /** The server's list replaces this one; a photo taken here stays with its drink. */
-  async replace(userId: Id, drinks: PendingDrink[]): Promise<void> {
+  /**
+   * The server's list replaces this one; a photo taken here stays with its drink. `exclude` holds
+   * drinks an unsent Undo removed (D-41), which the server still lists until it's sent.
+   */
+  async replace(userId: Id, drinks: PendingDrink[], exclude: ReadonlySet<Id> = new Set()): Promise<void> {
     if (userId !== this.userId) return;
     const photos = new Map(this.items.map((p) => [p.drink.id, p.photoUri]));
-    this.items = drinks.map((d) => ({ ...d, photoUri: photos.get(d.drink.id) ?? null }));
+    this.items = drinks.filter((d) => !exclude.has(d.drink.id)).map((d) => ({ ...d, photoUri: photos.get(d.drink.id) ?? null }));
+    await this.save();
+  }
+
+  /** Undo took the drink's last log (D-41): it's no longer yours, and the server removes it once nobody has it. */
+  async remove(userId: Id, drinkId: Id): Promise<void> {
+    if (userId !== this.userId || !this.items.some((p) => p.drink.id === drinkId)) return;
+    this.items = this.items.filter((p) => p.drink.id !== drinkId);
     await this.save();
   }
 

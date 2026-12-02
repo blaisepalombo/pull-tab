@@ -93,11 +93,11 @@ export async function syncNow(s: Services): Promise<void> {
   await s.sync?.run().catch(() => undefined);
   const userId = s.auth.getSnapshot()?.user.id;
   if (s.api && userId) await s.sizes.flush(s.api, userId);
-  if (s.api && userId) await fetchPendingDrinks(s.api, s.pending, userId).catch(() => undefined);
+  if (s.api && userId) await fetchPendingDrinks(s.api, s.pending, userId, s.collection.queuedRemovals()).catch(() => undefined);
 }
 
 /** Your pending drinks from the server (D-37), every page; quiet when offline. */
-async function fetchPendingDrinks(api: ApiClient, pending: PendingDrinksStore, userId: string): Promise<void> {
+async function fetchPendingDrinks(api: ApiClient, pending: PendingDrinksStore, userId: string, undone: ReadonlySet<string>): Promise<void> {
   const all: PendingDrink[] = [];
   let cursor: string | undefined;
   do {
@@ -105,7 +105,8 @@ async function fetchPendingDrinks(api: ApiClient, pending: PendingDrinksStore, u
     all.push(...page.items);
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
-  await pending.replace(userId, all);
+  // A drink an unsent Undo removed (D-41) is still listed by the server until the Undo is sent.
+  await pending.replace(userId, all, undone);
 }
 
 /**

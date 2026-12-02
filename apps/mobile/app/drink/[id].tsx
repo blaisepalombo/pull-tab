@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { isGtin14, type Gtin14 } from '@app/shared/gtin';
+import { isGtin14 } from '@app/shared/gtin';
 import { averageRating, formatAverage } from '../../src/data/collection/ratings';
 import { useCatalog, useCollection, useServices } from '../../src/data/services';
 import { CanIllustration } from '../../src/drink/CanIllustration';
@@ -13,22 +13,23 @@ import { drinkTags } from '../../src/drink/tags';
 import { YourRatings } from '../../src/drink/YourRatings';
 import { formatCatalogNumber, formatStampDate } from '../../src/format/format';
 import { addDrink } from '../../src/log/addDrink';
-import { SizePrompt } from '../../src/scan/SizePrompt';
-import { shouldAskSize } from '../../src/scan/useScanHandler';
+import { logConfirmations } from '../../src/log/logConfirmation';
+import { LogPanel } from '../../src/log/LogPanel';
+import { undoLog } from '../../src/log/undoLog';
 import { radius, size, space, stroke, useTheme } from '../../src/theme';
 import { Button } from '../../src/ui/Button';
 import { BackButton } from '../../src/ui/BackButton';
 import { CheckIcon, PlusIcon } from '../../src/ui/Icons';
 import { RuledTable, type Row } from '../../src/ui/RuledTable';
 import { Text } from '../../src/ui/Text';
-import { ToastHost } from '../../src/ui/Toast';
 import { WholeWordHeading } from '../../src/ui/WholeWordHeading';
 
 const REGION = 'US';
 
 /**
  * A drink's page. Scanning or searching opens it, and Add (bottom, in thumb reach) logs it (D-36):
- * a light tap and a short toast, never another screen. Rating is a quiet extra further down.
+ * a light tap and a confirmation with Undo in place of the button (D-41), never another screen.
+ * Rating is a quiet extra further down.
  */
 export default function DrinkScreen() {
   const { id, gtin: scanned } = useLocalSearchParams<{ id: string; gtin?: string }>();
@@ -42,7 +43,11 @@ export default function DrinkScreen() {
   const [busy, setBusy] = useState(false);
   const adding = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [askSizeFor, setAskSizeFor] = useState<Gtin14 | null>(null);
+  const confirmation = useSyncExternalStore(logConfirmations.subscribe, logConfirmations.getSnapshot);
+
+  // Leaving the page ends its confirmation, and Undo with it (D-41): going back, or opening
+  // another page on top of it. A confirmation shown after returning (sign-in) is unaffected.
+  useFocusEffect(useCallback(() => () => logConfirmations.clear({ drinkId: id }), [id]));
 
   const drink = id ? catalog.drink(id) : undefined;
   const brandDrinks = useMemo(
@@ -94,12 +99,27 @@ export default function DrinkScreen() {
       const { outcome } = await addDrink(services, drink.id, new Date(), gtin);
       if (outcome === 'needsSignIn') router.push({ pathname: '/sign-in', params: { logDrinkId: drink.id, ...(gtin ? { gtin } : null) } });
       else if (outcome === 'unknownDrink') setError("This drink can't be added yet.");
-      else if (gtin && shouldAskSize(services, drink.id, gtin)) setAskSizeFor(gtin);
     } catch {
       setError("Couldn't add this drink. Try again.");
     } finally {
       adding.current = false;
       setBusy(false);
+    }
+  };
+
+  const shown = confirmation?.drinkId === drink.id ? confirmation : null;
+  const undo = async () => {
+    if (!shown) return;
+    setError(null);
+    try {
+      const outcome = await undoLog(services, shown);
+      // Your own pending drink (D-37) with no log left is gone, page and all: go back.
+      if (outcome === 'pendingRemoved') {
+        if (router.canGoBack()) router.back();
+        else router.replace('/collection');
+      } else if (outcome === 'gone') setError('Nothing to undo. It was already removed.');
+    } catch {
+      setError("Couldn't undo this one.");
     }
   };
 
@@ -205,23 +225,24 @@ export default function DrinkScreen() {
           backgroundColor: colors.background,
         }}
       >
-        {askSizeFor ? <SizePrompt gtin={askSizeFor} /> : null}
         {error ? (
           <Text variant="bodySmall" accessibilityLiveRegion="polite">
             {error}
           </Text>
         ) : null}
-        <Button
-          label="Drinking this"
-          icon={<PlusIcon color="onPrimary" />}
-          accessibilityLabel={`Drinking this: ${brandName} ${drink.flavor}`}
-          disabled={busy}
-          onPress={() => void add()}
-        />
+        {/* The confirmation takes the button's place, so it can't log again by accident (D-41). */}
+        {shown ? (
+          <LogPanel key={shown.id} confirmation={shown} name={[brandName, drink.flavor].filter(Boolean).join(' ')} onUndo={() => void undo()} />
+        ) : (
+          <Button
+            label="Drinking this"
+            icon={<PlusIcon color="onPrimary" />}
+            accessibilityLabel={`Drinking this: ${brandName} ${drink.flavor}`}
+            disabled={busy}
+            onPress={() => void add()}
+          />
+        )}
       </View>
-      {/* Inside the page, not the root: a page opened from a modal (search) sits above the root
-          on iOS, so a root-level toast would be hidden behind it. */}
-      <ToastHost />
     </View>
   );
 }

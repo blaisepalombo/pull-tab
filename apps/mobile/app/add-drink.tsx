@@ -111,7 +111,7 @@ export default function AddDrinkScreen() {
     sending.current = false;
     setBusy(false);
     if (result.kind === 'added') {
-      // Off the "not in the catalog" screens and onto the drink's page, where the toast shows.
+      // Off the "not in the catalog" screens and onto the drink's page, where its confirmation shows (D-41).
       if (router.canDismiss()) router.dismissAll();
       router.push({ pathname: '/drink/[id]', params: { id: result.drinkId } });
     } else if (result.kind === 'needsSignIn') signInFirst();

@@ -9,9 +9,10 @@ import { SIZE_CHOICES } from './SizeAnswerStore';
 
 /**
  * "What size was it?" (owner, #11), asked once per barcode after a log when the size isn't
- * known. Logging never waits on it: the drink is already logged when this shows.
+ * known. Logging never waits on it: the drink is already logged when this shows. It sits in the
+ * log confirmation panel (D-41), which waits for `onSettled` (answered or skipped).
  */
-export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
+export function SizePrompt({ gtin, onSettled }: { gtin: Gtin14; onSettled?: () => void }) {
   const { sizes, api, auth } = useServices();
   const [answered, setAnswered] = useState<'size' | 'skip' | null>(null);
 
@@ -22,6 +23,7 @@ export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
 
   const answer = (sizeMl: number | null) => {
     setAnswered(sizeMl === null ? 'skip' : 'size');
+    onSettled?.();
     const userId = auth.getSnapshot()?.user.id;
     if (sizeMl === null || !userId) return;
     // Sent right away when it can be; otherwise the next sync sends it.
@@ -32,7 +34,7 @@ export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
   if (answered === 'size') {
     return (
       <Text variant="bodySmall" color="textMuted" accessibilityLiveRegion="polite">
-        Thanks. The size is added once other people's answers agree.
+        Thanks. We'll add the size once it's confirmed.
       </Text>
     );
   }
@@ -42,9 +44,10 @@ export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
         <Text variant="label" accessibilityRole="header">
           What size was it? <Text variant="label" color="textMuted">fl oz</Text>
         </Text>
-        {/* Pulled out by the button's own padding, so "Skip" lines up with the chips' right edge. */}
-        <View style={{ marginRight: -space.lg }}>
-          <Button kind="plain" label="Skip" accessibilityLabel="Skip the size question" onPress={() => answer(null)} />
+        {/* Pulled out by the compact button's own padding, so "Skip" lines up with the chips' right
+            edge without reaching past the gutter. */}
+        <View style={{ marginRight: -space.md }}>
+          <Button kind="plain" compact label="Skip" accessibilityLabel="Skip the size question" onPress={() => answer(null)} />
         </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
@@ -56,7 +59,7 @@ export function SizePrompt({ gtin }: { gtin: Gtin14 }) {
   );
 }
 
-/** A compact choice: all six sizes fit on one row at phone width. */
+/** A compact choice: all six fit on one row at phone width, and they wrap at large text sizes. */
 function SizeChip({ label, spoken, onPress }: { label: string; spoken: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -66,8 +69,9 @@ function SizeChip({ label, spoken, onPress }: { label: string; spoken: string; o
       onPress={onPress}
       style={({ pressed }) => ({
         flexGrow: 1,
-        flexBasis: 0,
+        flexBasis: 'auto',
         minWidth: minTapTarget,
+        paddingHorizontal: space.xs,
         minHeight: minTapTarget,
         alignItems: 'center',
         justifyContent: 'center',

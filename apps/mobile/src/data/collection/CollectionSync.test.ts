@@ -34,6 +34,7 @@ function fakeServer(opts: { down?: () => boolean; refuse?: (body: LogRequest) =>
   return {
     entries,
     ratings,
+    logs,
     ...fakeFetch({
       'POST /auth/sign-in': () => ({ status: 200, body: { accessToken: 'a', expiresIn: 900, refreshToken: 'r', user: me, isNewUser: false } }),
       'POST /collection': (c: Call) => {
@@ -68,6 +69,20 @@ function fakeServer(opts: { down?: () => boolean; refuse?: (body: LogRequest) =>
         if (!log) return { status: 404, body: { error: { code: 'log_not_found', message: 'no' } } };
         ratings.delete(logIdOf(c));
         return { status: 200, body: { log: null, averageRating: average(log.drinkId) } };
+      },
+      'DELETE /collection/logs/:id': (c: Call) => {
+        const off = down();
+        if (off) return off;
+        const id = logIdOf(c);
+        const log = logs.get(id);
+        if (!log) return { status: 204 };
+        logs.delete(id);
+        ratings.delete(id);
+        seen.delete(id);
+        const left = [...logs.values()].filter((l) => l.drinkId === log.drinkId).sort((a, b) => a.seenAt.localeCompare(b.seenAt));
+        if (left.length === 0) entries.delete(log.drinkId);
+        else entries.set(log.drinkId, serverEntry(log.drinkId, left[0]!.seenAt));
+        return { status: 204 };
       },
       'GET /collection/:id/ratings': (c: Call) => {
         const drinkId = c.path.split('/')[2]!;
@@ -249,5 +264,94 @@ describe('CollectionSync', () => {
     await store.setUser(null);
     await store.ackLog('u1', queued.clientLogId, serverEntry(drinkId));
     expect(store.getSnapshot().entries.size).toBe(0);
+  });
+
+  describe('Undo (D-41)', () => {
+    const deletes = (server: ReturnType<typeof fakeServer>) => server.calls.filter((c) => c.method === 'DELETE' && /^\/collection\/logs\/[^/]+$/.test(c.path));
+
+    it('never sends an undone log that was still queued, and the removal is a harmless 204', async () => {
+      const server = fakeServer();
+      const { store, sync } = await setup(server);
+      const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+      await store.undo(clientLogId);
+      await sync.run();
+      expect(server.calls.filter((c) => c.method === 'POST' && c.path === '/collection')).toHaveLength(0);
+      expect(deletes(server)).toHaveLength(1);
+      expect(store.deletions()).toEqual([]);
+      expect(store.getSnapshot().entries.has(drinkId)).toBe(false);
+    });
+
+    it('removes a sent log on the server, and the pull agrees', async () => {
+      const server = fakeServer();
+      const { store, sync } = await setup(server);
+      const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+      await sync.run();
+      expect(server.entries.has(drinkId)).toBe(true);
+      await store.undo(clientLogId);
+      await sync.run();
+      expect(server.entries.has(drinkId)).toBe(false);
+      expect(store.getSnapshot().entries.has(drinkId)).toBe(false);
+      expect(store.hasUnsent()).toBe(false);
+    });
+
+    it('keeps an offline Undo queued, and the pull cannot bring the drink back meanwhile', async () => {
+      const server = fakeServer();
+      const { store, sync } = await setup(server);
+      const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+      await sync.run();
+      await store.undo(clientLogId);
+      // The server still has it, as if the DELETE hadn't arrived yet.
+      await store.mergeServer('u1', [...server.entries.values()]);
+      expect(store.getSnapshot().entries.has(drinkId)).toBe(false);
+      expect(store.queuedRemovals()).toEqual(new Set([drinkId]));
+      await sync.run();
+      expect(server.entries.has(drinkId)).toBe(false);
+      expect(store.queuedRemovals().size).toBe(0);
+    });
+
+    it('retries an Undo after a failed send', async () => {
+      let offline = false;
+      const server = fakeServer({ down: () => offline });
+      const { store, sync, timers } = await setup(server);
+      const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+      await sync.run();
+      offline = true;
+      await store.undo(clientLogId);
+      await sync.run();
+      expect(store.deletions()).toHaveLength(1);
+      expect(sync.getSnapshot().state).toBe('waiting');
+      expect(timers.set).toHaveBeenCalled();
+      offline = false;
+      await sync.run();
+      expect(store.deletions()).toHaveLength(0);
+      expect(server.entries.has(drinkId)).toBe(false);
+    });
+
+    it('an Undo made while its log was being sent still removes it', async () => {
+      const server = fakeServer();
+      const { store, sync } = await setup(server);
+      const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+      // Undo lands between the POST going out and its answer.
+      const ack = store.ackLog.bind(store);
+      jest.spyOn(store, 'ackLog').mockImplementationOnce(async (...args) => {
+        await store.undo(clientLogId);
+        return ack(...args);
+      });
+      await sync.run();
+      expect(store.getSnapshot().entries.has(drinkId)).toBe(false);
+      expect(server.entries.has(drinkId)).toBe(false);
+      expect(deletes(server)).toHaveLength(1);
+    });
+
+    it('drops the queued rating of an undone log', async () => {
+      const server = fakeServer();
+      const { store, sync } = await setup(server);
+      const { clientLogId } = await store.log({ drinkId, gtin: GTIN, seenAt: T1 });
+      await store.rate(clientLogId, { rating: 4, note: null }, T2);
+      await store.undo(clientLogId);
+      await sync.run();
+      expect(server.calls.filter((c) => c.path.endsWith('/rating'))).toHaveLength(0);
+      expect(store.pendingRatings()).toEqual([]);
+    });
   });
 });

@@ -32,6 +32,18 @@ export interface QueuedLog extends LogRequest {
   drinkId?: Id;
 }
 
+/** An Undo waiting to be sent to `DELETE /collection/logs/:clientLogId` (D-41). */
+export interface QueuedDeletion {
+  clientLogId: string;
+  drinkId: Id;
+}
+
+export interface UndoResult {
+  drinkId: Id;
+  /** True when it was the drink's last log here, so the drink left your collection. */
+  removedEntry: boolean;
+}
+
 interface Persisted {
   entries: CollectionEntry[];
   outbox: QueuedLog[];
@@ -39,6 +51,7 @@ interface Persisted {
   logs?: LogRecord[];
   pendingRatings?: PendingRating[];
   ratingsKnown?: Id[];
+  deletions?: QueuedDeletion[];
 }
 
 export interface LogInput {
@@ -67,6 +80,12 @@ export class CollectionStore extends Emitter {
   private snapshot: CollectionSnapshot = EMPTY;
   private outboxItems: QueuedLog[] = [];
   private pending = new Map<string, PendingRating>();
+  private deletionItems: QueuedDeletion[] = [];
+  /**
+   * Drinks a quick-add logged on the server (`recordServerLog`) that no pull has listed yet. A pull
+   * already in flight when the quick-add landed must not drop them (nothing is queued to protect them).
+   */
+  private serverLogged = new Set<Id>();
   /** Bumped by every setUser call, so a slower earlier load can't overwrite a later one. */
   private generation = 0;
 
@@ -87,22 +106,33 @@ export class CollectionStore extends Emitter {
     return [...this.pending.values()];
   }
 
+  deletions(): readonly QueuedDeletion[] {
+    return this.deletionItems;
+  }
+
+  /** Drinks an unsent Undo took out of the collection, so a pull or pending-drink fetch can't bring them back. */
+  queuedRemovals(): ReadonlySet<Id> {
+    return new Set(this.deletionItems.map((d) => d.drinkId).filter((id) => !this.snapshot.entries.has(id)));
+  }
+
   /** Called after the user logs or rates (not after server merges), so sync can start. */
   onLocalChange: () => void = () => undefined;
 
   /** True when anything is waiting to be sent. */
   hasUnsent(): boolean {
-    return this.outboxItems.length > 0 || this.pending.size > 0;
+    return this.outboxItems.length > 0 || this.pending.size > 0 || this.deletionItems.length > 0;
   }
 
   /** Switches to a user's saved collection, or clears it for a guest. */
   async setUser(userId: Id | null): Promise<void> {
     const generation = ++this.generation;
     this.pendingUser = userId;
+    if (userId !== this.snapshot.userId) this.serverLogged = new Set();
     if (userId === this.snapshot.userId) return;
     if (!userId) {
       this.outboxItems = [];
       this.pending = new Map();
+      this.deletionItems = [];
       this.publish(EMPTY);
       return;
     }
@@ -113,6 +143,7 @@ export class CollectionStore extends Emitter {
     if (generation !== this.generation) return;
     this.outboxItems = saved?.outbox ?? [];
     this.pending = new Map((saved?.pendingRatings ?? []).map((p) => [p.clientLogId, p]));
+    this.deletionItems = saved?.deletions ?? [];
     // Saves from before D-35 carry rating/notes on entries and no average; the next sync fixes them.
     const entries = (saved?.entries ?? []).map((e) => ({ ...e, averageRating: e.averageRating ?? null, lastLog: e.lastLog ?? null }));
     // Collections saved before history existed count each entry as one log.
@@ -164,6 +195,52 @@ export class CollectionStore extends Emitter {
     return { addedToCollection: true, entry, clientLogId };
   }
 
+  /**
+   * Undo (D-41): removes one log. A log still queued leaves the outbox; the deletion is queued
+   * either way, since a send may already be in flight. Its unsent rating goes too, and its reminder
+   * with it (services cancels a reminder once its log is gone). The drink leaves the collection
+   * with its last log; otherwise its dates move to the logs left here, and the next pull corrects
+   * them with any logged on other phones. Returns null when the log is already gone.
+   */
+  async undo(clientLogId: string): Promise<UndoResult | null> {
+    const userId = this.requireUser();
+    const log = this.snapshot.logs.get(clientLogId);
+    if (!log) return null;
+    const { drinkId } = log;
+    this.outboxItems = this.outboxItems.filter((q) => q.clientLogId !== clientLogId);
+    this.deletionItems = [...this.deletionItems.filter((d) => d.clientLogId !== clientLogId), { clientLogId, drinkId }];
+    this.pending = new Map(this.pending);
+    this.pending.delete(clientLogId);
+    const logs = new Map(this.snapshot.logs);
+    logs.delete(clientLogId);
+    const left = [...logs.values()].filter((l) => l.drinkId === drinkId).sort((a, b) => Date.parse(a.seenAt) - Date.parse(b.seenAt));
+    // The private count can lag in saves from before history existed: logs still here keep the drink.
+    const count = Math.max((this.snapshot.history.get(drinkId)?.count ?? 1) - 1, left.length);
+    const history = new Map(this.snapshot.history);
+    const entries = new Map(this.snapshot.entries);
+    let ratingsKnown = this.snapshot.ratingsKnown;
+    const entry = entries.get(drinkId);
+    const removedEntry = count <= 0;
+    if (removedEntry) this.serverLogged.delete(drinkId);
+    if (removedEntry) {
+      history.delete(drinkId);
+      entries.delete(drinkId);
+      if (ratingsKnown.has(drinkId)) (ratingsKnown = new Set(ratingsKnown)).delete(drinkId);
+    } else {
+      const newest = left.at(-1);
+      const firstLoggedAt = entry && entry.firstLoggedAt === log.seenAt && left[0] ? left[0].seenAt : entry?.firstLoggedAt;
+      history.set(drinkId, { count, lastLoggedAt: newest?.seenAt ?? firstLoggedAt ?? log.seenAt });
+      if (entry) {
+        const lastLog = entry.lastLog?.clientLogId === clientLogId ? (newest ? toLastLog(newest) : null) : entry.lastLog;
+        entries.set(drinkId, { ...entry, firstLoggedAt: firstLoggedAt ?? entry.firstLoggedAt, lastLog });
+      }
+    }
+    this.publish({ ...this.snapshot, entries, history, logs, ratingsKnown });
+    await this.save(userId);
+    this.onLocalChange();
+    return { drinkId, removedEntry };
+  }
+
   private withLog(drinkId: Id, seenAt: IsoDateTime): Map<Id, LogHistory> {
     const prev = this.snapshot.history.get(drinkId);
     const lastLoggedAt = prev && Date.parse(prev.lastLoggedAt) > Date.parse(seenAt) ? prev.lastLoggedAt : seenAt;
@@ -197,6 +274,8 @@ export class CollectionStore extends Emitter {
   async ackLog(userId: Id, clientLogId: string, entry: CollectionEntry): Promise<void> {
     if (!this.isCurrent(userId)) return;
     this.outboxItems = this.outboxItems.filter((l) => l.clientLogId !== clientLogId);
+    // Undone while the send was in flight: its deletion follows, so this entry is already stale.
+    if (this.isUndone(clientLogId)) return this.save(userId);
     const logs = new Map(this.snapshot.logs);
     this.takeLastLog(logs, entry);
     // A drink first logged on this phone may already have ratings from another one.
@@ -211,10 +290,22 @@ export class CollectionStore extends Emitter {
    */
   async recordServerLog(userId: Id, entry: CollectionEntry, clientLogId: string, seenAt: IsoDateTime): Promise<void> {
     if (!this.isCurrent(userId)) return;
+    this.serverLogged.add(entry.drinkId);
     const logs = new Map(this.snapshot.logs).set(clientLogId, newLog(clientLogId, entry.drinkId, seenAt));
     const ratingsKnown = new Set(this.snapshot.ratingsKnown).add(entry.drinkId);
     this.publish({ ...this.snapshot, entries: new Map(this.snapshot.entries).set(entry.drinkId, entry), history: this.withLog(entry.drinkId, seenAt), logs, ratingsKnown });
     await this.save(userId);
+  }
+
+  /** The server removed (or never had) an undone log. */
+  async ackDeletion(userId: Id, clientLogId: string): Promise<void> {
+    if (!this.isCurrent(userId)) return;
+    this.deletionItems = this.deletionItems.filter((d) => d.clientLogId !== clientLogId);
+    await this.save(userId);
+  }
+
+  private isUndone(clientLogId: string): boolean {
+    return this.deletionItems.some((d) => d.clientLogId === clientLogId);
   }
 
   /** The server refused a queued log for good (unknown barcode, invalid). Resending won't help. */
@@ -236,6 +327,8 @@ export class CollectionStore extends Emitter {
    */
   async ackRating(userId: Id, sent: PendingRating, result: RateLogResult): Promise<void> {
     if (!this.isCurrent(userId)) return;
+    // Undone while the rating was in flight: the server's average still counts it, and the pull fixes it.
+    if (this.isUndone(sent.clientLogId)) return;
     const current = this.pending.get(sent.clientLogId);
     let logs = this.snapshot.logs;
     if (current && current.ratedAt === sent.ratedAt) {
@@ -298,13 +391,19 @@ export class CollectionStore extends Emitter {
   async mergeServer(userId: Id, serverEntries: CollectionEntry[]): Promise<void> {
     if (!this.isCurrent(userId)) return;
     const waiting = new Set(this.outboxItems.map((l) => l.drinkId).filter((id): id is Id => !!id));
+    // While an Undo is unsent, the phone's view of that drink wins, including its absence (D-41).
+    const undoing = new Set(this.deletionItems.map((d) => d.drinkId));
     const entries = new Map<Id, CollectionEntry>();
-    for (const e of serverEntries) entries.set(e.drinkId, e);
-    for (const [id, e] of this.snapshot.entries) if (!entries.has(id) && waiting.has(id)) entries.set(id, e);
-    const history = new Map(this.snapshot.history);
+    for (const e of serverEntries) if (!undoing.has(e.drinkId)) entries.set(e.drinkId, e);
+    for (const id of entries.keys()) this.serverLogged.delete(id);
+    for (const [id, e] of this.snapshot.entries) {
+      if (!entries.has(id) && (waiting.has(id) || undoing.has(id) || this.serverLogged.has(id))) entries.set(id, e);
+    }
+    // A drink removed elsewhere (an Undo on another phone) leaves no history or logs behind.
+    const history = new Map([...this.snapshot.history].filter(([id]) => entries.has(id)));
     for (const e of entries.values()) if (!history.has(e.drinkId)) history.set(e.drinkId, { count: 1, lastLoggedAt: e.firstLoggedAt });
-    const logs = new Map(this.snapshot.logs);
-    for (const e of serverEntries) this.takeLastLog(logs, e);
+    const logs = new Map([...this.snapshot.logs].filter(([, l]) => entries.has(l.drinkId)));
+    for (const e of serverEntries) if (!undoing.has(e.drinkId)) this.takeLastLog(logs, e);
     const ratingsKnown = this.checkKnown(this.snapshot.ratingsKnown, logs, serverEntries);
     this.publish({ ...this.snapshot, userId, entries, history, logs, ratingsKnown });
     await this.save(userId);
@@ -316,7 +415,7 @@ export class CollectionStore extends Emitter {
    */
   private takeLastLog(logs: Map<string, LogRecord>, entry: CollectionEntry): void {
     const last = entry.lastLog;
-    if (!last || this.pending.has(last.clientLogId)) return;
+    if (!last || this.pending.has(last.clientLogId) || this.isUndone(last.clientLogId)) return;
     const here = logs.get(last.clientLogId);
     if (here?.ratedAt && (!last.ratedAt || here.ratedAt > last.ratedAt)) return;
     logs.set(last.clientLogId, { clientLogId: last.clientLogId, drinkId: entry.drinkId, seenAt: last.seenAt, rating: last.rating, note: last.note, ratedAt: last.ratedAt });
@@ -358,6 +457,7 @@ export class CollectionStore extends Emitter {
       logs: [...this.snapshot.logs.values()],
       pendingRatings: [...this.pending.values()],
       ratingsKnown: [...this.snapshot.ratingsKnown],
+      deletions: this.deletionItems,
     };
     await this.storage.set(key(userId), JSON.stringify(data));
   }
@@ -370,6 +470,10 @@ export class CollectionStore extends Emitter {
 
 function newLog(clientLogId: string, drinkId: Id, seenAt: IsoDateTime): LogRecord {
   return { clientLogId, drinkId, seenAt, rating: null, note: null, ratedAt: null };
+}
+
+function toLastLog(l: LogRecord): NonNullable<CollectionEntry['lastLog']> {
+  return { clientLogId: l.clientLogId, seenAt: l.seenAt, rating: l.rating, note: l.note, ratedAt: l.ratedAt };
 }
 
 function fromServer(l: RatedLog): LogRecord {
@@ -386,13 +490,15 @@ const validLog = (l: unknown): l is LogRecord =>
 const validPending = (p: unknown): p is PendingRating =>
   isObject(p) && isStr(p.clientLogId) && isStr(p.drinkId) && isRatingOrNull(p.rating) && (p.note === null || isStr(p.note)) && isStr(p.ratedAt);
 
+const validDeletion = (d: unknown): d is QueuedDeletion => isObject(d) && isStr(d.clientLogId) && isStr(d.drinkId);
+
 /** Saved data from an older or broken build is dropped rather than trusted. */
 function parsePersisted(raw: string | null): Persisted | null {
   if (!raw) return null;
   try {
     const data: unknown = JSON.parse(raw);
     if (!isObject(data)) return null;
-    const { entries, outbox, history, logs, pendingRatings, ratingsKnown } = data;
+    const { entries, outbox, history, logs, pendingRatings, ratingsKnown, deletions } = data;
     if (!Array.isArray(entries) || !Array.isArray(outbox)) return null;
     const validEntry = (e: unknown) => isObject(e) && isStr(e.drinkId) && isStr(e.firstLoggedAt);
     if (!entries.every(validEntry)) return null;
@@ -407,6 +513,7 @@ function parsePersisted(raw: string | null): Persisted | null {
       ...(Array.isArray(logs) ? { logs: logs.filter(validLog) } : null),
       ...(Array.isArray(pendingRatings) ? { pendingRatings: pendingRatings.filter(validPending) } : null),
       ...(Array.isArray(ratingsKnown) ? { ratingsKnown: ratingsKnown.filter(isStr) } : null),
+      ...(Array.isArray(deletions) ? { deletions: deletions.filter(validDeletion) } : null),
     };
   } catch {
     return null;
