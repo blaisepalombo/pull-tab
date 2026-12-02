@@ -26,6 +26,12 @@ export const scanTiming = {
   noticeMs: 4000,
 } as const;
 
+/** Search's typed-barcode lookup (D-42). */
+export const searchTiming = {
+  /** A complete, valid code looks itself up after the typing pauses this long, never per keystroke. */
+  typedLookupPauseMs: 600,
+} as const;
+
 /**
  * The quiet toast that confirms an Add on the drink page (D-36), replacing the full-screen
  * "added" moment. It fades in and out (no movement with reduced motion) and never blocks.
