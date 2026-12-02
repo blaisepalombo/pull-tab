@@ -1,18 +1,25 @@
+import type { ComponentType } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { maxFontScale } from '@app/shared/tokens';
 import { minTapTarget, opacity, radius, size, space, stroke, useTheme } from '../theme';
-import { ScanIcon } from './Icons';
-import { Text } from './Text';
+import { NewspaperIcon, ScanIcon, SquaresFourIcon } from './Icons';
+import { tabBarMetrics } from './tabBarLayout';
+
+type TabIcon = ComponentType<{ color?: 'text' | 'textMuted'; tab?: boolean }>;
+
+/** Icons for the side tabs, by route name (D-29 order: Feed, Scan, Collection). A new tab must add its icon here. */
+const SIDE_ICONS: Partial<Record<string, TabIcon>> = { index: NewspaperIcon, collection: SquaresFourIcon };
 
 /**
- * Bottom bar from the mockup: text tabs on an ink hairline, with Scan as the one
- * filled button in the middle (principle 10: the main action sits under the thumb).
+ * The floating tab bar (D-40): a rectangle inset from the screen edges, a hairline ink border on
+ * the card color, icons only. Scan is the one filled button in the middle (principle 10). It's
+ * positioned absolutely so tab screens scroll behind it; they pad their content with
+ * `useTabBarClearance`.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { bottom } = tabBarMetrics(useSafeAreaInsets().bottom);
 
   const go = (routeKey: string, focused: boolean) => {
     const event = emitter.emit({ type: 'tabPress', target: routeKey, canPreventDefault: true });
@@ -22,15 +29,20 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   return (
     <View
       accessibilityRole="tablist"
+      testID="tab-bar"
       style={{
+        position: 'absolute',
+        left: space.gutter,
+        right: space.gutter,
+        bottom,
+        height: size.tabBar,
         flexDirection: 'row',
         alignItems: 'center',
-        minHeight: size.tabBar + insets.bottom,
-        paddingBottom: insets.bottom,
-        paddingHorizontal: space.gutter,
-        backgroundColor: colors.background,
-        borderTopWidth: stroke.hairline,
-        borderTopColor: colors.text,
+        paddingHorizontal: space.xs,
+        backgroundColor: colors.card,
+        borderWidth: stroke.hairline,
+        borderColor: colors.text,
+        borderRadius: radius.control,
       }}
     >
       {state.routes.map((route, index) => {
@@ -38,48 +50,60 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         const label = descriptors[route.key]?.options.title ?? route.name;
         if (route.name === 'scan') {
           return (
-            <View key={route.key} style={{ flex: 1.4, alignItems: 'center' }}>
-              <Pressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel="Scan"
-                onPress={() => go(route.key, focused)}
-                style={({ pressed }) => ({
-                  height: size.scanButtonHeight,
-                  paddingHorizontal: space.lg,
-                  borderRadius: radius.control,
-                  backgroundColor: colors.primary,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space.xs,
-                  opacity: pressed ? opacity.pressed : 1,
-                })}
-              >
-                <ScanIcon color="onPrimary" />
-                <Text variant="buttonLabel" color="onPrimary" maxFontSizeMultiplier={maxFontScale.label} numberOfLines={1}>
-                  {label}
-                </Text>
-              </Pressable>
-            </View>
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              aria-selected={focused}
+              accessibilityLabel={label}
+              onPress={() => go(route.key, focused)}
+              // The button is shorter than the bar; the strip above and below it still counts as Scan.
+              hitSlop={{ top: space.xs, bottom: space.xs }}
+              style={({ pressed }) => ({
+                width: size.scanButtonWidth,
+                height: size.scanButtonHeight,
+                borderRadius: radius.control,
+                backgroundColor: colors.primary,
+                justifyContent: 'center',
+                alignItems: 'center',
+                opacity: pressed ? opacity.pressed : 1,
+              })}
+            >
+              <ScanIcon color="onPrimary" />
+            </Pressable>
           );
         }
+        const Glyph = SIDE_ICONS[route.name];
+        if (!Glyph) throw new Error(`TabBar has no icon for the "${route.name}" tab`);
         return (
           <Pressable
             key={route.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
+            // react-native-web doesn't map accessibilityState to aria-selected.
+            aria-selected={focused}
+            accessibilityLabel={label}
             onPress={() => go(route.key, focused)}
             style={({ pressed }) => ({
               flex: 1,
+              alignSelf: 'stretch',
               minHeight: minTapTarget,
               justifyContent: 'center',
               alignItems: 'center',
               opacity: pressed ? opacity.pressed : 1,
             })}
           >
-            <Text variant="label" color={focused ? 'text' : 'textMuted'} maxFontSizeMultiplier={maxFontScale.label} numberOfLines={1}>
-              {label}
-            </Text>
+            {/* The rule sits at the foot of the icon box (the glyphs' own space puts it about 4pt under the ink), out of
+                the layout, so the icon stays level with Scan's and nothing moves between states. */}
+            <View>
+              <Glyph tab color={focused ? 'text' : 'textMuted'} />
+              <View style={{ position: 'absolute', top: '100%', left: 0, right: 0, alignItems: 'center' }}>
+                <View
+                  testID={`tab-underline-${route.name}`}
+                  style={{ width: size.tabUnderline, height: stroke.rule, backgroundColor: focused ? colors.text : 'transparent' }}
+                />
+              </View>
+            </View>
           </Pressable>
         );
       })}

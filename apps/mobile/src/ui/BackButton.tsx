@@ -1,4 +1,4 @@
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { minTapTarget, opacity, space } from '../theme';
 import { BackIcon } from './Icons';
@@ -22,7 +22,10 @@ export function BackButton() {
         opacity: pressed ? opacity.pressed : 1,
       })}
     >
-      <BackIcon small />
+      {/* The caret's glyph has built-in side space; pull it out so its ink lines up with the gutter. */}
+      <View style={{ marginLeft: -space.xxs }}>
+        <BackIcon small />
+      </View>
       <Text variant="body">Back</Text>
     </Pressable>
   );

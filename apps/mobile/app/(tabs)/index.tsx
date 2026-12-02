@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { FeedEntry } from '@app/shared/types';
@@ -8,6 +8,8 @@ import { FeedEntryRow } from '../../src/feed/FeedEntryRow';
 import { canShapeFor } from '../../src/drink/canShape';
 import { space } from '../../src/theme';
 import { Screen } from '../../src/ui/Screen';
+import { useTabBarClearance } from '../../src/ui/tabBarLayout';
+import { useTabPressScrollToTop } from '../../src/ui/useTabPressScrollToTop';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
@@ -15,6 +17,10 @@ import { Text } from '../../src/ui/Text';
 export default function FeedScreen() {
   const router = useRouter();
   const catalog = useCatalog();
+  const clearance = useTabBarClearance();
+  const list = useRef<FlatList<FeedEntry>>(null);
+  // Tapping Feed while on it scrolls back to the top.
+  useTabPressScrollToTop(list);
   const [entries, now] = useMemo(() => {
     const n = new Date();
     return [demoFeed(n, catalog.drinks), n] as const;
@@ -31,6 +37,7 @@ export default function FeedScreen() {
     <Screen>
       <TabHeader title="Feed" aside="EXAMPLE" />
       <FlatList
+        ref={list}
         data={entries}
         keyExtractor={(e) => e.id}
         ListHeaderComponent={
@@ -53,7 +60,9 @@ export default function FeedScreen() {
             />
           );
         }}
-        contentContainerStyle={{ paddingBottom: space.lg }}
+        // The tab bar floats over the list; the last entry rests above it.
+        contentContainerStyle={{ paddingBottom: clearance }}
+        scrollIndicatorInsets={{ bottom: clearance }}
       />
     </Screen>
   );

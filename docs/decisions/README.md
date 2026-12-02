@@ -42,4 +42,5 @@ One file per decision. Each file records the decision, the reason and what follo
 | D-36 | Quick log from the drink page | Accepted |
 | D-37 | A barcode we don't have is looked up live, or added as a pending drink | Accepted |
 | D-38 | Drinks the API creates take catalog numbers from 10001 up | Interim |
+| D-40 | A floating, icon-only tab bar; Phosphor is the one icon family | Accepted |
 | D-42 | Search can add a drink, through its typed barcode | Proposed |

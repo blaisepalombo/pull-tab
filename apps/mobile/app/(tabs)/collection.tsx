@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { Drink } from '@app/shared/types';
@@ -19,6 +19,8 @@ import { Screen } from '../../src/ui/Screen';
 import { ChevronDownIcon } from '../../src/ui/Icons';
 import { CatalogEmpty } from '../../src/collection/CatalogEmpty';
 import { StatusLine } from '../../src/ui/StatusLine';
+import { useTabBarClearance } from '../../src/ui/tabBarLayout';
+import { useTabPressScrollToTop } from '../../src/ui/useTabPressScrollToTop';
 import { TabHeader } from '../../src/ui/TabHeader';
 import { Text } from '../../src/ui/Text';
 
@@ -35,6 +37,10 @@ export default function CollectionScreen() {
   const filter = useFilter();
   const { width: screenWidth } = useWindowDimensions();
   const fontScale = useFontScale();
+  const clearance = useTabBarClearance();
+  const grid = useRef<FlatList<Cell>>(null);
+  // Tapping Collection while on it scrolls back to the top.
+  useTabPressScrollToTop(grid);
   const { columns, cardWidth, cardHeight, can, flavorHeight, rowHeight } = gridLayout(screenWidth, fontScale);
   const large = fontScale > largeTextScale;
 
@@ -91,7 +97,10 @@ export default function CollectionScreen() {
             <Text variant="label" color="textMuted">
               {sortLabel}
             </Text>
-            <ChevronDownIcon color="textMuted" small />
+            {/* The caret's glyph has built-in side space; pull it out so its ink meets the right edge. */}
+            <View style={{ marginRight: -space.xxs }}>
+              <ChevronDownIcon color="textMuted" small />
+            </View>
           </Pressable>
         </View>
         <FilterBar
@@ -101,8 +110,8 @@ export default function CollectionScreen() {
           onBrands={() => router.push('/brands')}
         />
       </View>
-      {regionDrinks.length === 0 ? <CatalogEmpty /> : null}
       <FlatList
+        ref={grid}
         data={cells}
         keyExtractor={(c) => c.id}
         // FlatList can't change its column count in place, so a new count remounts it.
@@ -127,11 +136,14 @@ export default function CollectionScreen() {
         }
         getItemLayout={(_, index) => ({ length: rowHeight, offset: rowHeight * index, index })}
         columnWrapperStyle={{ gap: space.xs }}
-        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: space.lg, gap: space.xs }}
+        // The tab bar floats over the grid; the last row rests above it.
+        contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: clearance, gap: space.xs }}
+        scrollIndicatorInsets={{ bottom: clearance }}
         initialNumToRender={12}
         windowSize={7}
         ListEmptyComponent={
-          regionDrinks.length === 0 ? undefined :
+          // Inside the list, so it scrolls and clears the tab bar at large text sizes.
+          regionDrinks.length === 0 ? <CatalogEmpty /> :
           <EmptyState
             status={filter.status}
             signedIn={!!session}
