@@ -1,0 +1,13 @@
+// Public web demo (D-43): the offline demo build served as static files. No code, bindings or secrets.
+// Every resource starts with `pull-tab-` (CLAUDE.md: never touch bagspec-*).
+// Build first: npm run build:web-demo -w @app/mobile -- https://pull-tab-web.blaisewj.workers.dev
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pull-tab-web",
+  "compatibility_date": "2026-11-23",
+  "assets": {
+    "directory": "dist",
+    // Expo Router handles /drink/… and the other routes in the browser.
+    "not_found_handling": "single-page-application"
+  }
+}

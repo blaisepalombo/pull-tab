@@ -6,10 +6,13 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
+    "build:web-demo": "node scripts/buildWebDemo.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy": "npx expo export -p web && wrangler deploy",
+    "preview": "npx expo export -p web && wrangler dev"
   },
   "dependencies": {
     "@app/shared": "*",
@@ -47,6 +50,8 @@
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.15",
-    "typescript": "~6.0.3"
+    "qrcode": "^1.5.4",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.170.0"
   }
 }
